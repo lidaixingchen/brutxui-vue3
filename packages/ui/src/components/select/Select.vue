@@ -159,62 +159,36 @@ const slots = useSlots()
 const hasDefaultSlot = computed(() => !!slots.default)
 const hasTriggerSlot = computed(() => !!slots.trigger)
 
-interface GroupedItems {
-    key: string | symbol
+interface OptionGroup {
+    key: string
     label: string
     options: SelectOption[]
 }
 
-const ungroupedKey = Symbol('select-ungrouped')
-
-// 组件级归一化：父组件可能显式传 null（如 data?.list），解构默认值仅在 undefined 时生效，
-// 这里统一归一化为空数组，供分组/非分组两条渲染路径共用，避免各路径各自防御造成不一致
 const normalizedOptions = computed<SelectOption[]>(() => options ?? [])
 
-const grouped = computed<GroupedItems[]>(() => {
-    const list = normalizedOptions.value
+const sections = computed(() => {
+    const field = groupField
+    if (!field) return { groups: [], ungrouped: normalizedOptions.value }
 
-    if (!groupField) {
-        return []
-    }
-    const groups: Record<string, SelectOption[]> = Object.create(null)
-    const noGroup: SelectOption[] = []
-
-    list.forEach((opt) => {
-        const val = opt[groupField]
-        if (val !== undefined && val !== null) {
-            const key = String(val)
-            if (!groups[key]) {
-                groups[key] = []
-            }
-            groups[key].push(opt)
-        } else {
-            noGroup.push(opt)
+    // 数字分组与文本分组都按首个选项出现的顺序展示。
+    const groups = new Map<string, OptionGroup>()
+    const ungrouped: SelectOption[] = []
+    for (const option of normalizedOptions.value) {
+        const key = String(option[field] ?? '').trim()
+        if (!key) {
+            ungrouped.push(option)
+            continue
         }
-    })
-
-    const result: GroupedItems[] = Object.entries(groups).map(([key, groupOptions]) => {
-        const firstOpt = groupOptions[0]
-        const label =
-            groupLabel && firstOpt && firstOpt[groupLabel] !== undefined
-                ? String(firstOpt[groupLabel])
-                : key
-        return {
-            key,
-            label,
-            options: groupOptions,
+        const group = groups.get(key)
+        if (group) {
+            group.options.push(option)
+            continue
         }
-    })
-
-    if (noGroup.length > 0) {
-        result.push({
-            key: ungroupedKey,
-            label: '',
-            options: noGroup,
-        })
+        const label = groupLabel && String(option[groupLabel] ?? '').trim()
+        groups.set(key, { key, label: label || key, options: [option] })
     }
-
-    return result
+    return { groups: [...groups.values()], ungrouped }
 })
 
 const triggerClasses = computed(() => cn(className, triggerClass))
@@ -269,12 +243,12 @@ const nativeValidationClasses = computed(() => cn('mt-1 text-sm', brutalDestruct
                 >
                     {{ emptyText ?? t('select.emptyText') }}
                 </p>
-                <template v-else-if="groupField">
+                <template v-else>
                     <SelectGroup
-                        v-for="group in grouped"
+                        v-for="group in sections.groups"
                         :key="group.key"
                     >
-                        <SelectLabel v-if="group.label">{{ group.label }}</SelectLabel>
+                        <SelectLabel>{{ group.label }}</SelectLabel>
                         <SelectItem
                             v-for="opt in group.options"
                             :key="opt.value"
@@ -285,10 +259,8 @@ const nativeValidationClasses = computed(() => cn('mt-1 text-sm', brutalDestruct
                             {{ opt.label }}
                         </SelectItem>
                     </SelectGroup>
-                </template>
-                <template v-else>
                     <SelectItem
-                        v-for="opt in normalizedOptions"
+                        v-for="opt in sections.ungrouped"
                         :key="opt.value"
                         :value="opt.value"
                         :disabled="opt.disabled"

@@ -4,12 +4,10 @@ import { SelectSeparator as SelectSeparatorPrimitive } from 'reka-ui'
 import { cn } from '@/lib/utils'
 
 interface SelectSeparatorProps {
-    decorative?: boolean
     class?: string
 }
 
 const props = withDefaults(defineProps<SelectSeparatorProps>(), {
-    decorative: true,
     class: undefined,
 })
 
@@ -19,5 +17,5 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <SelectSeparatorPrimitive :decorative="decorative" :class="classes" />
+    <SelectSeparatorPrimitive :class="classes" />
 </template>

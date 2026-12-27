@@ -7,8 +7,8 @@ const content = {
             props: {
                 dir: { zh: '同时设置触发器与浮层的排版方向。默认使用 ConfigProvider 的方向，未配置时跟随父容器。', en: 'Sets the direction of both the trigger and the popup. Defaults to the ConfigProvider direction, then the parent layout.' },
                 options: { zh: '一体化选择器的选项列表；每项提供 label 和非空 value，可选 disabled，并可带用于分组的自定义字段。', en: 'The unified select option list. Each option has a label and non-empty value, may be disabled, and can include custom fields used for grouping.' },
-                groupField: { zh: '选项对象中用于分组的字段名；未设置时按原列表逐项显示。', en: 'The option field used to group items. When omitted, options are displayed as a flat list.' },
-                groupLabel: { zh: '从每组首个选项读取分组标题的字段名；未设置或该字段缺失时使用 groupField 对应的分组值。', en: 'The field on the first option of each group used as its heading; when omitted or absent, the groupField value is used.' },
+                groupField: { zh: '按指定字段分组，分组顺序取决于首次出现的位置。缺失或空白的组名会将该选项放在各组之后。', en: 'Groups options by this field in order of first appearance. Entries with missing or blank group names follow the groups.' },
+                groupLabel: { zh: '从每组首个选项的指定字段读取标题。缺失或空白的标题使用组名。', en: 'Reads the heading from this field on the first option in each group. Missing or blank headings use the group name.' },
                 placeholder: { zh: '尚未选择选项时显示的占位文字；未提供时使用当前语言的 select.placeholder 文案。', en: 'Placeholder text shown before an option is selected; when omitted, the localized select.placeholder message is used.' },
                 emptyText: { zh: '一体化列表为空时的提示，默认使用当前语言的 select.emptyText。', en: 'Message for an empty options list. Defaults to the localized select.emptyText message.' },
                 open: { zh: '受控的下拉面板展开状态。使用 v-model:open 回写展开或关闭请求。', en: 'Controls the dropdown. Use v-model:open to apply requests to open or close it.' },
@@ -76,7 +76,6 @@ const content = {
         },
         SelectSeparator: {
             props: {
-                decorative: { zh: '声明分隔线是否仅用于装饰；装饰模式下由原语从无障碍树中隐藏。', en: 'Declares whether the separator is decorative; the primitive hides decorative separators from the accessibility tree.' },
                 class: { zh: '追加到分隔线元素的自定义 CSS 类。', en: 'Custom CSS classes added to the separator element.' },
             },
         },

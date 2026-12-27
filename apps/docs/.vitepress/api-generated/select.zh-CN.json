@@ -92,7 +92,7 @@
             "literals": [],
             "references": []
           },
-          "description": "选项对象中用于分组的字段名；未设置时按原列表逐项显示。",
+          "description": "按指定字段分组，分组顺序取决于首次出现的位置。缺失或空白的组名会将该选项放在各组之后。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
@@ -124,7 +124,7 @@
             "literals": [],
             "references": []
           },
-          "description": "从每组首个选项读取分组标题的字段名；未设置或该字段缺失时使用 groupField 对应的分组值。",
+          "description": "从每组首个选项的指定字段读取标题。缺失或空白的标题使用组名。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
@@ -1476,41 +1476,6 @@
       },
       "members": [
         {
-          "id": "api-component_3Aselect_2FSelectSeparator-props-decorative",
-          "name": "decorative",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "声明分隔线是否仅用于装饰；装饰模式下由原语从无障碍树中隐藏。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/select/SelectSeparator.vue",
-            "line": 7
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "true",
-              "source": {
-                "file": "packages/ui/src/components/select/SelectSeparator.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "true"
-            }
-          }
-        },
-        {
           "id": "api-component_3Aselect_2FSelectSeparator-props-class",
           "name": "class",
           "kind": "props",
@@ -1523,7 +1488,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectSeparator.vue",
-            "line": 8
+            "line": 7
           },
           "origin": "declared",
           "required": false,

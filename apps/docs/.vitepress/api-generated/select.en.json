@@ -92,7 +92,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The option field used to group items. When omitted, options are displayed as a flat list.",
+          "description": "Groups options by this field in order of first appearance. Entries with missing or blank group names follow the groups.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
@@ -124,7 +124,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The field on the first option of each group used as its heading; when omitted or absent, the groupField value is used.",
+          "description": "Reads the heading from this field on the first option in each group. Missing or blank headings use the group name.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
@@ -1476,41 +1476,6 @@
       },
       "members": [
         {
-          "id": "api-component_3Aselect_2FSelectSeparator-props-decorative",
-          "name": "decorative",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "Declares whether the separator is decorative; the primitive hides decorative separators from the accessibility tree.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/select/SelectSeparator.vue",
-            "line": 7
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "true",
-              "source": {
-                "file": "packages/ui/src/components/select/SelectSeparator.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "true"
-            }
-          }
-        },
-        {
           "id": "api-component_3Aselect_2FSelectSeparator-props-class",
           "name": "class",
           "kind": "props",
@@ -1523,7 +1488,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectSeparator.vue",
-            "line": 8
+            "line": 7
           },
           "origin": "declared",
           "required": false,

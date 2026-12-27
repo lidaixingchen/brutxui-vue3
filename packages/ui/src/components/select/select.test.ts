@@ -368,6 +368,13 @@ describe('SelectLabel', () => {
 })
 
 describe('SelectSeparator', () => {
+    it('将视觉分隔线从选项语义中隐藏', () => {
+        const wrapper = mount(SelectSeparator)
+        expect(wrapper.attributes('aria-hidden')).toBe('true')
+        expect(wrapper.attributes('decorative')).toBeUndefined()
+        expect(wrapper.attributes('role')).toBeUndefined()
+    })
+
     it('renders with separator styling', () => {
         const wrapper = mount(SelectSeparator, {
             global: { stubs: { SelectSeparator: primitiveStub } },
@@ -526,7 +533,7 @@ describe('Select.vue', () => {
         })
 
         const groups = wrapper.findAll('[data-testid="select-group"]')
-        expect(groups.length).toBe(3)
+        expect(groups.length).toBe(2)
 
         const labels = wrapper.findAll('[data-testid="select-label"]')
         expect(labels.length).toBe(2)
@@ -538,9 +545,28 @@ describe('Select.vue', () => {
         expect(fruitsItems[0].text()).toBe('Apple')
         expect(fruitsItems[1].text()).toBe('Banana')
 
-        const ungroupedItems = groups[2].findAll('[data-testid="select-item"]')
+        const ungroupedItems = wrapper.findAll('[data-testid="select-content"] > [data-testid="select-item"]')
         expect(ungroupedItems.length).toBe(1)
         expect(ungroupedItems[0].text()).toBe('Milk')
+    })
+
+    it('按分组首次出现的顺序显示，保留有效的零值标题和组内顺序', () => {
+        const options = [
+            { label: '蓝色', value: 'blue', id: 10, title: null },
+            { label: '黑色', value: 'black' },
+            { label: '黄色', value: 'yellow', id: 2, title: ' ' },
+            { label: '青色', value: 'cyan', id: 10, title: '青色组' },
+            { label: '红色', value: 'red', id: 3, title: 0 },
+            { label: '白色', value: 'white', id: ' ' },
+        ]
+        const wrapper = mount(Select, {
+            props: { options, groupField: 'id', groupLabel: 'title' },
+            global: { stubs: selectStubs },
+        })
+        const labels = wrapper.findAll('[data-testid="select-label"]').map(node => node.text())
+        const rows = wrapper.findAll('[data-testid="select-item"]').map(node => node.text())
+        expect(labels).toEqual(['10', '2', '0'])
+        expect(rows).toEqual(['蓝色', '青色', '黄色', '红色', '黑色', '白色'])
     })
 
     it('uses groupLabel for group header when provided', () => {

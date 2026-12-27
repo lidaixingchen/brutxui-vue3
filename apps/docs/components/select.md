@@ -202,6 +202,8 @@ const selectedFruit = ref('')
 | `SelectScrollUpButton` | 向上滚动指示器 |
 | `SelectScrollDownButton` | 向下滚动指示器 |
 
+`SelectSeparator` 只提供视觉分隔。需要让读屏用户识别分组时，使用 `SelectGroup` 和 `SelectLabel`，或给一体化 `Select` 设置 `group-field`。分组按首次出现的顺序展示，组内保留原始顺序。没有组名的选项排在各组之后。
+
 ## API 参考
 
 <span id="select-一体化组件"></span>

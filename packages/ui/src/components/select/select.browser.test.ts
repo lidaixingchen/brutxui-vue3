@@ -257,7 +257,7 @@ describe('Select 动态选项分组', () => {
         mounted = undefined
     })
 
-    it('替换选项后按原有顺序显示各组，并可选择与对象原型属性同名的分组选项', async () => {
+    it('替换选项后按首次出现顺序显示各组，并可选择与对象原型属性同名的分组选项', async () => {
         const options = ref<SelectOption[]>([{ label: '初始选项', value: 'initial', category: 'Initial' }])
         const selected = ref<string | undefined>('initial')
         const update = vi.fn((value: string | undefined) => {
@@ -286,12 +286,17 @@ describe('Select 动态选项分组', () => {
         const listbox = page.getByRole('listbox')
         await expect.element(listbox).toBeVisible()
         expect(Array.from(listbox.element().querySelectorAll('[role="option"]'), item => item.textContent?.trim()))
-            .toEqual(['二号部门', '十号部门', '构造部门', '原型部门', '工具部门'])
+            .toEqual(['构造部门', '十号部门', '原型部门', '二号部门', '工具部门'])
         await expect.element(page.getByRole('group', { name: '构造' })).toBeVisible()
         await expect.element(page.getByRole('option', { name: '构造部门' })).toHaveAttribute('aria-selected', 'true')
         expect(update).not.toHaveBeenCalled()
 
-        await userEvent.click(page.getByRole('option', { name: '原型部门' }))
+        await expect.element(page.getByRole('option', { name: '构造部门' })).toHaveFocus()
+        await userEvent.keyboard('[ArrowDown]')
+        await expect.element(page.getByRole('option', { name: '十号部门' })).toHaveFocus()
+        await userEvent.keyboard('[ArrowDown]')
+        await expect.element(page.getByRole('option', { name: '原型部门' })).toHaveFocus()
+        await userEvent.keyboard('[Enter]')
         expect(update).toHaveBeenCalledExactlyOnceWith('prototype')
         await expect.element(trigger).toHaveTextContent('原型部门')
     })
@@ -324,4 +329,34 @@ describe('Select 动态选项分组', () => {
         await expect.element(namedGroup).toBeVisible()
         expect(namedGroup.element()).toBe(namedGroupElement)
     })
+})
+
+it('分组关联可见标题，独立选项直接参与键盘导航', async () => {
+    const options = [
+        { value: 'print', label: '版画', section: 10, category: '印刷' },
+        { value: 'asset', label: '素材' },
+        { value: 'photo', label: '照片', section: 2, category: null },
+    ]
+    const update = vi.fn()
+    const wrapper = mount(Select, {
+        props: {
+            options, ariaLabel: '类型', groupField: 'section', groupLabel: 'category',
+            'onUpdate:modelValue': update,
+        },
+    })
+    try {
+        await page.getByRole('combobox', { name: '类型' }).click()
+        const list = page.getByRole('listbox')
+        await expect.element(list.getByRole('group', { name: '印刷' })).toBeVisible()
+        await expect.element(list.getByRole('group', { name: '2' })).toBeVisible()
+        expect(list.element().querySelectorAll('[role="group"]')).toHaveLength(2)
+        const independent = list.getByRole('option', { name: '素材' })
+        expect(independent.element().closest('[role="group"]')).toBeNull()
+        await userEvent.keyboard('[End]')
+        await expect.element(independent).toHaveFocus()
+        await userEvent.keyboard('[Enter]')
+        expect(update).toHaveBeenCalledExactlyOnceWith('asset')
+    } finally {
+        wrapper.unmount()
+    }
 })

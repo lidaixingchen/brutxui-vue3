@@ -182,6 +182,8 @@ With `position="item-aligned"`, the panel anchors to the trigger if there are no
 | `SelectScrollUpButton` | Scroll up indicator |
 | `SelectScrollDownButton` | Scroll down indicator |
 
+`SelectSeparator` provides a visual divider. For groups that screen readers can identify, use `SelectGroup` with `SelectLabel` or set `group-field` on `Select`. Groups follow the order of their first appearance. Options keep their order within each group, with ungrouped options at the end.
+
 ## API Reference
 
 <span id="select-unified-component"></span>
