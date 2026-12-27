@@ -359,7 +359,7 @@
             ],
             "references": []
           },
-          "description": "Places the trend marker before or after the value content.",
+          "description": "Places the trend marker before or after the entire reading, keeping the prefix, value and unit together.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/types.ts",

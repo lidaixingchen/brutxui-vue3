@@ -218,6 +218,17 @@ describe('Statistic', () => {
         expect(mountedCount).toBe(1)
     })
 
+    it.each(['start', 'end'] as const)('趋势在 %s 侧时保留完整的数值与单位', trendPlacement => {
+        const wrapper = mount(Statistic, {
+            props: { value: '1.45', prefix: '±', suffix: '%', trend: 'down', trendPlacement },
+        })
+        const content = wrapper.get('.statistic-content')
+        const trend = wrapper.get('.statistic-trend').element
+        expect(content.element.textContent).toContain('±1.45%')
+        expect(trendPlacement === 'start' ? content.element.firstElementChild : content.element.lastElementChild).toBe(trend)
+        expect(content.findAll('svg')).toHaveLength(1)
+    })
+
     it('renders upward trend with accessible label and icon', () => {
         const wrapper = mount(Statistic, {
             props: {

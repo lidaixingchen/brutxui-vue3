@@ -119,29 +119,29 @@ const unitClasses = computed(() =>
         </Title>
         <div class="statistic-content-viewport w-full min-w-0">
             <div :class="contentClasses">
-                <Unit v-if="prefix || $slots.prefix" :class="unitClasses">
-                    <slot name="prefix" :prefix="prefix">{{ prefix }}</slot>
-                </Unit>
                 <span v-if="trend && trendPlacement === 'start'" :class="trendClasses">
                     <slot name="trend" :trend="trend" :label="trendLabel">
                         <component :is="trendIcon" :class="trendIconClasses" aria-hidden="true" />
                         <span class="sr-only">{{ trendLabel }}</span>
                     </slot>
                 </span>
+                <Unit v-if="prefix || $slots.prefix" :class="unitClasses">
+                    <slot name="prefix" :prefix="prefix">{{ prefix }}</slot>
+                </Unit>
                 <MetricValue :class="valueClasses" :groups="groups">
                     <template v-if="$slots.default" #default>
                         <slot :value="value" :formatted-value="formattedValue" />
                     </template>
                 </MetricValue>
-                <span v-if="trend && trendPlacement === 'end'" class="self-baseline-last" :class="trendClasses">
+                <Unit v-if="suffix || $slots.suffix" :class="unitClasses">
+                    <slot name="suffix" :suffix="suffix">{{ suffix }}</slot>
+                </Unit>
+                <span v-if="trend && trendPlacement === 'end'" :class="trendClasses">
                     <slot name="trend" :trend="trend" :label="trendLabel">
                         <component :is="trendIcon" :class="trendIconClasses" aria-hidden="true" />
                         <span class="sr-only">{{ trendLabel }}</span>
                     </slot>
                 </span>
-                <Unit v-if="suffix || $slots.suffix" class="self-baseline-last" :class="unitClasses">
-                    <slot name="suffix" :suffix="suffix">{{ suffix }}</slot>
-                </Unit>
             </div>
         </div>
     </div>

@@ -67,7 +67,7 @@ export const statisticValueVariants = cva(
 )
 
 export const statisticTrendVariants = cva(
-    'statistic-trend inline-flex min-w-0 max-w-1/4 shrink-0 items-center gap-0.5 font-bold wrap-anywhere',
+    'statistic-trend inline-flex min-w-0 max-w-1/4 shrink-0 items-center self-center gap-0.5 font-bold wrap-anywhere',
     {
         variants: {
             trend: {

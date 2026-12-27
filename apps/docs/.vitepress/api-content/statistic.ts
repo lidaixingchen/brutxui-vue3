@@ -17,7 +17,7 @@ const content = {
                 formatter: { zh: '自定义数值转文本函数；返回的字符串作为格式化结果展示。', en: 'A custom value-to-text function whose returned string is displayed as the formatted result.' },
                 placeholder: { zh: 'value 为空或无法格式化时展示的占位文本。', en: 'Placeholder displayed when value is empty or cannot be formatted.' },
                 trend: { zh: '展示上升或下降趋势标记，并使用相应的状态色。', en: 'Shows an upward or downward trend marker with the corresponding status color.' },
-                trendPlacement: { zh: '将趋势标记放在数值内容的前侧或后侧。', en: 'Places the trend marker before or after the value content.' },
+                trendPlacement: { zh: '将趋势标记放在整组读数之前或之后，前缀、数值和单位保持相邻。', en: 'Places the trend marker before or after the entire reading, keeping the prefix, value and unit together.' },
                 variant: { zh: '设置统计容器的默认、卡片、边框或柔和视觉样式。', en: 'Sets the statistic container to the default, card, bordered, or subtle visual style.' },
                 size: { zh: '设置统计内容的默认、小或大尺寸。', en: 'Sets the statistic content to the default, small, or large size.' },
                 locale: { zh: '指定本地化数值格式化所用的区域设置。', en: 'The locale used for localized number formatting.' },

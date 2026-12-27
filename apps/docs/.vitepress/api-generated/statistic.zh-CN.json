@@ -359,7 +359,7 @@
             ],
             "references": []
           },
-          "description": "将趋势标记放在数值内容的前侧或后侧。",
+          "description": "将趋势标记放在整组读数之前或之后，前缀、数值和单位保持相邻。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/types.ts",
