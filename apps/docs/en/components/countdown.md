@@ -5,7 +5,7 @@ description: Countdown timer based on absolute timestamp differences, with a sta
 
 # Countdown
 
-Precise countdown timer calculated from absolute timestamp differences. Self-calibrates when recovering from background tab throttling to eliminate cumulative timer drift, paired with accessible screen reader announcements. To keep SSR hydration consistent, both the server and the client's initial render show placeholder text; the browser clock is read and timing starts after mount.
+Pass a deadline to `Countdown`. The remaining time is calculated against the clock and refreshed when the page regains focus or becomes visible again. Long readings wrap between time units where possible.
 
 ## Preview
 
@@ -20,137 +20,176 @@ Precise countdown timer calculated from absolute timestamp differences. Self-cal
 ## Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { Countdown } from 'brutx-ui-vue'
 
-const ONE_DAY_MS = 24 * 60 * 60 * 1000
-const targetTime = ref<number | null>(null)
+const MILLISECONDS_PER_SECOND = 1000
+const DURATION_MS = 24 * 60 * 60 * MILLISECONDS_PER_SECOND
+const deadline = ref<number | null>(null)
 
 onMounted(() => {
-    targetTime.value = Date.now() + ONE_DAY_MS
+    deadline.value = Date.now() + DURATION_MS
 })
 </script>
 
 <template>
-    <!-- Basic countdown -->
-    <Countdown title="Time Left" :value="targetTime" />
-
-    <!-- Custom format and card layout -->
-    <Countdown
-        title="Deadline"
-        :value="targetTime"
-        format="DD [days] HH [hours] mm [mins] ss [secs]"
-        variant="card"
-    />
+    <div class="grid min-w-0 grid-cols-1 gap-4">
+        <Countdown title="Time left" :value="deadline" />
+        <Countdown
+            title="Preorders close in"
+            :value="deadline"
+            format="DD [d] HH [h] mm [m] ss [s]"
+            variant="card"
+        />
+    </div>
 </template>
 ```
 
 ### SSR First Frame and Custom Content
 
-During SSR and hydration, the component displays `placeholder` (default `-`) first, then calculates the remaining time from `value` after mount. The default slot's `formatted` value is also placeholder text until then; `remaining` is `0` and `isFinished` is `false`. `isReady` becomes `true` after mount and the first calculation; `remaining` and `isFinished` then reflect the current target.
+The server and the initial hydration pass render `placeholder`, which defaults to `-`. Before mount, `isReady` and `isFinished` are `false` and `remaining` is zero. The clock is read after mount. An empty or invalid deadline keeps the placeholder.
 
 ```vue
-<Countdown :value="targetTime">
-    <template #default="{ formatted, isReady }">
-        {{ isReady ? formatted : 'Preparing countdown' }}
-    </template>
-</Countdown>
-```
-
-### Millisecond Refresh and Escaping
-
-When `format` includes a seconds token (`s` or `ss`) and displays whole seconds, the remaining time rounds up to the next second. With 1 millisecond left, the default format shows `00:00:01` and reaches `00:00:00` at the deadline. The default slot's `remaining` value and the `change` event still report the actual remaining milliseconds.
-
-The millisecond tokens `S`, `SS`, and `SSS` enable refreshes at about 30 frames per second. Square brackets `[...]` mark literal text. For example, `ss [SSS]` displays whole seconds.
-
-```vue
-<script setup>
+<script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { Countdown } from 'brutx-ui-vue'
 
-const ONE_MINUTE_MS = 60 * 1000
-const targetTime = ref<number | null>(null)
+const MILLISECONDS_PER_SECOND = 1000
+const DURATION_MS = 60 * MILLISECONDS_PER_SECOND
+const deadline = ref<number | null>(null)
 
 onMounted(() => {
-    targetTime.value = Date.now() + ONE_MINUTE_MS
+    deadline.value = Date.now() + DURATION_MS
 })
 </script>
 
 <template>
-    <Countdown
-        title="Flash Sale"
-        :value="targetTime"
-        format="mm:ss.SSS"
-        variant="card"
-    />
+    <Countdown title="Prep time" :value="deadline" placeholder="--:--" format="mm:ss">
+        <template #default="{ formatted, isReady }">
+            <span>{{ isReady ? formatted : 'Preparing' }}</span>
+        </template>
+    </Countdown>
+</template>
+```
+
+### Millisecond Refresh and Escaping
+
+The seconds display rounds up, so the last millisecond still shows `00:00:01`. It reaches `00:00:00` at the deadline. The `remaining` slot value and `change` event provide actual milliseconds. The standalone `formatCountdown` function counts whole seconds.
+
+`S`, `SS` and `SSS` show one to three fractional digits and enable about 30 refreshes per second. Square brackets escape literal text. For example, `ss [SSS]` prints `SSS` as text.
+
+```vue
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { Countdown } from 'brutx-ui-vue'
+
+const MILLISECONDS_PER_SECOND = 1000
+const DURATION_MS = 60 * MILLISECONDS_PER_SECOND
+const deadline = ref<number | null>(null)
+
+onMounted(() => {
+    deadline.value = Date.now() + DURATION_MS
+})
+</script>
+
+<template>
+    <Countdown title="Exposure time" :value="deadline" format="mm:ss.SSS" variant="card" />
 </template>
 ```
 
 ### Finish and Change Events
 
-Listen for `@finish` when the deadline is reached and use `@change` to get the remaining milliseconds on each update.
+Each countdown emits `finish` once at the deadline. Set a new future timestamp to start another round. This example uses `change` to update progress.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { Countdown } from 'brutx-ui-vue'
+import { Countdown, Progress } from 'brutx-ui-vue'
 
-const FIVE_SECONDS_MS = 5 * 1000
-const targetTime = ref<number | null>(null)
+const MILLISECONDS_PER_SECOND = 1000
+const DURATION_MS = 5 * MILLISECONDS_PER_SECOND
+const deadline = ref<number | null>(null)
+
+const remaining = ref(DURATION_MS)
+const finished = ref(false)
 
 onMounted(() => {
-    targetTime.value = Date.now() + FIVE_SECONDS_MS
+    deadline.value = Date.now() + DURATION_MS
 })
-
-function onFinish() {
-    console.log('Countdown reached zero!')
-}
-
-function onChange(remainingMs: number) {
-    console.log('Remaining milliseconds:', remainingMs)
-}
 </script>
 
 <template>
-    <Countdown
-        :value="targetTime"
-        @finish="onFinish"
-        @change="onChange"
-    />
+    <div class="grid min-w-0 grid-cols-1 gap-3">
+        <Countdown
+            title="Print setup"
+            :value="deadline"
+            format="mm:ss"
+            @change="remaining = $event"
+            @finish="finished = true"
+        />
+        <Progress
+            aria-label="Setup progress"
+            :max="DURATION_MS"
+            :model-value="DURATION_MS - remaining"
+        />
+        <p v-if="finished">Ready to print</p>
+    </div>
 </template>
 ```
 
 ## Variants
 
-| Variant | Description |
-| ------- | ----------- |
-| `default` | Default variant with lightweight inline layout and no extra border/background |
-| `card` | Neo-Brutalist card with 3px solid border, hard drop shadow, padding, and rounded corners |
-| `bordered` | Solid bordered card container without drop shadow |
-| `subtle` | Highlighted subtle background card with solid border and hard drop shadow |
+Use `default` inside an existing panel. `card` adds a heavy outline and hard shadow, `bordered` uses the outline alone, and `subtle` adds a tinted surface.
 
 ```vue
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { Countdown } from 'brutx-ui-vue'
+
+const MILLISECONDS_PER_SECOND = 1000
+const DURATION_MS = 60 * MILLISECONDS_PER_SECOND
+const deadline = ref<number | null>(null)
+
+onMounted(() => {
+    deadline.value = Date.now() + DURATION_MS
+})
+</script>
+
 <template>
-    <Countdown title="Default" :value="targetTime" variant="default" />
-    <Countdown title="Card" :value="targetTime" variant="card" />
-    <Countdown title="Bordered" :value="targetTime" variant="bordered" />
-    <Countdown title="Subtle" :value="targetTime" variant="subtle" />
+    <div class="flex min-w-0 flex-wrap items-start gap-4">
+        <Countdown title="Default" :value="deadline" format="mm:ss" variant="default" />
+        <Countdown title="Card" :value="deadline" format="mm:ss" variant="card" />
+        <Countdown title="Bordered" :value="deadline" format="mm:ss" variant="bordered" />
+        <Countdown title="Tinted" :value="deadline" format="mm:ss" variant="subtle" />
+    </div>
 </template>
 ```
 
 ## Sizes
 
-| Size | Title Font Size | Value Font Size |
-| ---- | --------------- | --------------- |
-| `sm` | `text-xs` | `text-2xl` |
-| `default` | `text-sm` | `text-3xl sm:text-4xl` |
-| `lg` | `text-base` | `text-4xl sm:text-5xl` |
+`size` sets the preferred title and number sizes. In narrow columns the digits shrink to body text size and then wrap by time unit.
 
 ```vue
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { Countdown } from 'brutx-ui-vue'
+
+const MILLISECONDS_PER_SECOND = 1000
+const DURATION_MS = 60 * MILLISECONDS_PER_SECOND
+const deadline = ref<number | null>(null)
+
+onMounted(() => {
+    deadline.value = Date.now() + DURATION_MS
+})
+</script>
+
 <template>
-    <Countdown title="Small" :value="targetTime" size="sm" variant="card" />
-    <Countdown title="Default" :value="targetTime" size="default" variant="card" />
-    <Countdown title="Large" :value="targetTime" size="lg" variant="card" />
+    <div class="flex min-w-0 flex-wrap items-start gap-4">
+        <Countdown title="Small" :value="deadline" format="mm:ss" size="sm" variant="card" />
+        <Countdown title="Default" :value="deadline" format="mm:ss" size="default" variant="card" />
+        <Countdown title="Large" :value="deadline" format="mm:ss" size="lg" variant="card" />
+    </div>
 </template>
 ```
 
@@ -178,7 +217,5 @@ import {
 
 ## Accessibility
 
-- **Keyboard Interaction**: Pure temporal display component that does not trap keyboard input; embedded interactive controls follow standard focus flow.
-- **ARIA Attributes**: Keeps `aria-live` quiet during high-frequency ticks to avoid screen reader spam; triggers a single `aria-live="polite"` speech announcement when countdown reaches zero.
-- **Focus Management**: Non-modal inline layout without focus traps, respecting assistive cursor navigation.
-- **Number Layout**: Uses monospace numerals (`font-mono`) to reduce width changes during updates. Remaining time is calculated from the current clock and timer scheduling begins after mount. Custom default slots can use `isReady` to distinguish the placeholder first frame from calculated values.
+- The clock uses `role="timer"` and `aria-live="off"`. A separate `status` region updates once at the deadline.
+- Give each timer a distinct title. Place named start and reset buttons beside the timer when needed.
