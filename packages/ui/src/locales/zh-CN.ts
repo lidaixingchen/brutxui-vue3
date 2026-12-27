@@ -36,6 +36,9 @@ export const zhCN: Locale = {
         total: '共 {total} 条',
     },
     carousel: {
+        description: '轮播',
+        slide: '幻灯片',
+        slidePosition: '第 {current} 张，共 {total} 张',
         previousSlide: '上一张幻灯片',
         nextSlide: '下一张幻灯片',
         goToSlide: '跳转到第 {index} 张幻灯片',

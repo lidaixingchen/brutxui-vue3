@@ -2,6 +2,9 @@
 import { computed, onDeactivated, ref, watch, type ComputedRef } from 'vue';
 import { ChevronLeft, ChevronRight } from '@lucide/vue';
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils';
+import { canHandleSelectionKey } from '@/lib/selection-keyboard';
+import { resolveFieldName } from '@/lib/field-attributes';
+import { provideCarouselSlides } from './carousel-slides';
 import { getResizeObserverCtor } from '@/lib/env';
 import { carouselDotButtonClasses, carouselRootVariants } from './carousel-variants';
 import { dotActiveClasses, dotInactiveClasses, selectedDotClasses, prevButtonClasses, nextButtonClasses } from './carousel-shared';
@@ -16,6 +19,8 @@ import type { CarouselProps } from './types';
 const { t } = useLocale();
 
 const props = withDefaults(defineProps<CarouselProps>(), {
+    ariaLabel: undefined,
+    ariaLabelledby: undefined,
     loop: false,
     autoplay: false,
     autoplayDelay: DEFAULT_AUTOPLAY_INTERVAL_MS,
@@ -29,6 +34,8 @@ const props = withDefaults(defineProps<CarouselProps>(), {
 });
 
 const prefersReducedMotion = useReducedMotion();
+const root = ref<HTMLElement | null>(null);
+const nameAttrs = computed(() => resolveFieldName(props));
 const isPointerInside = ref(false);
 const hasFocusWithin = ref(false);
 const dotScroller = ref<HTMLElement | null>(null);
@@ -53,6 +60,7 @@ const {
     emblaRef, selectedIndex, scrollSnaps, canScrollPrev, canScrollNext, scrollPrev, scrollNext, scrollTo,
     startAutoplay: startCarouselAutoplay, stopAutoplay, autoplayProgress,
 } = controls;
+provideCarouselSlides(root, { emblaRef, scrollSnaps });
 
 watch([dotScroller, selectedIndex, scrollSnaps], ([scroller]) => {
     const selectedDot = scroller?.querySelector('[aria-current="true"]');
@@ -131,13 +139,15 @@ const thumbnailGapStyle = computed(() => ({ gap: `${props.thumbnails?.gap ?? 8}p
 watch([thumbnailStrip, sideThumbnails, selectedIndex, scrollSnaps, thumbnailGapStyle, () => props.thumbnails?.size],
     revealThumbnail, { flush: 'post' })
 
-const wrapperClass = computed(() => {
+const wrapperLayout = computed(() => {
     if (!props.thumbnails?.show) return rootClass.value
     if (!sideThumbnails.value) return 'flex min-w-0 flex-col'
     // 主画面决定网格行高，侧栏只占这一行，多出的缩略图在栏内滚动。
     return cn('grid min-w-0 gap-2', props.size === 'full' && 'h-full',
         thumbnailsFirst.value ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)_auto]')
 })
+
+const wrapperClass = computed(() => cn(FOCUS_RING_CLASSES, wrapperLayout.value))
 
 const carouselFrameClass = computed(() => props.thumbnails?.show
     ? cn('min-w-0', sideThumbnails.value && props.size === 'default' && 'min-h-24', rootClass.value)
@@ -160,6 +170,31 @@ const showDotButtons = computed(() =>
     props.showDots && hasPages.value && !props.thumbnails?.show && indicator.value !== 'dots'
 )
 
+const keyboardEntry = computed(() => hasPages.value && !showNavigationArrows.value && !showDotButtons.value && !props.thumbnails?.show)
+
+function handleKeydown(event: KeyboardEvent) {
+    if (!hasPages.value || event.target !== event.currentTarget || !canHandleSelectionKey(event)) return
+    switch (event.key) {
+        case 'ArrowLeft':
+            if (rtl.value) scrollNext()
+            else scrollPrev()
+            break
+        case 'ArrowRight':
+            if (rtl.value) scrollPrev()
+            else scrollNext()
+            break
+        case 'Home':
+            scrollTo(0)
+            break
+        case 'End':
+            scrollTo(scrollSnaps.value.length - 1)
+            break
+        default:
+            return
+    }
+    event.preventDefault()
+}
+
 function startAutoplay() {
     startCarouselAutoplay();
 }
@@ -177,9 +212,8 @@ function handleFocusIn() {
 }
 
 function handleFocusOut(event: FocusEvent) {
-    const root = event.currentTarget as HTMLElement;
-    const ownerWindow = root.ownerDocument.defaultView;
-    if (ownerWindow && event.relatedTarget instanceof ownerWindow.Node && root.contains(event.relatedTarget)) return;
+    const ownerWindow = root.value?.ownerDocument.defaultView;
+    if (ownerWindow && event.relatedTarget instanceof ownerWindow.Node && root.value?.contains(event.relatedTarget)) return;
     hasFocusWithin.value = false;
 }
 
@@ -187,10 +221,6 @@ onDeactivated(() => {
     isPointerInside.value = false;
     hasFocusWithin.value = false;
 });
-
-// 模板 ref="emblaRef" 消费该变量，vue-tsc 无法识别字符串模板 ref 的用法（TS6133 误报），
-// 显式引用消除报错，替代 @ts-expect-error（避免 vue-tsc/TS 升级后该注释自身成为编译错误）
-void emblaRef;
 
 const exposedSelectedIndex: ComputedRef<number> = computed(() => selectedIndex.value);
 
@@ -207,7 +237,18 @@ defineExpose({
 </script>
 
 <template>
-    <div :class="wrapperClass" :style="parallaxStyle" @focusin="handleFocusIn" @focusout="handleFocusOut">
+    <div
+        ref="root"
+        role="group"
+        v-bind="nameAttrs"
+        :aria-roledescription="t('carousel.description')"
+        :tabindex="keyboardEntry ? 0 : -1"
+        :class="wrapperClass"
+        :style="parallaxStyle"
+        @keydown="handleKeydown"
+        @focusin="handleFocusIn"
+        @focusout="handleFocusOut"
+    >
         <div :class="carouselFrameClass" @mouseenter="handleMouseEnter" @mouseleave="handleMouseLeave">
             <div
                 v-if="indicator === 'progress'"

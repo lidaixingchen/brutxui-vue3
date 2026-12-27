@@ -11,6 +11,70 @@
       },
       "members": [
         {
+          "id": "api-component_3Acarousel_2FCarousel-props-ariaLabel",
+          "name": "ariaLabel",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Names the carousel to distinguish it from other groups on the page.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/carousel/types.ts",
+            "line": 26
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/carousel/Carousel.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acarousel_2FCarousel-props-ariaLabelledby",
+          "name": "ariaLabelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "References the IDs of labeling elements and takes precedence over ariaLabel.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/carousel/types.ts",
+            "line": 27
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/carousel/Carousel.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
           "id": "api-component_3Acarousel_2FCarousel-props-loop",
           "name": "loop",
           "kind": "props",
@@ -26,7 +90,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",
-            "line": 24
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -61,7 +125,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",
-            "line": 25
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -93,7 +157,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",
-            "line": 26
+            "line": 30
           },
           "origin": "declared",
           "required": false,
@@ -128,7 +192,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",
-            "line": 27
+            "line": 31
           },
           "origin": "declared",
           "required": false,
@@ -163,7 +227,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",
-            "line": 28
+            "line": 32
           },
           "origin": "declared",
           "required": false,
@@ -201,7 +265,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",
-            "line": 29
+            "line": 33
           },
           "origin": "declared",
           "required": false,
@@ -239,7 +303,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",
-            "line": 30
+            "line": 34
           },
           "origin": "declared",
           "required": false,
@@ -277,7 +341,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",
-            "line": 31
+            "line": 35
           },
           "origin": "declared",
           "required": false,
@@ -315,7 +379,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",
-            "line": 32
+            "line": 36
           },
           "origin": "declared",
           "required": false,
@@ -347,7 +411,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",
-            "line": 34
+            "line": 38
           },
           "origin": "declared",
           "required": false,
@@ -363,6 +427,98 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acarousel_2FCarousel-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "The root element’s DOM ID, used by label references, selectors, and fragment links.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/carousel/Carousel.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acarousel_2FCarousel-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that provide a supplementary description for the root.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/carousel/Carousel.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acarousel_2FCarousel-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Supplies the accessible name of the root, such as the action of an icon-only button.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/carousel/Carousel.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acarousel_2FCarousel-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that supply the root’s accessible name.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/carousel/Carousel.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },
@@ -413,7 +569,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 198
+            "line": 228
           },
           "origin": "declared",
           "nullable": false,
@@ -432,7 +588,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 199
+            "line": 229
           },
           "origin": "declared",
           "nullable": false,
@@ -451,7 +607,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 200
+            "line": 230
           },
           "origin": "declared",
           "nullable": false,
@@ -470,7 +626,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 201
+            "line": 231
           },
           "origin": "declared",
           "nullable": false,
@@ -492,7 +648,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 202
+            "line": 232
           },
           "origin": "declared",
           "nullable": false,
@@ -514,7 +670,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 203
+            "line": 233
           },
           "origin": "declared",
           "nullable": false,
@@ -533,7 +689,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 204
+            "line": 234
           },
           "origin": "declared",
           "nullable": false,
@@ -552,7 +708,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 205
+            "line": 235
           },
           "origin": "declared",
           "nullable": false,
@@ -580,7 +736,71 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/CarouselItem.vue",
-            "line": 6
+            "line": 9
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/carousel/CarouselItem.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acarousel_2FCarouselItem-props-ariaLabel",
+          "name": "ariaLabel",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Names the slide. Defaults to its position in the set.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/carousel/CarouselItem.vue",
+            "line": 10
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/carousel/CarouselItem.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acarousel_2FCarouselItem-props-ariaLabelledby",
+          "name": "ariaLabelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "References the IDs of labeling elements and takes precedence over ariaLabel.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/carousel/CarouselItem.vue",
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -611,11 +831,11 @@
             ],
             "references": []
           },
-          "description": "Marks the slide and its descendants as hidden from assistive technology; set it to true for slides outside the viewport.",
+          "description": "Set to true to exclude this slide from keyboard and assistive technology navigation. The carousel does this automatically for offscreen slides.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/CarouselItem.vue",
-            "line": 11
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -631,6 +851,98 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acarousel_2FCarouselItem-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "The root element’s DOM ID, used by label references, selectors, and fragment links.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/carousel/CarouselItem.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acarousel_2FCarouselItem-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that provide a supplementary description for the root.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/carousel/CarouselItem.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acarousel_2FCarouselItem-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Supplies the accessible name of the root, such as the action of an icon-only button.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/carousel/CarouselItem.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acarousel_2FCarouselItem-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that supply the root’s accessible name.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/carousel/CarouselItem.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },

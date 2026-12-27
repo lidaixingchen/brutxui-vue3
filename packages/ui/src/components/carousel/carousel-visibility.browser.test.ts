@@ -1,7 +1,13 @@
-import { expect, test, vi } from 'vitest'
+import { expect, onTestFinished, test, vi } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { useCarousel } from '@/composables/useCarousel'
 import { mount } from '@/test/browser-mount'
+import { provideLocale } from '@/composables/useLocale'
+import { en } from '@/locales/en'
+import Carousel from './Carousel.vue'
+import CarouselItem from './CarouselItem.vue'
+import '../../../dist/styles.css'
 
 test('重新允许动态效果后恢复轮播过渡，切回减少动态效果时立即对齐当前页', async () => {
     const reduced = ref(true)
@@ -81,4 +87,82 @@ test('autoplay follows the document containing the carousel viewport', async () 
         visibility.mockRestore()
         iframe.remove()
     }
+})
+
+const slideTransitionTimeout = 3000
+const galleryLabels = ['Tram', 'Coast', 'Camp', 'Night']
+
+function mountSlides(half = false) {
+    const carousel = ref<InstanceType<typeof Carousel>>()
+    const count = ref(galleryLabels.length)
+    const hidden = ref(false)
+    const wrapper = mount({
+        setup() {
+            provideLocale(en)
+            return () => h(Carousel, {
+                ref: carousel, ariaLabel: 'Summer', size: 'sm', showArrows: false, showDots: false,
+            }, {
+                default: () => galleryLabels.slice(0, count.value).map((label, index) =>
+                    h(CarouselItem, {
+                        key: label, class: half ? 'w-1/2' : undefined,
+                        ariaLabel: index === 0 ? label : undefined,
+                        ariaHidden: hidden.value && index === 0,
+                    }, () => h('a', { href: '#' + label }, label))),
+            })
+        },
+    })
+    onTestFinished(wrapper.unmount)
+    const items = () => Array.from(wrapper.element.querySelectorAll<HTMLElement>('[aria-roledescription="slide"]'))
+    const visible = () => items().filter(item => !item.inert && !item.hasAttribute('aria-hidden')).map(item => item.textContent)
+    const expectSlides = (...labels: string[]) =>
+        expect.poll(visible, { timeout: slideTransitionTimeout }).toEqual(labels)
+    return { root: wrapper.element as HTMLElement, carousel, count, hidden, items, expectSlides }
+}
+
+test('按视口中的实际内容管理键盘和朗读顺序，Tab 在可见操作间移动时保留当前位置', async () => {
+    const { root, carousel, items, count, expectSlides } = mountSlides(true)
+    expect(root.getAttribute('aria-roledescription')).toBe('carousel')
+    expect(root.getAttribute('aria-label')).toBe('Summer')
+    await expectSlides(...galleryLabels.slice(0, 2))
+    expect(items()[0]!.getAttribute('aria-label')).toBe(galleryLabels[0])
+    expect(items()[1]!.getAttribute('aria-label')).toBe('2 of 4')
+    expect(items().at(-1)!.inert).toBe(true)
+    expect(items().at(-1)!.getAttribute('aria-hidden')).toBe('true')
+    expect(root.tabIndex).toBe(0)
+    root.focus()
+    await userEvent.keyboard('{End}')
+    await expectSlides(...galleryLabels.slice(-2))
+    const last = carousel.value!.selectedIndex
+    await userEvent.tab()
+    await expect.element(page.getByRole('link', { name: 'Camp' })).toHaveFocus()
+    expect(carousel.value!.selectedIndex).toBe(last)
+    await userEvent.tab()
+    await expect.element(page.getByRole('link', { name: 'Night' })).toHaveFocus()
+    count.value = 2
+    await expectSlides(...galleryLabels.slice(0, count.value))
+    expect(items()[1]!.getAttribute('aria-label')).toBe('2 of 2')
+    expect(root.tabIndex).toBe(-1)
+})
+
+test('只在轮播本身处理翻页键，焦点所在图片移出画面或被隐藏时移回轮播', async () => {
+    const { root, carousel, hidden, expectSlides } = mountSlides()
+    await expectSlides('Tram')
+    const link = page.getByRole('link', { name: 'Tram' }).element() as HTMLAnchorElement
+    link.focus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(carousel.value!.selectedIndex).toBe(0)
+    carousel.value!.scrollNext()
+    await expectSlides('Coast')
+    expect(document.activeElement).toBe(root)
+    await userEvent.keyboard('{Home}')
+    await expectSlides('Tram')
+    link.focus()
+    hidden.value = true
+    await expectSlides()
+    expect(document.activeElement).toBe(root)
+    hidden.value = false
+    root.dir = 'rtl'
+    await expectSlides('Tram')
+    await userEvent.keyboard('{ArrowLeft}')
+    await expectSlides('Coast')
 })

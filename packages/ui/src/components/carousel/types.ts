@@ -1,3 +1,5 @@
+import type { ElementLabelAttributes } from '@/lib/field-attributes'
+
 export interface CarouselThumbnails {
     show?: boolean
     position?: 'bottom' | 'left' | 'right'
@@ -20,7 +22,9 @@ export interface ParallaxEffect {
     easing?: string
 }
 
-export interface CarouselProps {
+export interface CarouselProps extends /* @vue-ignore */ ElementLabelAttributes {
+    ariaLabel?: string
+    ariaLabelledby?: string
     loop?: boolean
     autoplay?: boolean
     autoplayDelay?: number

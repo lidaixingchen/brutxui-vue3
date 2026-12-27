@@ -36,6 +36,9 @@ export const en: Locale = {
         total: 'Total {total} items',
     },
     carousel: {
+        description: 'carousel',
+        slide: 'slide',
+        slidePosition: '{current} of {total}',
         previousSlide: 'Previous slide',
         nextSlide: 'Next slide',
         goToSlide: 'Go to slide {index}',

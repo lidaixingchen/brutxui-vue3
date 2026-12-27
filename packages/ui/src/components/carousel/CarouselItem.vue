@@ -1,32 +1,46 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { cn } from '@/lib/utils';
+import { computed, ref } from 'vue'
+import { useLocale } from '@/composables/useLocale'
+import { resolveFieldName, type ElementLabelAttributes } from '@/lib/field-attributes'
+import { cn } from '@/lib/utils'
+import { useCarouselSlide } from './carousel-slides'
 
-interface CarouselItemProps {
-    class?: string;
-    /**
-     * 标记当前项不可见（WAI-ARIA Carousel 模式）：非可见 slide 应设为 true，
-     * 供父级在滚动切换时同步传入（如 `:aria-hidden="i !== currentIndex"`）
-     */
-    ariaHidden?: boolean;
+interface CarouselItemProps extends /* @vue-ignore */ ElementLabelAttributes {
+    class?: string
+    ariaLabel?: string
+    ariaLabelledby?: string
+    /** 额外隐藏指定项及其内部操作。 */
+    ariaHidden?: boolean
 }
 
 const props = withDefaults(defineProps<CarouselItemProps>(), {
     class: undefined,
+    ariaLabel: undefined,
+    ariaLabelledby: undefined,
     ariaHidden: undefined,
-});
+})
 
-const itemClass = computed(() =>
-    cn('flex-none w-full h-full', props.class)
-);
+const { t } = useLocale()
+const slide = ref<HTMLElement | null>(null)
+const { state, isHidden } = useCarouselSlide(slide, () => props.ariaHidden)
+const nameAttrs = computed(() => {
+    const item = state.value
+    return resolveFieldName(props, item
+        ? t('carousel.slidePosition', { current: item.index + 1, total: item.total })
+        : undefined)
+})
+const itemClass = computed(() => cn('flex-none w-full h-full', props.class))
 </script>
 
 <template>
     <div
+        ref="slide"
         :class="itemClass"
         role="group"
-        aria-roledescription="slide"
-        :aria-hidden="ariaHidden || undefined"
+        v-bind="nameAttrs"
+        :aria-roledescription="t('carousel.slide')"
+        :aria-hidden="isHidden || undefined"
+        :inert="isHidden || undefined"
     >
         <slot />
     </div>

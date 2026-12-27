@@ -269,10 +269,12 @@
       "Carousel.vue",
       "CarouselItem.vue",
       "carousel-shared.ts",
+      "carousel-slides.ts",
       "carousel-variants.ts",
       "types.ts"
     ],
     "composables": [
+      "useCarousel.ts",
       "useCarouselEnhanced.ts",
       "useLocale.ts",
       "useReducedMotion.ts"
@@ -281,7 +283,9 @@
     "lib": [
       "brutal-interaction-variants.ts",
       "defaults.ts",
-      "env.ts"
+      "env.ts",
+      "field-attributes.ts",
+      "selection-keyboard.ts"
     ]
   },
   "cascader": {

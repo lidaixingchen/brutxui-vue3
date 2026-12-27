@@ -47,7 +47,16 @@ export function useCarouselPlayback(
 ): { controls: UseCarouselReturn, rtl: Readonly<Ref<boolean>> } {
     const prefersReducedMotion = options.prefersReducedMotion ?? useReducedMotion()
 
-    const [emblaRef, emblaApi] = useEmblaCarousel({ loop: toValue(options.loop) ?? false })
+    const [emblaRef, emblaApi] = useEmblaCarousel({
+        loop: toValue(options.loop) ?? false,
+        watchFocus: (api, event) => {
+            // 多张同屏时，Tab 经过已完整显示的操作不应重新居中轨道。
+            const viewport = api.rootNode()
+            const frame = viewport.getBoundingClientRect()
+            const target = (event.target as Element).getBoundingClientRect()
+            return viewport.scrollLeft !== 0 || target.left < frame.left || target.right > frame.right
+        },
+    })
 
     const rtl = ref(false)
     const selection = shallowRef({ index: 0, previous: false, next: false })

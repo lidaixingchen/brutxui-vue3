@@ -1,3 +1,4 @@
+import { elementLabelAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const describe = (items: Record<string, [string, string]>) => Object.fromEntries(
@@ -8,21 +9,26 @@ const content = {
     complete: true,
     members: {
         Carousel: {
-            props: describe({
-                loop: ['内容足够时首尾循环。轨道无法循环时保留首尾边界。', 'Wraps at both ends when there is enough content. Otherwise, navigation stops at the track boundaries.'],
-                autoplay: ['有多个可停留位置时自动播放，系统偏好减少动态效果时暂停。', 'Plays automatically when there is more than one scroll position. Reduced motion pauses playback.'],
-                autoplayDelay: [
-                    '自动切换幻灯片的间隔，单位为毫秒。仅大于 0 且不超过 2,147,483,647 的有限值允许自动播放。',
-                    'The interval between automatic slide changes, in milliseconds. Autoplay requires a finite value greater than 0 and at most 2,147,483,647.',
-                ],
-                showArrows: ['有多个可停留位置时显示上一页和下一页按钮。', 'Shows previous and next buttons when there is more than one scroll position.'],
-                showDots: ['控制是否显示底部圆点导航；显示缩略图时圆点导航会隐藏。', 'Controls whether bottom dot navigation is shown; dots are hidden when thumbnails are displayed.'],
-                size: ['设置轮播视口的高度预设。', 'Sets the height preset for the carousel viewport.'],
-                thumbnails: ['配置缩略图导航的显示、位置、尺寸、间距和当前项高亮。', 'Configures thumbnail navigation visibility, position, size, spacing, and current-item highlighting.'],
-                autoplayIndicator: ['多页时配置播放指示器的类型、位置和悬停暂停行为。', 'Configures the playback indicator and hover pause for carousels with multiple pages.'],
-                parallax: ['配置幻灯片视差效果及其缩放、透明度和动画时长。', 'Configures the slide parallax effect, including scale, opacity, and animation duration.'],
-                class: ['追加到轮播根元素的 CSS 类。', 'CSS classes added to the carousel root element.'],
-            }),
+            props: {
+                ...elementLabelAttributes,
+                ...describe({
+                    ariaLabel: ['为轮播命名，便于区分页面中的多组内容。', 'Names the carousel to distinguish it from other groups on the page.'],
+                    ariaLabelledby: ['引用用作名称的元素 ID，优先于 ariaLabel。', 'References the IDs of labeling elements and takes precedence over ariaLabel.'],
+                    loop: ['内容足够时首尾循环。轨道无法循环时保留首尾边界。', 'Wraps at both ends when there is enough content. Otherwise, navigation stops at the track boundaries.'],
+                    autoplay: ['有多个可停留位置时自动播放，系统偏好减少动态效果时暂停。', 'Plays automatically when there is more than one scroll position. Reduced motion pauses playback.'],
+                    autoplayDelay: [
+                        '自动切换幻灯片的间隔，单位为毫秒。仅大于 0 且不超过 2,147,483,647 的有限值允许自动播放。',
+                        'The interval between automatic slide changes, in milliseconds. Autoplay requires a finite value greater than 0 and at most 2,147,483,647.',
+                    ],
+                    showArrows: ['有多个可停留位置时显示上一页和下一页按钮。', 'Shows previous and next buttons when there is more than one scroll position.'],
+                    showDots: ['控制是否显示底部圆点导航；显示缩略图时圆点导航会隐藏。', 'Controls whether bottom dot navigation is shown; dots are hidden when thumbnails are displayed.'],
+                    size: ['设置轮播视口的高度预设。', 'Sets the height preset for the carousel viewport.'],
+                    thumbnails: ['配置缩略图导航的显示、位置、尺寸、间距和当前项高亮。', 'Configures thumbnail navigation visibility, position, size, spacing, and current-item highlighting.'],
+                    autoplayIndicator: ['多页时配置播放指示器的类型、位置和悬停暂停行为。', 'Configures the playback indicator and hover pause for carousels with multiple pages.'],
+                    parallax: ['配置幻灯片视差效果及其缩放、透明度和动画时长。', 'Configures the slide parallax effect, including scale, opacity, and animation duration.'],
+                    class: ['追加到轮播根元素的 CSS 类。', 'CSS classes added to the carousel root element.'],
+                }),
+            },
             slots: describe({
                 default: ['放置 CarouselItem 幻灯片组件。', 'Contains CarouselItem slide components.'],
                 thumbnail: ['自定义缩略图内容；作用域提供当前缩略图 index 和跳转到指定项的 scrollTo 函数。', 'Customizes thumbnail content; the slot scope provides the thumbnail index and a scrollTo function for navigating to a slide.'],
@@ -39,10 +45,15 @@ const content = {
             }),
         },
         CarouselItem: {
-            props: describe({
-                class: ['追加到单张幻灯片容器的 CSS 类。', 'CSS classes added to the individual slide container.'],
-                ariaHidden: ['将当前幻灯片及其后代标记为对辅助技术隐藏；视口外幻灯片应设为 true。', 'Marks the slide and its descendants as hidden from assistive technology; set it to true for slides outside the viewport.'],
-            }),
+            props: {
+                ...elementLabelAttributes,
+                ...describe({
+                    ariaLabel: ['为幻灯片命名，默认朗读它在整组中的位置。', 'Names the slide. Defaults to its position in the set.'],
+                    ariaLabelledby: ['引用用作名称的元素 ID，优先于 ariaLabel。', 'References the IDs of labeling elements and takes precedence over ariaLabel.'],
+                    class: ['追加到单张幻灯片容器的 CSS 类。', 'CSS classes added to the individual slide container.'],
+                    ariaHidden: ['设为 true 会将此项移出键盘和辅助技术的浏览顺序。轮播自动处理视口外的幻灯片。', 'Set to true to exclude this slide from keyboard and assistive technology navigation. The carousel does this automatically for offscreen slides.'],
+                }),
+            },
             slots: describe({ default: ['单张幻灯片中展示的自定义内容。', 'Custom content displayed inside the slide.'] }),
         },
     },

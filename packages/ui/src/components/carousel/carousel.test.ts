@@ -49,6 +49,17 @@ afterEach(() => {
 })
 
 describe('Carousel', () => {
+    it('优先使用关联标题并跳过空白名称', async () => {
+        const wrapper = mount(Carousel, {
+            ...localeProvide, props: { ariaLabel: ' Seasonal prints ', ariaLabelledby: ' title ' },
+        })
+        expect(wrapper.attributes('aria-roledescription')).toBe('carousel')
+        expect(wrapper.attributes('aria-labelledby')).toBe('title')
+        expect(wrapper.attributes('aria-label')).toBeUndefined()
+        await wrapper.setProps({ ariaLabelledby: ' ' })
+        expect(wrapper.attributes('aria-label')).toBe('Seasonal prints')
+    })
+
     it('renders with default classes', () => {
         const wrapper = mount(Carousel, { ...localeProvide })
         expect(wrapper.find('.overflow-hidden').exists()).toBe(true)
@@ -168,13 +179,14 @@ describe('CarouselItem', () => {
     it('renders WAI-ARIA slide semantics by default', () => {
         const wrapper = mount(CarouselItem)
         expect(wrapper.attributes('role')).toBe('group')
-        expect(wrapper.attributes('aria-roledescription')).toBe('slide')
+        expect(wrapper.attributes('aria-roledescription')).toBe('幻灯片')
         expect(wrapper.attributes('aria-hidden')).toBeUndefined()
     })
 
     it('reflects ariaHidden prop as aria-hidden', () => {
         const wrapper = mount(CarouselItem, { props: { ariaHidden: true } })
         expect(wrapper.attributes('aria-hidden')).toBe('true')
+        expect(wrapper.attributes('inert')).toBeDefined()
     })
 
     it('renders slot content', () => {

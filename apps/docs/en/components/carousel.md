@@ -211,7 +211,9 @@ import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
 ## Accessibility
 
 - Navigation arrows and dots have accessible names. The current dot has `aria-current="true"`. When the dots overflow, the row scrolls horizontally to keep the current dot in view.
-- **Focus management**: Keyboard focus management is natively supported by Embla
+- Use `aria-label` or `aria-labelledby` to name the carousel and its slides. A slide defaults to its position in the set, even if several slides fit in the frame.
+- Slides with less than 1% visible leave the Tab order and the accessibility tree. Setting `:aria-hidden="true"` also disables interaction within that slide.
+- With arrows, navigation dots and thumbnails hidden, Tab focuses the carousel. Use Left and Right to move in the corresponding visual direction, or Home and End to reach either end. Controls inside slides keep their own keyboard behavior.
 - **Motion degradation**: The component respects the `prefers-reduced-motion` system setting. When the user enables "reduce motion" (monitored by the internal `useCarousel` composable via `useReducedMotion`):
   - **Stops autoplay**: `autoplay` no longer triggers, and existing timers are cleared
   - Enabling reduced motion immediately settles the current transition. Arrows, dots, thumbnails and public navigation methods move directly to the requested slide.
