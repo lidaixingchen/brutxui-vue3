@@ -46,7 +46,7 @@ it('可滚动的虚拟表体按内容提供键盘入口', async () => {
     await expect.poll(() => body.scrollTop).toBeGreaterThan(0)
 
     selectable.value = true
-    await expect.poll(() => body.hasAttribute('tabindex')).toBe(false)
+    await expect.element(body).toHaveAttribute('tabindex', '-1')
     selectable.value = false
     await expect.poll(() => body.tabIndex).toBe(0)
     data.value = data.value.slice(0, 1)

@@ -35,6 +35,13 @@ const parentRef = ref<HTMLElement | null>(null)
 const contentRef = ref<HTMLElement | null>(null)
 const hasOverflow = ref(false)
 const rowGroupTabStop = ref(false)
+const viewportTabIndex = computed(() => {
+    if (!hasOverflow.value) return undefined
+    if (props.role === 'list') return 0
+    // 部分浏览器会自动为可滚动的表体添加停靠点。
+    if (props.role === 'rowgroup') return rowGroupTabStop.value ? 0 : -1
+    return undefined
+})
 
 const isAvailable = ref<boolean | null>(null)
 
@@ -193,7 +200,10 @@ watch([parentRef, contentRef], ([viewport, content], _, onCleanup) => {
     const ResizeObserver = getResizeObserverCtor()
     if (!viewport || !ResizeObserver) return
 
-    const observer = new ResizeObserver(refreshViewport)
+    const observer = new ResizeObserver(() => {
+        refreshViewport()
+        syncRowGroupTabStop()
+    })
     observer.observe(viewport)
     if (content) observer.observe(content)
     onCleanup(() => observer.disconnect())
@@ -201,23 +211,29 @@ watch([parentRef, contentRef], ([viewport, content], _, onCleanup) => {
 
 watch(() => props.scrollEndThreshold, refreshViewport, { flush: 'post' })
 
-// 表体独立于表头滚动。存在可聚焦的行控件时，Tab 直接进入控件。
+// 表体独立于表头滚动。行控件可见且能接收 Tab 时，键盘直接进入控件。
+function syncRowGroupTabStop() {
+    const content = contentRef.value
+    rowGroupTabStop.value = props.role === 'rowgroup' && hasOverflow.value
+        && !!content && !hasTabStopWithin(content)
+}
+
 watch([contentRef, hasOverflow, () => props.role], ([content, overflow, role], _, onCleanup) => {
-    if (!content || !overflow || role !== 'rowgroup') {
-        rowGroupTabStop.value = false
-        return
-    }
-    const sync = () => {
-        rowGroupTabStop.value = !hasTabStopWithin(content)
-    }
-    sync()
+    syncRowGroupTabStop()
+    if (!content || !overflow || role !== 'rowgroup') return
     const MutationObserver = getMutationObserverCtor()
     if (!MutationObserver) return
-    const observer = new MutationObserver(sync)
+    const observer = new MutationObserver(changes => {
+        // 内容层高度和直接子行的定位样式由虚拟滚动器维护。
+        const affectsControls = changes.some(({ attributeName, target }) =>
+            attributeName !== 'style' || (target !== content && target.parentNode !== content)
+        )
+        if (affectsControls) syncRowGroupTabStop()
+    })
     observer.observe(content, {
         subtree: true,
         childList: true,
-        attributeFilter: ['tabindex', 'disabled', 'hidden', 'inert', 'href', 'contenteditable'],
+        attributeFilter: ['tabindex', 'disabled', 'hidden', 'inert', 'href', 'contenteditable', 'type', 'open', 'class', 'style'],
     })
     onCleanup(() => observer.disconnect())
 }, { flush: 'post' })
@@ -342,7 +358,7 @@ defineExpose({ scrollToIndex, measureElement, measure, virtualizer: virtualizerR
         ref="parentRef"
         :class="rootClasses"
         :role="props.role"
-        :tabindex="hasOverflow && (props.role === 'list' || rowGroupTabStop) ? 0 : undefined"
+        :tabindex="viewportTabIndex"
         :aria-label="defaultLabel"
         @focus="revealKeyboardFocus"
     >

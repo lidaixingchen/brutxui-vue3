@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { defineComponent, h, ref } from 'vue'
+import Button from '@/components/button/Button.vue'
 import Table from '@/components/table/Table.vue'
 import TableBody from '@/components/table/TableBody.vue'
 import TableRow from '@/components/table/TableRow.vue'
@@ -135,16 +136,14 @@ describe('滚动区域键盘访问', () => {
         await expect.element(timeline).not.toHaveAttribute('tabindex')
     })
 
-    it('虚拟列表可翻页，内容收短或用作表格行组时沿用外层导航', async () => {
+    it('虚拟列表按溢出和调用方设置提供键盘入口', async () => {
         const items = ref(rows)
-        const role = ref('list')
         const tabIndex = ref<number>()
         mounted = mount(defineComponent({
             setup: () => () => h('div', [
                 h('button', '开始'),
                 h(VirtualScroll<number>, {
                     items: items.value,
-                    role: role.value,
                     size: 'sm',
                     ...(tabIndex.value === undefined ? {} : { tabindex: tabIndex.value }),
                 }, { default: ({ item }: { item: number }) => String(item) }),
@@ -158,10 +157,70 @@ describe('滚动区域键盘访问', () => {
         await expect.element(list).not.toHaveAttribute('tabindex')
         items.value = rows
         await expect.element(list).toHaveAttribute('tabindex', '0')
-        role.value = 'rowgroup'
-        await expect.element(list).not.toHaveAttribute('tabindex')
-        role.value = 'list'
         tabIndex.value = -1
         await expect.element(list).toHaveAttribute('tabindex', '-1')
+    })
+
+    it('虚拟表体随栏宽切换行操作与滚动入口', async () => {
+        const width = ref(FULL_WIDTH)
+        mounted = mount(defineComponent(() => () => h('div', { style: { width: width.value } }, [
+            h('style', `@container (width <= ${COMPACT_WIDTH}) { .virtual-row-action { display: none } }`),
+            h(Button, {}, () => '开始'),
+            h(VirtualScroll<number>, { items: rows, role: 'rowgroup', size: 'sm', style: { containerType: 'inline-size' } }, {
+                default: () => h(Button, { class: 'virtual-row-action' }, () => '查看'),
+            }),
+        ])))
+        const list = mounted.element.querySelector<HTMLElement>('.virtual-scroll-root')!
+        await expect.poll(() => list.querySelector('button')?.offsetWidth).toBeGreaterThan(0)
+        await expect.element(list).toHaveAttribute('tabindex', '-1')
+        width.value = COMPACT_WIDTH
+        await expect.poll(() => list.querySelector('button')?.offsetWidth).toBe(0)
+        await enterRegion(list)
+        width.value = FULL_WIDTH
+        await expect.element(list).toHaveAttribute('tabindex', '-1')
+    })
+
+    it('虚拟表体在可见行控件与滚动区域之间切换键盘入口', async () => {
+        const actions = ref(false)
+        const visible = ref(true)
+        const disabled = ref(false)
+        const role = ref('list')
+        mounted = mount(defineComponent({
+            setup: () => () => h('div', [
+                h(Button, {}, () => '开始'),
+                h(VirtualScroll<number>, { items: rows, role: role.value, size: 'sm' }, {
+                    default: ({ item }: { item: number }) => actions.value
+                        ? h(Button, {
+                            style: { display: visible.value ? undefined : 'none' },
+                            disabled: disabled.value,
+                        }, () => String(item))
+                        : String(item),
+                }),
+            ]),
+        }))
+        const list = mounted.element.querySelector<HTMLElement>('.virtual-scroll-root')!
+        await enterRegion(list)
+        role.value = 'rowgroup'
+        await expect.element(list).toHaveAttribute('role', 'rowgroup')
+        await enterRegion(list)
+        actions.value = true
+        await expect.element(list).toHaveAttribute('tabindex', '-1')
+        mounted.element.querySelector('button')!.focus()
+        await userEvent.keyboard('{Tab}')
+        expect(document.activeElement).toBe(list.querySelector('button'))
+        disabled.value = true
+        await enterRegion(list)
+        disabled.value = false
+        await expect.element(list).toHaveAttribute('tabindex', '-1')
+        visible.value = false
+        await enterRegion(list)
+        visible.value = true
+        await expect.element(list).toHaveAttribute('tabindex', '-1')
+        actions.value = false
+        await enterRegion(list)
+        actions.value = true
+        await expect.element(list).toHaveAttribute('tabindex', '-1')
+        role.value = 'list'
+        await enterRegion(list)
     })
 })
