@@ -204,7 +204,7 @@ onBeforeUnmount(() => {
             @click="handleClick"
         >
             <slot>
-                <ArrowUp class="w-5 h-5 stroke-[3]" />
+                <ArrowUp class="w-5 h-5 stroke-[3]" aria-hidden="true" />
             </slot>
         </Button>
     </Transition>

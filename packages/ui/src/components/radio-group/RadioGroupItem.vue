@@ -42,7 +42,7 @@ const indicatorIconClasses = computed(() =>
 <template>
     <RadioGroupItemPrimitive :value="value" :disabled="disabled" :class="classes">
         <RadioGroupIndicatorPrimitive class="flex items-center justify-center">
-            <Square :class="indicatorIconClasses" />
+            <Square :class="indicatorIconClasses" aria-hidden="true" />
         </RadioGroupIndicatorPrimitive>
     </RadioGroupItemPrimitive>
 </template>

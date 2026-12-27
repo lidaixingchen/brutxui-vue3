@@ -170,6 +170,7 @@ const uploadIconClasses = computed(() =>
             >
                 <Upload
                     :class="uploadIconClasses"
+                    aria-hidden="true"
                 />
                 <div class="min-w-0 max-w-full text-center wrap-anywhere">
                     <p class="font-medium text-brutal-fg">

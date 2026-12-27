@@ -366,7 +366,7 @@ function onJumpToPage(event: KeyboardEvent) {
             :aria-label="t('pagination.firstPage')"
             @click="onPageChange(FIRST_PAGE)"
         >
-            <ChevronsLeft :class="iconClasses" />
+            <ChevronsLeft :class="iconClasses" aria-hidden="true" />
         </button>
 
         <!-- 上一页 -->
@@ -379,7 +379,7 @@ function onJumpToPage(event: KeyboardEvent) {
             :aria-label="t('pagination.previousPage')"
             @click="onPageChange(safeCurrentPage - 1)"
         >
-            <ChevronLeft :class="iconClasses" />
+            <ChevronLeft :class="iconClasses" aria-hidden="true" />
         </button>
 
         <!-- 页码 -->
@@ -427,7 +427,7 @@ function onJumpToPage(event: KeyboardEvent) {
             :aria-label="t('pagination.nextPage')"
             @click="onPageChange(safeCurrentPage + 1)"
         >
-            <ChevronRight :class="iconClasses" />
+            <ChevronRight :class="iconClasses" aria-hidden="true" />
         </button>
 
         <!-- 最后一页 -->
@@ -439,7 +439,7 @@ function onJumpToPage(event: KeyboardEvent) {
             :aria-label="t('pagination.lastPage')"
             @click="onPageChange(computedTotalPages)"
         >
-            <ChevronsRight :class="iconClasses" />
+            <ChevronsRight :class="iconClasses" aria-hidden="true" />
         </button>
 
         <!-- 跳转 -->

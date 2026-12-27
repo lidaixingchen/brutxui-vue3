@@ -458,7 +458,7 @@
             "literals": [],
             "references": []
           },
-          "description": "An icon component rendered before the input control.",
+          "description": "A decorative icon before the input. Use aria-describedby to associate instructions with the field.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/input/Input.vue",
@@ -490,7 +490,7 @@
             "literals": [],
             "references": []
           },
-          "description": "An icon component rendered after the input control.",
+          "description": "A decorative icon after the input. Use aria-describedby to associate instructions with the field.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/input/Input.vue",

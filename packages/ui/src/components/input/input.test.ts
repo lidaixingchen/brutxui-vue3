@@ -496,7 +496,7 @@ describe('Input', () => {
             const wrapper = mount(Input, {
                 props: { clearable: true, suffixIcon: Mail },
             })
-            expect(wrapper.find('.lucide-mail').exists()).toBe(true)
+            expect(wrapper.get('.lucide-mail').attributes('aria-hidden')).toBe('true')
         })
 
         it('derives aria-invalid from error variant', () => {

@@ -224,7 +224,7 @@ defineExpose({
                 @keydown="handleTriggerArrow"
             >
                 <span class="min-w-0 flex-1 truncate text-start">{{ displayText }}</span>
-                <ChevronsUpDown :class="triggerIconClasses" />
+                <ChevronsUpDown :class="triggerIconClasses" aria-hidden="true" />
             </button>
         </PopoverTrigger>
         <PopoverContent v-bind="panelName" :class="contentClasses" align="start">
@@ -267,12 +267,13 @@ defineExpose({
                                 <div
                                     :class="isSelected(option.value) ? checkboxSelectedClasses : checkboxUnselectedClasses"
                                 >
-                                    <Check v-if="isSelected(option.value)" :class="checkIconClasses" />
+                                    <Check v-if="isSelected(option.value)" :class="checkIconClasses" aria-hidden="true" />
                                 </div>
                             </template>
                             <Check
                                 v-else
                                 :class="isSelected(option.value) ? checkSelectedClasses : checkUnselectedClasses"
+                                aria-hidden="true"
                             />
                             <span class="min-w-0 flex-1 whitespace-normal wrap-anywhere">{{ option.label }}</span>
                         </CommandItem>

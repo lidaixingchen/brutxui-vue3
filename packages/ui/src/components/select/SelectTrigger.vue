@@ -141,7 +141,7 @@ const triggerAttrs = computed(() => ({
                 <slot />
                 <span v-if="showClear" v-bind="{ 'data-clear-slot': '' }" :class="selectionClearSlotClasses" aria-hidden="true" />
                 <SelectIconPrimitive as-child>
-                    <ChevronDown :class="iconClasses" />
+                    <ChevronDown :class="iconClasses" aria-hidden="true" />
                 </SelectIconPrimitive>
             </SelectTriggerPrimitive>
         </SelectionControl>

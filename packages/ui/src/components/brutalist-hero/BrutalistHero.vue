@@ -59,7 +59,7 @@ const badgeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
             <div class="grid min-w-0 grid-cols-1 items-center gap-12 @3xl/brutalist-hero:grid-cols-2">
                 <div class="min-w-0">
                     <Badge variant="accent" class="mb-6 gap-2 rotate-[-1deg] font-black">
-                        <Sparkles :class="badgeIconClasses" />
+                        <Sparkles :class="badgeIconClasses" aria-hidden="true" />
                         <span>{{ t('brutalistHero.neoBrutalismUI') }}</span>
                     </Badge>
                     <h1 class="wrap-anywhere text-4xl leading-tight font-black tracking-tight @3xl/brutalist-hero:text-5xl">
@@ -71,7 +71,7 @@ const badgeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
                     <div class="mt-8 flex flex-wrap gap-4">
                         <Button variant="primary" size="lg" flair="stacked" class="h-auto min-h-14 max-w-full whitespace-normal wrap-anywhere text-left" @click="emit('primary-cta')">
                             {{ resolvedPrimaryCtaText }}
-                            <ArrowRight :class="primaryCtaIconClasses" />
+                            <ArrowRight :class="primaryCtaIconClasses" aria-hidden="true" />
                         </Button>
                         <Button variant="outline" size="lg" class="h-auto min-h-14 max-w-full whitespace-normal wrap-anywhere text-left" @click="emit('secondary-cta')">
                             {{ resolvedSecondaryCtaText }}

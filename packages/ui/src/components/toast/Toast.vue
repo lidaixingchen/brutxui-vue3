@@ -326,7 +326,7 @@ const progressBarStyle = computed(() => ({
                 :aria-label="t('toast.close')"
                 @click="startLeave"
             >
-                <X :class="closeIconClasses" />
+                <X :class="closeIconClasses" aria-hidden="true" />
             </Button>
         </div>
     </div>

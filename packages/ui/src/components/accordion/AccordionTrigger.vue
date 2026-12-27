@@ -53,7 +53,7 @@ const defaultIconClasses = computed(() => iconSizeVariants({ size: props.iconSiz
             <slot />
             <span v-if="hasIconContent" data-accordion-icon :class="iconClasses">
                 <slot name="icon">
-                    <ChevronDown :class="defaultIconClasses" />
+                    <ChevronDown :class="defaultIconClasses" aria-hidden="true" />
                 </slot>
             </span>
         </AccordionTrigger>

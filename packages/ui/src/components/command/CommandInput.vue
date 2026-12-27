@@ -106,7 +106,7 @@ const inputClasses = computed(() =>
 <template>
     <div :class="wrapperClasses" data-slot="command-input">
         <slot name="icon">
-            <Search class="size-5 shrink-0 stroke-[3] text-brutal-muted-foreground" />
+            <Search class="size-5 shrink-0 stroke-[3] text-brutal-muted-foreground" aria-hidden="true" />
         </slot>
         <ListboxFilter
             :id="inputId"

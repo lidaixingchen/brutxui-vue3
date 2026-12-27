@@ -113,7 +113,7 @@ const monthOptions = computed(() => months.value.map((label, value) => {
                     :aria-label="t('datePicker.previousYear')"
                     @click="previousPage"
                 >
-                    <ChevronLeft class="w-4 h-4 stroke-[3]" />
+                    <ChevronLeft class="w-4 h-4 stroke-[3]" aria-hidden="true" />
                 </Button>
                 <span class="font-black text-sm tracking-tight uppercase text-brutal-fg">
                     {{ yearTitle }}
@@ -126,7 +126,7 @@ const monthOptions = computed(() => months.value.map((label, value) => {
                     :aria-label="t('datePicker.nextYear')"
                     @click="nextPage"
                 >
-                    <ChevronRight class="w-4 h-4 stroke-[3]" />
+                    <ChevronRight class="w-4 h-4 stroke-[3]" aria-hidden="true" />
                 </Button>
             </div>
 

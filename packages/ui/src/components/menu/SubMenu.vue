@@ -413,7 +413,7 @@ function onAfterLeave(el: Element) {
             <span :class="titleClasses">
                 <slot name="title">{{ title }}</slot>
             </span>
-            <ChevronDown :class="arrowClasses" />
+            <ChevronDown :class="arrowClasses" aria-hidden="true" />
         </div>
 
         <!-- Vertical collapsible content list -->

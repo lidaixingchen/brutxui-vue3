@@ -92,7 +92,7 @@ watch(itemTextElement, (element, _, onCleanup) => {
     <SelectItemPrimitive :as="SelectOptionTarget" :value="value" :disabled="disabled" :class="classes">
         <span :class="indicatorClasses">
             <SelectItemIndicatorPrimitive>
-                <Check :class="iconClasses" />
+                <Check :class="iconClasses" aria-hidden="true" />
             </SelectItemIndicatorPrimitive>
         </span>
         <SelectItemTextPrimitive ref="itemText" class="min-w-0 wrap-anywhere">

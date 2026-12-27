@@ -178,7 +178,7 @@ async function choose(value: number) {
                         :disabled="!canStep(-1)"
                         @click="step(-1, $event)"
                     >
-                        <ChevronLeft class="size-4 stroke-3" />
+                        <ChevronLeft class="size-4 stroke-3" aria-hidden="true" />
                     </Button>
                     <Button
                         type="button"
@@ -198,7 +198,7 @@ async function choose(value: number) {
                         :disabled="!canStep(1)"
                         @click="step(1, $event)"
                     >
-                        <ChevronRight class="size-4 stroke-3" />
+                        <ChevronRight class="size-4 stroke-3" aria-hidden="true" />
                     </Button>
                 </div>
                 <CalendarGrid

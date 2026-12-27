@@ -700,7 +700,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                         @update:filter-state="applyColumnFilterPatch"
                                     />
                                     
-                                    <span v-if="sort.canSortColumn(column.id)" class="inline-flex text-inherit">
+                                    <span v-if="sort.canSortColumn(column.id)" class="inline-flex text-inherit" aria-hidden="true">
                                         <ArrowUp v-if="getSortDirection(column.id) === 'asc'" class="w-4 h-4" />
                                         <ArrowDown v-else-if="getSortDirection(column.id) === 'desc'" class="w-4 h-4" />
                                         <ArrowUpDown v-else class="w-4 h-4" />
@@ -755,11 +755,13 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                             <ChevronDown
                                                 v-if="isRowExpanded(displayData[rowIndex])"
                                                 class="w-4 h-4 transition-transform motion-reduce:transition-none"
+                                                aria-hidden="true"
                                             />
                                             <ChevronRight
                                                 v-else
                                                 :class="horizontalIconClasses"
                                                 class="transition-transform motion-reduce:transition-none"
+                                                aria-hidden="true"
                                             />
                                         </Button>
                                     </div>
@@ -792,11 +794,13 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                                 <ChevronDown
                                                     v-if="isRowExpanded(displayData[rowIndex])"
                                                     class="w-4 h-4 transition-transform motion-reduce:transition-none"
+                                                    aria-hidden="true"
                                                 />
                                                 <ChevronRight
                                                     v-else
                                                     :class="horizontalIconClasses"
                                                     class="transition-transform motion-reduce:transition-none"
+                                                    aria-hidden="true"
                                                 />
                                             </Button>
                                         </template>
@@ -878,7 +882,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                                 :header-label="getHeaderLabel(column)"
                                                 @update:filter-state="applyColumnFilterPatch"
                                             />
-                                            <span v-if="sort.canSortColumn(column.id)" class="inline-flex text-inherit">
+                                            <span v-if="sort.canSortColumn(column.id)" class="inline-flex text-inherit" aria-hidden="true">
                                                 <ArrowUp v-if="getSortDirection(column.id) === 'asc'" class="w-4 h-4" />
                                                 <ArrowDown v-else-if="getSortDirection(column.id) === 'desc'" class="w-4 h-4" />
                                                 <ArrowUpDown v-else class="w-4 h-4" />
@@ -947,7 +951,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                     @update:filter-state="applyColumnFilterPatch"
                                 />
 
-                                <span v-if="sort.canSortColumn(column.id)" class="inline-flex text-inherit">
+                                <span v-if="sort.canSortColumn(column.id)" class="inline-flex text-inherit" aria-hidden="true">
                                     <ArrowUp v-if="getSortDirection(column.id) === 'asc'" class="w-4 h-4" />
                                     <ArrowDown v-else-if="getSortDirection(column.id) === 'desc'" class="w-4 h-4" />
                                     <ArrowUpDown v-else class="w-4 h-4" />
@@ -985,11 +989,13 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                         <ChevronDown
                                             v-if="isRowExpanded(row)"
                                             class="w-4 h-4 transition-transform motion-reduce:transition-none"
+                                            aria-hidden="true"
                                         />
                                         <ChevronRight
                                             v-else
                                             :class="horizontalIconClasses"
                                             class="transition-transform motion-reduce:transition-none"
+                                            aria-hidden="true"
                                         />
                                     </Button>
                                 </td>
@@ -1025,11 +1031,13 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                             <ChevronDown
                                                 v-if="isRowExpanded(row)"
                                                 class="w-4 h-4 transition-transform motion-reduce:transition-none"
+                                                aria-hidden="true"
                                             />
                                             <ChevronRight
                                                 v-else
                                                 :class="horizontalIconClasses"
                                                 class="transition-transform motion-reduce:transition-none"
+                                                aria-hidden="true"
                                             />
                                         </Button>
                                     </template>
@@ -1068,7 +1076,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                     <div role="gridcell" v-bind="gridCellAttrs()" :aria-colspan="visibleColumnCount" class="w-full text-center wrap-anywhere">
                         <slot v-if="!loading" name="empty">
                             <span class="inline-flex items-center justify-center border-3 border-brutal bg-brutal-bg p-3 shadow-brutal">
-                                <Inbox class="h-6 w-6" />
+                                <Inbox class="h-6 w-6" aria-hidden="true" />
                             </span>
                             <p class="mt-2 font-black" role="status">
                                 {{ emptyMessage || t('dataTable.noData') }}
@@ -1094,7 +1102,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                     :title="t('dataTable.clearSelection')"
                     @click="clearSelectedRows"
                 >
-                    <X class="size-4" />
+                    <X class="size-4" aria-hidden="true" />
                 </Button>
             </div>
             <Button
@@ -1144,7 +1152,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                     :aria-label="t('dataTable.firstPage')"
                     @click="handleGoToPage(1)"
                 >
-                    <ChevronsLeft :class="horizontalIconClasses" />
+                    <ChevronsLeft :class="horizontalIconClasses" aria-hidden="true" />
                 </Button>
                 <Button
                     variant="default"
@@ -1154,7 +1162,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                     :aria-label="t('dataTable.previousPage')"
                     @click="handleGoToPage(pagination.currentPage.value - 1)"
                 >
-                    <ChevronLeft :class="horizontalIconClasses" />
+                    <ChevronLeft :class="horizontalIconClasses" aria-hidden="true" />
                 </Button>
                 <Button
                     variant="default"
@@ -1164,7 +1172,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                     :aria-label="t('dataTable.nextPage')"
                     @click="handleGoToPage(pagination.currentPage.value + 1)"
                 >
-                    <ChevronRight :class="horizontalIconClasses" />
+                    <ChevronRight :class="horizontalIconClasses" aria-hidden="true" />
                 </Button>
                 <Button
                     variant="default"
@@ -1173,7 +1181,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                     :aria-label="t('dataTable.lastPage')"
                     @click="handleGoToPage(pagination.totalPages.value)"
                 >
-                    <ChevronsRight :class="horizontalIconClasses" />
+                    <ChevronsRight :class="horizontalIconClasses" aria-hidden="true" />
                 </Button>
             </div>
         </nav>

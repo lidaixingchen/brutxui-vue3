@@ -92,7 +92,7 @@ const iconClasses = computed(() =>
             <Card :class="cardClasses" variant="default">
                 <CardContent class="flex flex-col gap-4 @3xl/cookie-consent:flex-row @3xl/cookie-consent:items-center">
                     <div class="flex min-w-0 flex-1 items-start gap-3">
-                        <Cookie :class="iconClasses" />
+                        <Cookie :class="iconClasses" aria-hidden="true" />
                         <div class="min-w-0">
                             <h3 :id="titleId" class="wrap-anywhere text-base font-black tracking-tight">
 {{ resolvedTitle }}

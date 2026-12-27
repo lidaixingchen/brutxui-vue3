@@ -243,7 +243,7 @@ const iconClasses = computed(() =>
                         :aria-label="t('numberInput.decrease')"
                         @click="stepOnClick($event, -1)"
                     >
-                        <Minus :class="iconClasses" />
+                        <Minus :class="iconClasses" aria-hidden="true" />
                     </NumberFieldDecrement>
 
                     <NumberFieldInput
@@ -268,7 +268,7 @@ const iconClasses = computed(() =>
                         :aria-label="t('numberInput.increase')"
                         @click="stepOnClick($event, 1)"
                     >
-                        <Plus :class="iconClasses" />
+                        <Plus :class="iconClasses" aria-hidden="true" />
                     </NumberFieldIncrement>
                 </template>
 
@@ -296,14 +296,14 @@ const iconClasses = computed(() =>
                             :aria-label="t('numberInput.increase')"
                             @click="stepOnClick($event, 1)"
                         >
-                            <ChevronUp :class="iconClasses" />
+                            <ChevronUp :class="iconClasses" aria-hidden="true" />
                         </NumberFieldIncrement>
                         <NumberFieldDecrement
                             :class="decrementClasses"
                             :aria-label="t('numberInput.decrease')"
                             @click="stepOnClick($event, -1)"
                         >
-                            <ChevronDown :class="iconClasses" />
+                            <ChevronDown :class="iconClasses" aria-hidden="true" />
                         </NumberFieldDecrement>
                     </div>
                 </template>

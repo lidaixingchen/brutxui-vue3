@@ -81,7 +81,7 @@ const handleValueChange = (value: AcceptableValue) => {
         :aria-label="t('colorModeSwitcher.currentToggle', { mode: currentLabel })"
         @click="toggleColorModeLocal"
     >
-        <component :is="currentIcon" :size="20" :stroke-width="2.5" class="text-brutal-fg" />
+        <component :is="currentIcon" :size="20" :stroke-width="2.5" class="text-brutal-fg" aria-hidden="true" />
     </Button>
 
     <!-- 按钮模式：循环切换 -->
@@ -92,7 +92,7 @@ const handleValueChange = (value: AcceptableValue) => {
         :class="props.class"
         @click="toggleColorModeLocal"
     >
-        <component :is="currentIcon" :size="16" :stroke-width="2.5" class="text-brutal-fg" />
+        <component :is="currentIcon" :size="16" :stroke-width="2.5" class="text-brutal-fg" aria-hidden="true" />
         {{ currentLabel }}
     </Button>
 

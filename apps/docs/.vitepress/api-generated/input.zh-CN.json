@@ -458,7 +458,7 @@
             "literals": [],
             "references": []
           },
-          "description": "在输入控件前方渲染的图标组件。",
+          "description": "输入框前方的装饰图标。需要朗读的说明请通过 aria-describedby 关联。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/input/Input.vue",
@@ -490,7 +490,7 @@
             "literals": [],
             "references": []
           },
-          "description": "在输入控件后方渲染的图标组件。",
+          "description": "输入框后方的装饰图标。需要朗读的说明请通过 aria-describedby 关联。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/input/Input.vue",

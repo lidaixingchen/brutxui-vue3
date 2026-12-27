@@ -160,7 +160,7 @@ function resetColumnFilter() {
                 :disabled="loading"
                 @click.stop
             >
-                <Filter class="h-3 w-3" :class="{ 'fill-current': applied }" />
+                <Filter class="h-3 w-3" :class="{ 'fill-current': applied }" aria-hidden="true" />
                 <span v-if="applied" :id="activeId" class="sr-only">{{ t('dataTable.filterApplied') }}</span>
             </Button>
         </PopoverTrigger>

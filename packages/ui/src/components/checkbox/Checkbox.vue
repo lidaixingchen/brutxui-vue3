@@ -115,8 +115,8 @@ const checkClasses = computed(() =>
             <CheckboxIndicator :class="checkClasses">
                 <!-- 图标跟随 reka-ui 内部实际 state（受控/非受控一致），
                      defaultValue: 'indeterminate' 时初始即显示 Minus，切换后同步真实状态 -->
-                <Minus v-if="state === 'indeterminate'" class="h-full w-full" />
-                <Check v-else class="h-full w-full" />
+                <Minus v-if="state === 'indeterminate'" class="h-full w-full" aria-hidden="true" />
+                <Check v-else class="h-full w-full" aria-hidden="true" />
             </CheckboxIndicator>
             <span v-if="!nameAttrs" class="sr-only">{{ t('checkbox.check') }}</span>
         </Primitive>

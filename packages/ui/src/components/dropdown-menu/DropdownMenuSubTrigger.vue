@@ -46,6 +46,6 @@ const iconClasses = computed(() =>
 <template>
     <DropdownMenuSubTriggerPrimitive :class="classes" :disabled="disabled" :data-tone="props.dataTone">
         <slot />
-        <ChevronRight :class="iconClasses" />
+        <ChevronRight :class="iconClasses" aria-hidden="true" />
     </DropdownMenuSubTriggerPrimitive>
 </template>

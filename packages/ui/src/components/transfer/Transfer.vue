@@ -457,7 +457,7 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
                         @click="moveItems('right', $event)"
                     >
                         <span v-if="resolvedButtonTexts[1]" class="text-xs font-bold">{{ resolvedButtonTexts[1] }}</span>
-                        <ChevronRight :class="arrowClasses" />
+                        <ChevronRight :class="arrowClasses" aria-hidden="true" />
                     </Button>
                     <Button
                         type="button"
@@ -468,7 +468,7 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
                         :aria-label="[resolvedButtonTexts[0], t('transfer.moveToSource')].filter(Boolean).join(' · ')"
                         @click="moveItems('left', $event)"
                     >
-                        <ChevronLeft :class="arrowClasses" />
+                        <ChevronLeft :class="arrowClasses" aria-hidden="true" />
                         <span v-if="resolvedButtonTexts[0]" class="text-xs font-bold">{{ resolvedButtonTexts[0] }}</span>
                     </Button>
                 </div>

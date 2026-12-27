@@ -88,7 +88,7 @@ function handleClose(id: string): void {
                         :aria-label="msg.closeLabel ?? t('message.close')"
                         @click="handleClose(msg.id)"
                     >
-                        <X :class="closeIconClasses" />
+                        <X :class="closeIconClasses" aria-hidden="true" />
                     </Button>
                 </div>
             </div>

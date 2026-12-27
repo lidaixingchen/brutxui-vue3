@@ -26,6 +26,6 @@ const iconClasses = computed(() =>
 
 <template>
     <SelectScrollDownButtonPrimitive :class="classes">
-        <ChevronDown :class="iconClasses" />
+        <ChevronDown :class="iconClasses" aria-hidden="true" />
     </SelectScrollDownButtonPrimitive>
 </template>

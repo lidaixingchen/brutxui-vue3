@@ -190,7 +190,7 @@ const presetsForPanel = computed<string[] | readonly ColorPreset[] | undefined>(
                         </span>
                         <span class="flex shrink-0 items-center justify-self-end gap-1 @max-[11rem]/color-control:min-h-6">
                             <span v-if="showClear" ref="clearSlot" aria-hidden="true" class="w-6 shrink-0" />
-                            <ChevronDown class="opacity-60 stroke-[3]" :class="ICON_SIZE_CLASSES.smallIcon[size]" />
+                            <ChevronDown class="opacity-60 stroke-[3]" :class="ICON_SIZE_CLASSES.smallIcon[size]" aria-hidden="true" />
                         </span>
                     </button>
                 </PopoverTrigger>

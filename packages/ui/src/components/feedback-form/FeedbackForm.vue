@@ -329,7 +329,7 @@ function handleSuccessConfirm() {
                                 </p>
                             </div>
                             <Button ref="submitButton" variant="primary" type="submit" class="w-full" :loading="isSubmitting">
-                                <Send :class="iconClasses" />
+                                <Send :class="iconClasses" aria-hidden="true" />
                                 {{ resolvedSubmitText }}
                             </Button>
                         </form>

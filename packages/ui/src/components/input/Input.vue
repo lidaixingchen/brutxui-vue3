@@ -282,7 +282,7 @@ defineExpose({
                         @mousedown.prevent
                         @click="handleClear"
                     >
-                        <X class="h-3.5 w-3.5 text-brutal-placeholder" />
+                        <X class="h-3.5 w-3.5 text-brutal-placeholder" aria-hidden="true" />
                     </Button>
                     <Button
                         v-if="showPasswordToggle"
@@ -294,13 +294,14 @@ defineExpose({
                         @mousedown.prevent
                         @click="togglePasswordVisibility"
                     >
-                        <Eye v-if="!passwordVisible" class="h-3.5 w-3.5 text-brutal-placeholder" />
-                        <EyeOff v-else class="h-3.5 w-3.5 text-brutal-placeholder" />
+                        <Eye v-if="!passwordVisible" class="h-3.5 w-3.5 text-brutal-placeholder" aria-hidden="true" />
+                        <EyeOff v-else class="h-3.5 w-3.5 text-brutal-placeholder" aria-hidden="true" />
                     </Button>
                     <component
                         :is="suffixIcon"
                         v-if="showSuffixIcon"
                         class="h-4 w-4 text-brutal-placeholder"
+                        aria-hidden="true"
                     />
                 </div>
             </div>

@@ -181,7 +181,7 @@ const menuIconClasses = computed(() => iconSizeVariants({ size: props.iconSize }
                             size="sm"
                             class="header-section-menu-trigger @4xl/header-section:hidden"
                         >
-                            <Menu :class="menuIconClasses" />
+                            <Menu :class="menuIconClasses" aria-hidden="true" />
                             <span class="sr-only">{{ menuLabel }}</span>
                         </Button>
                     </DialogTrigger>

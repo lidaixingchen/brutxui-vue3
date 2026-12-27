@@ -66,7 +66,7 @@ const closeIconClasses = computed(() =>
             :aria-label="t('alert.close')"
             @click.stop="emit('close')"
         >
-            <X :class="closeIconClasses" />
+            <X :class="closeIconClasses" aria-hidden="true" />
         </Button>
     </div>
 </template>
