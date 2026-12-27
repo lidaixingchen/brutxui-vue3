@@ -1,5 +1,5 @@
 import { expectTypeOf } from 'vitest'
-import type { HTMLAttributes } from 'vue'
+import type { HTMLAttributes, InputHTMLAttributes } from 'vue'
 import { Checkbox, RadioGroup, RadioGroupItem, Switch, Toggle, ToggleGroup, ToggleGroupItem } from 'brutx-ui-vue'
 import type { RadioGroupItem as RadioOption } from 'brutx-ui-vue/radio-group'
 import type { ToggleGroupItem as ToggleOption } from 'brutx-ui-vue/toggle-group'
@@ -16,6 +16,10 @@ expectTypeOf<ToggleProps['required']>().toEqualTypeOf<boolean | undefined>()
 expectTypeOf<ToggleGroupProps['defaultValue']>().toEqualTypeOf<string | string[] | undefined>()
 expectTypeOf<ToggleGroupProps['name']>().toEqualTypeOf<string | undefined>()
 expectTypeOf<ToggleGroupProps['required']>().toEqualTypeOf<boolean | undefined>()
+
+type FormChoiceProps = InstanceType<typeof Checkbox | typeof Switch | typeof Toggle | typeof ToggleGroup>['$props']
+
+expectTypeOf<FormChoiceProps['form']>().toEqualTypeOf<InputHTMLAttributes['form']>()
 
 type ChoiceProps = InstanceType<
     | typeof Checkbox | typeof RadioGroup | typeof RadioGroupItem | typeof RadioOption

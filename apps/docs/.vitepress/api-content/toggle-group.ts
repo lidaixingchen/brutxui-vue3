@@ -1,12 +1,12 @@
 import type { ApiContent } from '../api-types'
-import { elementLabelAttributes } from '../api-native-attributes'
+import { elementLabelAttributes, formControlAttributes } from '../api-native-attributes'
 
 const content = {
     "complete": true,
     "members": {
         "ToggleGroup": {
             "props": {
-                ...elementLabelAttributes,
+                ...formControlAttributes,
                 "type": {
                     "zh": "选择单选或多选模式；单选值为字符串，多选值为字符串数组。",
                     "en": "Selects single- or multiple-selection mode. A single value is a string; multiple values are a string array."

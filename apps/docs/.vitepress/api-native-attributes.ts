@@ -245,6 +245,11 @@ export const fieldAttributes = {
     onCompositionupdate: { zh: '输入法更新组合文本时触发。', en: 'Runs when the composition text changes.' },
 } satisfies Record<string, ApiSemantic>
 
+export const formControlAttributes = {
+    ...elementLabelAttributes,
+    form: fieldAttributes.form,
+} satisfies Record<string, ApiSemantic>
+
 export const textFieldAttributes = {
     ...fieldAttributes,
     'aria-invalid': { zh: '设置编辑区域的无效状态，对应 ariaInvalid。', en: 'Sets the invalid state of the editor, equivalent to ariaInvalid.' },

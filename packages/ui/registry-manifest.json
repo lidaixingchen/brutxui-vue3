@@ -346,6 +346,7 @@
       "field-attributes.ts",
       "form-toggle-base.ts",
       "icon-size-variants.ts",
+      "native-form-fields.ts",
       "native-form-reset.ts"
     ]
   },
@@ -1322,6 +1323,7 @@
     "lib": [
       "field-attributes.ts",
       "form-toggle-base.ts",
+      "native-form-fields.ts",
       "native-form-reset.ts"
     ]
   },
@@ -1453,6 +1455,7 @@
       "field-attributes.ts",
       "form-toggle-base.ts",
       "icon-size-variants.ts",
+      "native-form-fields.ts",
       "native-form-reset.ts"
     ]
   },
@@ -1466,6 +1469,8 @@
     "directives": [],
     "lib": [
       "field-attributes.ts",
+      "native-element-attributes.ts",
+      "native-form-fields.ts",
       "native-form-focus.ts",
       "native-form-reset.ts",
       "selection-value.ts"

@@ -2,7 +2,8 @@
 import { computed, type VNode } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
-import { resolveFieldName, type ElementLabelAttributes } from '@/lib/field-attributes'
+import { nativeFormInputAttrs } from '@/lib/native-form-fields'
+import { resolveFieldName, type FormControlAttributes } from '@/lib/field-attributes'
 import { useNativeFormReset, vNativeFormValue } from '@/lib/native-form-reset'
 import { Primitive, SwitchRoot, SwitchThumb, useForwardExpose, VisuallyHidden } from 'reka-ui'
 import { switchLabelVariants, switchRootVariants, switchThumbVariants } from './switch-variants'
@@ -11,7 +12,7 @@ import { useBrutalHaptics } from '@/composables/useBrutalHaptics'
 
 type SwitchRootVariantProps = VariantProps<typeof switchRootVariants>
 
-export interface SwitchProps extends /* @vue-ignore */ ElementLabelAttributes {
+export interface SwitchProps extends /* @vue-ignore */ FormControlAttributes {
     class?: string
     /**
      * 绑定值，支持 v-model（受控模式）。传入 null 时视作 false 关闭状态。
@@ -134,17 +135,16 @@ const uncheckedText = computed(() => props.uncheckedLabel ?? t('switch.unchecked
         @update:model-value="onUserToggle"
     >
         <Primitive
-            :id="id"
             as="button"
-            v-bind="nameAttrs"
+            v-bind="{ id, ...nameAttrs }"
             @vue:mounted="bindRoot"
             @vue:updated="bindFormReset"
         >
-            <SwitchThumb data-slot="switch-thumb" :class="thumbClasses">
+            <SwitchThumb v-bind="{ 'data-slot': 'switch-thumb' }" :class="thumbClasses">
                 <span
                     v-if="props.showLabels"
                     :class="labelClasses"
-                    :data-alternate="currentValue ? uncheckedText : checkedText"
+                    v-bind="{ 'data-alternate': currentValue ? uncheckedText : checkedText }"
                     aria-hidden="true"
                 >{{ currentValue ? checkedText : uncheckedText }}</span>
             </SwitchThumb>
@@ -153,17 +153,10 @@ const uncheckedText = computed(() => props.uncheckedLabel ?? t('switch.unchecked
         <VisuallyHidden
             v-if="name"
             v-native-form-value="{ current: currentValue, initial: resetValue, bubble: !resetting }"
-            as="input"
-            feature="fully-hidden"
-            type="checkbox"
-            :form="$attrs.form"
-            :name="name"
-            :checked="currentValue"
-            :value="value ?? 'on'"
-            :required="required"
-            :disabled="disabled"
-            aria-hidden="true"
-            @focus="focusControl"
+            v-bind="nativeFormInputAttrs($attrs.form, {
+                type: 'checkbox', name, value: value ?? 'on',
+                checked: currentValue, required, disabled, onFocus: focusControl,
+            })"
         />
     </SwitchRoot>
 </template>

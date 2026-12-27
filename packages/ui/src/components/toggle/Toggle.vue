@@ -4,7 +4,8 @@ import { Toggle as TogglePrimitive, useForwardExpose, VisuallyHidden } from 'rek
 import { type VariantProps } from 'class-variance-authority'
 import { Loader2 } from '@lucide/vue'
 import { cn } from '@/lib/utils'
-import type { ElementLabelAttributes } from '@/lib/field-attributes'
+import { nativeFormInputAttrs } from '@/lib/native-form-fields'
+import type { FormControlAttributes } from '@/lib/field-attributes'
 import { useNativeFormReset, vNativeFormValue } from '@/lib/native-form-reset'
 import { toggleVariants } from './toggle-variants'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
@@ -13,7 +14,7 @@ defineOptions({ inheritAttrs: false })
 
 type ToggleVariantProps = VariantProps<typeof toggleVariants>
 
-interface ToggleProps extends /* @vue-ignore */ ElementLabelAttributes {
+interface ToggleProps extends /* @vue-ignore */ FormControlAttributes {
     modelValue?: boolean
     defaultValue?: boolean
     variant?: NonNullable<ToggleVariantProps['variant']>
@@ -127,9 +128,12 @@ const loaderClasses = computed(() =>
                 :name="undefined"
                 :required="false"
                 :class="classes"
-                :aria-label="ariaLabel"
-                :aria-busy="loading || undefined"
-                v-bind="{ ...$attrs, 'aria-invalid': validationShown || $attrs['aria-invalid'] }"
+                v-bind="{
+                    'aria-label': ariaLabel,
+                    'aria-busy': loading || undefined,
+                    ...$attrs,
+                    'aria-invalid': validationShown || $attrs['aria-invalid'],
+                }"
                 @update:model-value="onUserToggle"
                 @vue:mounted="bindRoot"
                 @vue:updated="bindFormReset"
@@ -145,17 +149,10 @@ const loaderClasses = computed(() =>
         <template v-if="name || required" #field>
             <VisuallyHidden
                 v-native-form-value="{ current: pressed, initial: resetValue }"
-                as="input"
-                feature="fully-hidden"
-                type="checkbox"
-                :form="$attrs.form"
-                :name="name"
-                :checked="pressed"
-                value="true"
-                :required="required"
-                :disabled="isDisabled"
-                aria-hidden="true"
-                @focus="onNativeFocus"
+                v-bind="nativeFormInputAttrs($attrs.form, {
+                    type: 'checkbox', name, value: 'true',
+                    checked: pressed, required, disabled: isDisabled, onFocus: onNativeFocus,
+                })"
             />
         </template>
     </ToggleRoot>

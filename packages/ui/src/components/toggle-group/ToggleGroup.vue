@@ -3,8 +3,10 @@ import { computed, provide } from 'vue'
 import { ToggleGroupRoot, VisuallyHidden } from 'reka-ui'
 import { type VariantProps } from 'class-variance-authority'
 import { focusNativeFormControl, isRekaProxyFocus } from '@/lib/native-form-focus'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { cn } from '@/lib/utils'
-import type { ElementLabelAttributes } from '@/lib/field-attributes'
+import { nativeFormInputAttrs } from '@/lib/native-form-fields'
+import type { FormControlAttributes } from '@/lib/field-attributes'
 import { getFormValueEntries, useNativeFormReset, vNativeFormValue } from '@/lib/native-form-reset'
 import { hasSelectionValue } from '@/lib/selection-value'
 import { toggleVariants } from '../toggle/toggle-variants'
@@ -12,7 +14,7 @@ import { toggleGroupKey } from './toggle-group-key'
 
 type ToggleVariantProps = VariantProps<typeof toggleVariants>
 
-interface ToggleGroupProps extends /* @vue-ignore */ ElementLabelAttributes {
+interface ToggleGroupProps extends /* @vue-ignore */ FormControlAttributes {
     type?: 'single' | 'multiple'
     modelValue?: string | string[]
     defaultValue?: string | string[]
@@ -73,7 +75,7 @@ const formEntries = computed(() => {
         const isText = currentValue !== undefined && initialValue !== undefined
         return {
             name,
-            type: isText ? 'text' : 'checkbox',
+            type: isText ? 'text' as const : 'checkbox' as const,
             value: currentValue ?? initialValue,
             checked: isText ? undefined : currentValue !== undefined,
             state: {
@@ -96,6 +98,8 @@ function onProxyFocus(event: FocusEvent) {
     const option = root.querySelector<HTMLElement>('[aria-pressed]:not(:disabled):not([data-disabled])')
     focusNativeFormControl(event.target, option ?? root)
 }
+
+const groupListeners = { onFocusCapture: onProxyFocus } satisfies NativeElementAttributes
 
 const classes = computed(() =>
     cn(
@@ -121,7 +125,7 @@ provide(toggleGroupKey, {
         :name="undefined"
         :required="required"
         :class="classes"
-        @focus.capture="onProxyFocus"
+        v-bind="groupListeners"
         @update:model-value="handleUpdateModelValue"
         @vue:mounted="bindFormReset"
         @vue:updated="bindFormReset"
@@ -131,28 +135,17 @@ provide(toggleGroupKey, {
             v-for="field in formEntries"
             :key="field.name"
             v-native-form-value="field.state"
-            as="input"
-            feature="fully-hidden"
-            aria-hidden="true"
-            :type="field.type"
-            :form="$attrs.form"
-            :name="field.name"
-            :checked="field.checked"
-            :value="field.value"
-            :required="required && type === 'single' && field.type === 'text'"
-            :disabled="disabled"
+            v-bind="nativeFormInputAttrs($attrs.form, {
+                type: field.type, name: field.name, value: field.value, checked: field.checked,
+                required: required && type === 'single' && field.type === 'text', disabled,
+            })"
         />
         <VisuallyHidden
             v-if="required && (!name || type === 'multiple')"
             v-native-form-value="{ current: isValidSelection(selectedValue), initial: isValidSelection(resetValue) }"
-            as="input"
-            feature="fully-hidden"
-            aria-hidden="true"
-            type="checkbox"
-            :form="$attrs.form"
-            :checked="isValidSelection(selectedValue)"
-            required
-            :disabled="disabled"
+            v-bind="nativeFormInputAttrs($attrs.form, {
+                type: 'checkbox', checked: isValidSelection(selectedValue), required: true, disabled,
+            })"
         />
     </ToggleGroupRoot>
 </template>

@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
-import { resolveFieldName, type ElementLabelAttributes } from '@/lib/field-attributes'
+import { nativeFormInputAttrs } from '@/lib/native-form-fields'
+import { resolveFieldName, type FormControlAttributes } from '@/lib/field-attributes'
 import { getFormValueEntries, useNativeFormReset, vNativeFormValue } from '@/lib/native-form-reset'
 import { CheckboxRoot, CheckboxIndicator, Primitive, VisuallyHidden, injectCheckboxGroupRootContext, type AcceptableValue } from 'reka-ui'
 import { Check, Minus } from '@lucide/vue'
@@ -12,7 +13,7 @@ import { useLocale } from '@/composables/useLocale'
 
 type CheckboxVariantProps = VariantProps<typeof checkboxVariants>
 
-interface CheckboxProps extends /* @vue-ignore */ ElementLabelAttributes {
+interface CheckboxProps extends /* @vue-ignore */ FormControlAttributes {
     class?: string
     checked?: boolean | 'indeterminate'
     /**
@@ -106,9 +107,8 @@ const checkClasses = computed(() =>
         @update:model-value="onUserToggle"
     >
         <Primitive
-            :id="id"
             as="button"
-            v-bind="nameAttrs"
+            v-bind="{ id, ...nameAttrs }"
             @vue:mounted="bindFormReset"
             @vue:updated="bindFormReset"
         >
@@ -124,17 +124,10 @@ const checkClasses = computed(() =>
             v-for="[fieldName, fieldValue] in formEntries"
             :key="fieldName"
             v-native-form-value="{ current: Boolean(state), initial: Boolean(resetValue), bubble: !resetting }"
-            as="input"
-            feature="fully-hidden"
-            type="checkbox"
-            :form="$attrs.form"
-            :name="fieldName"
-            :checked="Boolean(state)"
-            :value="fieldValue"
-            :required="required"
-            :disabled="disabled"
-            aria-hidden="true"
-            @focus="focusControl"
+            v-bind="nativeFormInputAttrs($attrs.form, {
+                type: 'checkbox', name: fieldName, value: fieldValue,
+                checked: Boolean(state), required, disabled, onFocus: focusControl,
+            })"
         />
     </CheckboxRoot>
 </template>

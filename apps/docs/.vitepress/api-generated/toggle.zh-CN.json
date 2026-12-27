@@ -26,7 +26,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle/Toggle.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -61,7 +61,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle/Toggle.vue",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -97,7 +97,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle/Toggle.vue",
-            "line": 19
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -134,7 +134,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle/Toggle.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -169,7 +169,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle/Toggle.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -204,7 +204,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle/Toggle.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -236,7 +236,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle/Toggle.vue",
-            "line": 23
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -268,7 +268,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle/Toggle.vue",
-            "line": 25
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -300,7 +300,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle/Toggle.vue",
-            "line": 27
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -335,7 +335,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle/Toggle.vue",
-            "line": 29
+            "line": 30
           },
           "origin": "declared",
           "required": false,
@@ -433,6 +433,29 @@
             "references": []
           },
           "description": "引用提供根元素无障碍名称的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/toggle/Toggle.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atoggle_2FToggle-props-form",
+          "name": "form",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "通过表单 ID 关联字段，支持表单外部的输入控件。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle/Toggle.vue"
