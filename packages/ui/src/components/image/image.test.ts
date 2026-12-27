@@ -100,6 +100,22 @@ describe('Image Component', () => {
         expect(wrapper.find('.test-placeholder').exists()).toBe(false)
     })
 
+    it('根容器接收原生属性、事件和动态类名', async () => {
+        const click = vi.fn()
+        wrapper = mount(Image, {
+            props: { src: '/images/photo.jpg', class: 'rounded-none' },
+            attrs: { id: 'print', 'aria-describedby': 'caption', onClick: click },
+        })
+        const root = wrapper.get('#print')
+        expect(root.attributes('aria-describedby')).toBe('caption')
+        expect(root.classes()).toContain('rounded-none')
+        await wrapper.setProps({ class: 'rounded-full' })
+        expect(root.classes()).toContain('rounded-full')
+        expect(root.classes()).not.toContain('rounded-none')
+        await root.trigger('click')
+        expect(click).toHaveBeenCalledOnce()
+    })
+
     it('空地址显示错误插槽，配置备用图后正常加载，清空后恢复提示', async () => {
         const fallback = '/images/backup.jpg'
         wrapper = mount(Image, {

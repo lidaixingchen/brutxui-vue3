@@ -1,0 +1,39 @@
+.brutx-image-feedback {
+    --image-stripe: var(--brutal-muted, #f3f4f6);
+    --image-stripe-width: calc(var(--spacing) * 1.5);
+    container: image-feedback / size;
+    contain-intrinsic-block-size: 6rem;
+    background-image: repeating-linear-gradient(
+        45deg,
+        var(--image-stripe) 0 var(--image-stripe-width),
+        transparent var(--image-stripe-width) calc(2 * var(--image-stripe-width))
+    );
+}
+
+.brutx-image-feedback[data-state='error'] {
+    --image-stripe: color-mix(in srgb, var(--brutal-destructive, #EF476F) 10%, transparent);
+}
+
+.brutx-image-feedback-icon {
+    width: min(1.5rem, 75cqi, 75cqb);
+    height: auto;
+}
+
+.brutx-image-feedback-label {
+    display: none;
+}
+
+/* 文字、内边距及硬阴影需同时落在图片范围内。 */
+@container image-feedback (min-width: 11rem) and (min-height: 3.5rem) {
+    .brutx-image-feedback-label {
+        display: block;
+        max-width: calc(100% - 1.5rem);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .brutx-image-feedback-icon {
+        display: none;
+    }
+}

@@ -364,3 +364,48 @@ it.each([-1, 1])('keeps the zoomed image inside a narrower preview after panning
         await page.viewport(originalViewport.width, originalViewport.height)
     }
 })
+
+it('小尺寸错误提示使用图标并保留图片说明，空间增大后显示完整文字', async () => {
+    const compactSize = '2.5rem'
+    const fullWidth = '18rem'
+    const fullHeight = '8rem'
+    const description = '黄色版画'
+    const errorText = '加载失败'
+    const wrapper = mount(Image, {
+        props: {
+            src: '', alt: description, class: 'block',
+            style: { width: compactSize, height: compactSize },
+        },
+    })
+    try {
+        const error = page.getByRole('img', { name: new RegExp(description + '.*' + errorText) })
+        await expect.element(error).toBeVisible()
+        const root = error.element().parentElement!
+        const icon = error.element().querySelector('svg')!
+        expect(icon.getBoundingClientRect().width).toBeGreaterThan(0)
+        expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth)
+        expect(root.scrollHeight).toBeLessThanOrEqual(root.clientHeight)
+        root.style.width = fullWidth
+        root.style.height = fullHeight
+        await expect.element(page.getByText(errorText, { exact: true })).toBeVisible()
+        expect(icon.getBoundingClientRect().width).toBe(0)
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('固定宽度图片随父容器收窄', async () => {
+    const wrapper = mount({
+        setup: () => () => h('div', { class: 'w-40' }, [
+            h(Image, { src: source, class: 'block h-24 w-56' }),
+        ]),
+    })
+    try {
+        const parent = wrapper.element
+        const frame = parent.firstElementChild!
+        expect(frame.getBoundingClientRect().width).toBe(parent.getBoundingClientRect().width)
+        expect(parent.scrollWidth).toBeLessThanOrEqual(parent.clientWidth)
+    } finally {
+        wrapper.unmount()
+    }
+})

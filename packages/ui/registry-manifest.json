@@ -777,6 +777,7 @@
     "directives": [],
     "lib": [
       "env.ts",
+      "image-feedback.ts",
       "image-request.ts",
       "pointer-gesture.ts",
       "z-index.ts"

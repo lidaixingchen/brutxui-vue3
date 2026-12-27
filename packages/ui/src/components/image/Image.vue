@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { ref, shallowRef, computed, nextTick, watch, onMounted, onUnmounted, useAttrs } from 'vue'
+import { ref, shallowRef, computed, nextTick, watch, onMounted, onUnmounted, type HTMLAttributes } from 'vue'
+import type { ClassValue } from 'clsx'
+import { ImageFeedback } from '@/lib/image-feedback'
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } from 'reka-ui'
 import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCw, RotateCcw, FlipHorizontal, TriangleAlert } from '@lucide/vue'
 import { Button } from '@/components/button'
@@ -10,6 +12,8 @@ import { Z_INDEX } from '@/lib/z-index'
 import { getIntersectionObserverCtor, getResizeObserverCtor } from '@/lib/env'
 import { useLocale } from '@/composables/useLocale'
 
+defineOptions({ inheritAttrs: false })
+
 const { t } = useLocale()
 
 const DEFAULT_SCALE = 1
@@ -17,7 +21,8 @@ const MIN_SCALE = 0.2
 const MAX_SCALE = 10
 const QUARTER_TURN = 90
 
-interface ImageProps {
+interface ImageProps extends /* @vue-ignore */ Omit<HTMLAttributes, 'class' | 'onLoad' | 'onError'> {
+    class?: ClassValue
     src: string
     alt?: string
     fit?: 'fill' | 'contain' | 'cover' | 'none' | 'scale-down'
@@ -31,6 +36,7 @@ interface ImageProps {
 }
 
 const props = withDefaults(defineProps<ImageProps>(), {
+    class: undefined,
     alt: '',
     fit: 'cover',
     previewSrcList: () => [],
@@ -354,12 +360,10 @@ onUnmounted(() => {
     endDrag()
 })
 
-const attrs = useAttrs()
-
 const rootClasses = computed(() =>
     cn(
-        'relative inline-block overflow-hidden w-full h-full border-3 border-brutal bg-brutal-bg rounded-brutal shadow-brutal',
-        attrs.class as string
+        'relative inline-block h-full w-full min-w-0 max-w-full overflow-hidden border-3 border-brutal bg-brutal-bg rounded-brutal shadow-brutal',
+        props.class,
     )
 )
 </script>
@@ -369,13 +373,15 @@ const rootClasses = computed(() =>
         ref="containerRef"
         :class="rootClasses"
         tabindex="-1"
+        v-bind="$attrs"
     >
         <img
             v-if="imageAttrs"
             ref="imageRef"
             v-bind="imageAttrs"
             :alt="alt"
-            class="w-full h-full select-none transition-opacity duration-300"
+            class="block size-full select-none"
+            :class="{ 'absolute inset-0 opacity-0': isLoading }"
             :style="imageStyle"
         >
 
@@ -390,18 +396,11 @@ const rootClasses = computed(() =>
             @click="handlePreview"
         />
 
-        <!-- 占位符/加载状态 -->
         <slot v-if="isLoading" name="placeholder">
-            <div class="pointer-events-none absolute inset-0 flex items-center justify-center w-full h-full font-bold select-none border-3 border-brutal" style="background: repeating-linear-gradient(45deg, var(--brutal-muted, #f3f4f6), var(--brutal-muted, #f3f4f6) 6px, var(--brutal-bg, #ffffff) 6px, var(--brutal-bg, #ffffff) 12px)">
-                <span class="bg-brutal-bg px-2 py-0.5 border-2 border-brutal shadow-brutal-sm">{{ t('image.loading') }}</span>
-            </div>
+            <ImageFeedback state="loading" :label="t('image.loading')" />
         </slot>
-
-        <!-- 错误状态 -->
         <slot v-if="hasError" name="error">
-            <div class="flex min-h-full w-full items-center justify-center border-3 border-brutal-destructive p-3 font-bold select-none" style="background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--brutal-destructive, #EF476F) 10%, transparent), color-mix(in srgb, var(--brutal-destructive, #EF476F) 10%, transparent) 6px, var(--brutal-bg, #ffffff) 6px, var(--brutal-bg, #ffffff) 12px)">
-                <span class="min-w-0 wrap-anywhere bg-brutal-status-error px-2 py-0.5 border-2 border-brutal text-brutal-status-error-foreground shadow-brutal-destructive">{{ t('image.loadFailed') }}</span>
-            </div>
+            <ImageFeedback state="error" :label="t('image.loadFailed')" :alt="alt" />
         </slot>
     </div>
 

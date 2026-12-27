@@ -1,10 +1,15 @@
+import { elementAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
+
+const { onLoad: _load, onError: _error, ...frameAttributes } = elementAttributes
 
 const content = {
     complete: true,
     members: {
         Image: {
             props: {
+                ...frameAttributes,
+                class: { zh: '合并到图片外框的自定义 CSS 类。默认最大宽度为父容器的宽度。原生属性与事件也传给外框。', en: 'Custom classes merged onto the frame. Its maximum width defaults to the parent width. The frame also receives native attributes and listeners.' },
                 src: { zh: '主图地址。传入空白地址时直接使用备用图，两者均为空时显示错误插槽。预览列表为空时仅预览当前图片。', en: 'The primary URL. A blank value uses the fallback, or shows the error slot if both are blank. An empty preview list displays only the current image.' },
                 alt: { zh: '传递给原生 img 的替代文本；应说明图片内容以供辅助技术读取。', en: 'Alternative text passed to the native img element; describe the image for assistive technology.' },
                 fit: { zh: '设置图片的 CSS object-fit 填充模式。', en: 'Sets the image’s CSS object-fit mode.' },
@@ -24,8 +29,8 @@ const content = {
                 switch: { zh: '使用预览按钮或方向键切换图片时，携带新的有效列表索引发出。', en: 'Emitted with the new valid list index when preview buttons or arrow keys switch images.' },
             },
             slots: {
-                placeholder: { zh: '图片加载期间渲染自定义占位内容；未提供时显示组件内置的加载占位。', en: 'Renders custom content while the image is loading; the built-in loading placeholder is used when omitted.' },
-                error: { zh: '图片及备用图片加载失败后渲染自定义错误内容；未提供时显示组件内置的失败占位。', en: 'Renders custom error content after the image and fallback fail; the built-in failure placeholder is used when omitted.' },
+                placeholder: { zh: '图片加载期间渲染自定义占位。默认提示在紧凑空间显示加载图标。', en: 'Overrides the loading placeholder. The default switches to an icon in compact frames.' },
+                error: { zh: '图片加载失败后渲染自定义错误内容。默认提示在紧凑空间使用图标，辅助名称保留图片说明和失败状态。', en: 'Overrides the failure message. The default uses an icon in compact frames and keeps the image description and failure state in its accessible name.' },
             },
         },
     },
