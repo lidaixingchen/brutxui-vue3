@@ -322,6 +322,73 @@
           }
         },
         {
+          "id": "api-component_3Anumber_2Dinput_2FNumberInput-props-asChild",
+          "name": "asChild",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "启用组合模式，将组件属性和行为合并到唯一子元素。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/number-input/NumberInput.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Anumber_2Dinput_2FNumberInput-props-as",
+          "name": "as",
+          "kind": "props",
+          "type": {
+            "text": "AsTag | Component | undefined",
+            "literals": [
+              "\"a\"",
+              "\"button\"",
+              "\"div\"",
+              "\"form\"",
+              "\"h2\"",
+              "\"h3\"",
+              "\"img\"",
+              "\"input\"",
+              "\"label\"",
+              "\"li\"",
+              "\"nav\"",
+              "\"ol\"",
+              "\"p\"",
+              "\"span\"",
+              "\"svg\"",
+              "\"template\"",
+              "\"ul\""
+            ],
+            "references": []
+          },
+          "description": "指定根元素渲染使用的标签或 Vue 组件。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/number-input/NumberInput.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Anumber_2Dinput_2FNumberInput-props-defaultValue",
           "name": "defaultValue",
           "kind": "props",
@@ -650,73 +717,6 @@
             "references": []
           },
           "description": "传递给内部输入控件的 DOM id。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/number-input/NumberInput.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Anumber_2Dinput_2FNumberInput-props-asChild",
-          "name": "asChild",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "启用组合模式，将组件属性和行为合并到唯一子元素。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/number-input/NumberInput.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Anumber_2Dinput_2FNumberInput-props-as",
-          "name": "as",
-          "kind": "props",
-          "type": {
-            "text": "AsTag | Component | undefined",
-            "literals": [
-              "\"a\"",
-              "\"button\"",
-              "\"div\"",
-              "\"form\"",
-              "\"h2\"",
-              "\"h3\"",
-              "\"img\"",
-              "\"input\"",
-              "\"label\"",
-              "\"li\"",
-              "\"nav\"",
-              "\"ol\"",
-              "\"p\"",
-              "\"span\"",
-              "\"svg\"",
-              "\"template\"",
-              "\"ul\""
-            ],
-            "references": []
-          },
-          "description": "指定根元素渲染使用的标签或 Vue 组件。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/number-input/NumberInput.vue"

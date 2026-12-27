@@ -11,6 +11,73 @@
       },
       "members": [
         {
+          "id": "api-component_3Aaccordion_2FAccordion-props-asChild",
+          "name": "asChild",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Merges the root primitive props and behavior into its child element.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/accordion/Accordion.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aaccordion_2FAccordion-props-as",
+          "name": "as",
+          "kind": "props",
+          "type": {
+            "text": "AsTag | Component | undefined",
+            "literals": [
+              "\"a\"",
+              "\"button\"",
+              "\"div\"",
+              "\"form\"",
+              "\"h2\"",
+              "\"h3\"",
+              "\"img\"",
+              "\"input\"",
+              "\"label\"",
+              "\"li\"",
+              "\"nav\"",
+              "\"ol\"",
+              "\"p\"",
+              "\"span\"",
+              "\"svg\"",
+              "\"template\"",
+              "\"ul\""
+            ],
+            "references": []
+          },
+          "description": "The element or component rendered by the root primitive; asChild delegates rendering to the child.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/accordion/Accordion.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Aaccordion_2FAccordion-props-collapsible",
           "name": "collapsible",
           "kind": "props",
@@ -143,73 +210,6 @@
               "kind": "absent"
             },
             "fallback": "When omitted, Reka UI AccordionRoot uses true."
-          }
-        },
-        {
-          "id": "api-component_3Aaccordion_2FAccordion-props-asChild",
-          "name": "asChild",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "Merges the root primitive props and behavior into its child element.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/accordion/Accordion.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Aaccordion_2FAccordion-props-as",
-          "name": "as",
-          "kind": "props",
-          "type": {
-            "text": "AsTag | Component | undefined",
-            "literals": [
-              "\"a\"",
-              "\"button\"",
-              "\"div\"",
-              "\"form\"",
-              "\"h2\"",
-              "\"h3\"",
-              "\"img\"",
-              "\"input\"",
-              "\"label\"",
-              "\"li\"",
-              "\"nav\"",
-              "\"ol\"",
-              "\"p\"",
-              "\"span\"",
-              "\"svg\"",
-              "\"template\"",
-              "\"ul\""
-            ],
-            "references": []
-          },
-          "description": "The element or component rendered by the root primitive; asChild delegates rendering to the child.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/accordion/Accordion.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
           }
         },
         {
@@ -352,32 +352,6 @@
       },
       "members": [
         {
-          "id": "api-component_3Aaccordion_2FAccordionContent-props-forceMount",
-          "name": "forceMount",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "Forces content mounting so an external animation library can control its visibility transitions.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/accordion/AccordionContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
           "id": "api-component_3Aaccordion_2FAccordionContent-props-asChild",
           "name": "asChild",
           "kind": "props",
@@ -431,6 +405,32 @@
             "references": []
           },
           "description": "The element or component rendered by the collapsible content primitive.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/accordion/AccordionContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aaccordion_2FAccordionContent-props-forceMount",
+          "name": "forceMount",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Forces content mounting so an external animation library can control its visibility transitions.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/accordion/AccordionContent.vue"
@@ -565,82 +565,6 @@
           }
         },
         {
-          "id": "api-component_3Aaccordion_2FAccordionItem-props-disabled",
-          "name": "disabled",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "Disables this item. It is also disabled whenever the root Accordion is disabled.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/accordion/AccordionItem.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Aaccordion_2FAccordionItem-props-value",
-          "name": "value",
-          "kind": "props",
-          "type": {
-            "text": "string",
-            "literals": [],
-            "references": []
-          },
-          "description": "The item string identifier, which must be unique within its Accordion.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/accordion/AccordionItem.vue"
-          },
-          "origin": "declared",
-          "required": true,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Aaccordion_2FAccordionItem-props-unmountOnHide",
-          "name": "unmountOnHide",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "Controls whether this item content is unmounted when closed.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/accordion/AccordionItem.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            },
-            "fallback": "Inherits unmountOnHide from the root Accordion when omitted."
-          }
-        },
-        {
           "id": "api-component_3Aaccordion_2FAccordionItem-props-asChild",
           "name": "asChild",
           "kind": "props",
@@ -700,6 +624,82 @@
           },
           "origin": "declared",
           "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aaccordion_2FAccordionItem-props-unmountOnHide",
+          "name": "unmountOnHide",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Controls whether this item content is unmounted when closed.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/accordion/AccordionItem.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            },
+            "fallback": "Inherits unmountOnHide from the root Accordion when omitted."
+          }
+        },
+        {
+          "id": "api-component_3Aaccordion_2FAccordionItem-props-disabled",
+          "name": "disabled",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Disables this item. It is also disabled whenever the root Accordion is disabled.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/accordion/AccordionItem.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aaccordion_2FAccordionItem-props-value",
+          "name": "value",
+          "kind": "props",
+          "type": {
+            "text": "string",
+            "literals": [],
+            "references": []
+          },
+          "description": "The item string identifier, which must be unique within its Accordion.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/accordion/AccordionItem.vue"
+          },
+          "origin": "declared",
+          "required": true,
           "nullable": false,
           "default": {
             "declaration": {

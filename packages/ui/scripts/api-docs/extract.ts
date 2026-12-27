@@ -443,6 +443,21 @@ function fromPropertyMeta(root: string, componentSource: string, componentId: st
     )
 }
 
+interface InheritedProp {
+    slot: number
+    start: number
+    member: ApiMember
+}
+
+// 类型检查器会按解析先后枚举交叉类型的属性。同一依赖中的属性按声明位置占用各自的展示行。
+function orderInheritedProps(members: ApiMember[], sources: Map<string, InheritedProp[]>) {
+    for (const props of sources.values()) {
+        const rows = props.map(prop => prop.slot)
+        props.sort((left, right) => left.start - right.start || left.member.name.localeCompare(right.member.name, 'en'))
+        for (const [index, prop] of props.entries()) members[rows[index]!] = prop.member
+    }
+}
+
 export function createApiExtractor(root: string): { extract(member: CatalogMember): ApiComponent; dispose(): void } {
     const absoluteRoot = path.resolve(root)
     const tsconfigPath = absolutePath(absoluteRoot, 'packages/ui/tsconfig.json')
@@ -461,10 +476,20 @@ export function createApiExtractor(root: string): { extract(member: CatalogMembe
             const defaults = collectComponentDefaultExpressions(sourceFile, checker)
             const members: ApiMember[] = []
 
+            const inherited = new Map<string, InheritedProp[]>()
             for (const property of meta.props) {
                 if (ignoredProp(absoluteRoot, property)) continue
-                members.push(fromPropertyMeta(absoluteRoot, member.source, member.id, checker, defaults, sourceFile, property))
+                const prop = fromPropertyMeta(absoluteRoot, member.source, member.id, checker, defaults, sourceFile, property)
+                const slot = members.length
+                members.push(prop)
+                if (prop.origin !== 'declared' || prop.source.line !== undefined) continue
+                const declaration = property.getDeclarations()[0]
+                if (!declaration) continue
+                const group = inherited.get(declaration.file) ?? []
+                group.push({ slot, member: prop, start: declaration.range[0] })
+                inherited.set(declaration.file, group)
             }
+            orderInheritedProps(members, inherited)
             for (const event of meta.events) {
                 if (event.name.startsWith('vue:') || event.name.startsWith('hook:')) continue
                 const type = event.getTypeObject()

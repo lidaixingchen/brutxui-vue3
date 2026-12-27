@@ -509,18 +509,15 @@
           }
         },
         {
-          "id": "api-component_3Apopover_2FPopoverContent-props-forceMount",
-          "name": "forceMount",
+          "id": "api-component_3Apopover_2FPopoverContent-props-alignOffset",
+          "name": "alignOffset",
           "kind": "props",
           "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
+            "text": "number | undefined",
+            "literals": [],
             "references": []
           },
-          "description": "Keeps the content mounted while closed for custom visibility and animation control.",
+          "description": "Shifts the panel along the alignment axis in pixels.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/popover/PopoverContent.vue"
@@ -4967,167 +4964,6 @@
           }
         },
         {
-          "id": "api-component_3Apopover_2FPopoverContent-props-onEscapeKeyDown",
-          "name": "onEscapeKeyDown",
-          "kind": "props",
-          "type": {
-            "text": "((event: KeyboardEvent) => any) | undefined",
-            "literals": [],
-            "references": []
-          },
-          "description": "Use `@escape-key-down` to handle Escape. Prevent the default action to keep the panel open.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/popover/PopoverContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Apopover_2FPopoverContent-props-onPointerDownOutside",
-          "name": "onPointerDownOutside",
-          "kind": "props",
-          "type": {
-            "text": "((event: PointerDownOutsideEvent) => any) | undefined",
-            "literals": [],
-            "references": []
-          },
-          "description": "Use `@pointer-down-outside` to handle a pointer press outside the panel.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/popover/PopoverContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Apopover_2FPopoverContent-props-onFocusOutside",
-          "name": "onFocusOutside",
-          "kind": "props",
-          "type": {
-            "text": "((event: FocusOutsideEvent) => any) | undefined",
-            "literals": [],
-            "references": []
-          },
-          "description": "Use `@focus-outside` to handle focus moving outside the panel.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/popover/PopoverContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Apopover_2FPopoverContent-props-onInteractOutside",
-          "name": "onInteractOutside",
-          "kind": "props",
-          "type": {
-            "text": "((event: PointerDownOutsideEvent | FocusOutsideEvent) => any) | undefined",
-            "literals": [],
-            "references": []
-          },
-          "description": "Use `@interact-outside` to handle both pointer and focus interactions outside the panel.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/popover/PopoverContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Apopover_2FPopoverContent-props-onOpenAutoFocus",
-          "name": "onOpenAutoFocus",
-          "kind": "props",
-          "type": {
-            "text": "((event: Event) => any) | undefined",
-            "literals": [],
-            "references": []
-          },
-          "description": "Use `@open-auto-focus` to handle initial focus. Call `preventDefault()` to choose a focus target.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/popover/PopoverContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Apopover_2FPopoverContent-props-onCloseAutoFocus",
-          "name": "onCloseAutoFocus",
-          "kind": "props",
-          "type": {
-            "text": "((event: Event) => any) | undefined",
-            "literals": [],
-            "references": []
-          },
-          "description": "Use `@close-auto-focus` to observe focus restoration when the panel closes.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/popover/PopoverContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Apopover_2FPopoverContent-props-alignOffset",
-          "name": "alignOffset",
-          "kind": "props",
-          "type": {
-            "text": "number | undefined",
-            "literals": [],
-            "references": []
-          },
-          "description": "Shifts the panel along the alignment axis in pixels.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/popover/PopoverContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
           "id": "api-component_3Apopover_2FPopoverContent-props-alignFlip",
           "name": "alignFlip",
           "kind": "props",
@@ -5367,6 +5203,170 @@
             "references": []
           },
           "description": "Uses an element or a virtual element as the positioning reference in place of the default anchor.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/popover/PopoverContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Apopover_2FPopoverContent-props-forceMount",
+          "name": "forceMount",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Keeps the content mounted while closed for custom visibility and animation control.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/popover/PopoverContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Apopover_2FPopoverContent-props-onOpenAutoFocus",
+          "name": "onOpenAutoFocus",
+          "kind": "props",
+          "type": {
+            "text": "((event: Event) => any) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Use `@open-auto-focus` to handle initial focus. Call `preventDefault()` to choose a focus target.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/popover/PopoverContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Apopover_2FPopoverContent-props-onEscapeKeyDown",
+          "name": "onEscapeKeyDown",
+          "kind": "props",
+          "type": {
+            "text": "((event: KeyboardEvent) => any) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Use `@escape-key-down` to handle Escape. Prevent the default action to keep the panel open.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/popover/PopoverContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Apopover_2FPopoverContent-props-onPointerDownOutside",
+          "name": "onPointerDownOutside",
+          "kind": "props",
+          "type": {
+            "text": "((event: PointerDownOutsideEvent) => any) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Use `@pointer-down-outside` to handle a pointer press outside the panel.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/popover/PopoverContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Apopover_2FPopoverContent-props-onFocusOutside",
+          "name": "onFocusOutside",
+          "kind": "props",
+          "type": {
+            "text": "((event: FocusOutsideEvent) => any) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Use `@focus-outside` to handle focus moving outside the panel.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/popover/PopoverContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Apopover_2FPopoverContent-props-onInteractOutside",
+          "name": "onInteractOutside",
+          "kind": "props",
+          "type": {
+            "text": "((event: PointerDownOutsideEvent | FocusOutsideEvent) => any) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Use `@interact-outside` to handle both pointer and focus interactions outside the panel.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/popover/PopoverContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Apopover_2FPopoverContent-props-onCloseAutoFocus",
+          "name": "onCloseAutoFocus",
+          "kind": "props",
+          "type": {
+            "text": "((event: Event) => any) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Use `@close-auto-focus` to observe focus restoration when the panel closes.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/popover/PopoverContent.vue"

@@ -59,6 +59,73 @@
           }
         },
         {
+          "id": "api-component_3Atags_2Dinput_2FTagsInput-props-asChild",
+          "name": "asChild",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "将组件的属性与交互行为合并到唯一子元素上，并由该子元素替代默认渲染元素。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tags-input/TagsInput.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atags_2Dinput_2FTagsInput-props-as",
+          "name": "as",
+          "kind": "props",
+          "type": {
+            "text": "AsTag | Component | undefined",
+            "literals": [
+              "\"a\"",
+              "\"button\"",
+              "\"div\"",
+              "\"form\"",
+              "\"h2\"",
+              "\"h3\"",
+              "\"img\"",
+              "\"input\"",
+              "\"label\"",
+              "\"li\"",
+              "\"nav\"",
+              "\"ol\"",
+              "\"p\"",
+              "\"span\"",
+              "\"svg\"",
+              "\"template\"",
+              "\"ul\""
+            ],
+            "references": []
+          },
+          "description": "指定此标签输入子组件使用的 HTML 标签或 Vue 组件；与 asChild 同时设置时由 asChild 决定渲染元素。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tags-input/TagsInput.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Atags_2Dinput_2FTagsInput-props-modelValue",
           "name": "modelValue",
           "kind": "props",
@@ -378,73 +445,6 @@
           }
         },
         {
-          "id": "api-component_3Atags_2Dinput_2FTagsInput-props-asChild",
-          "name": "asChild",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "将组件的属性与交互行为合并到唯一子元素上，并由该子元素替代默认渲染元素。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tags-input/TagsInput.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Atags_2Dinput_2FTagsInput-props-as",
-          "name": "as",
-          "kind": "props",
-          "type": {
-            "text": "AsTag | Component | undefined",
-            "literals": [
-              "\"a\"",
-              "\"button\"",
-              "\"div\"",
-              "\"form\"",
-              "\"h2\"",
-              "\"h3\"",
-              "\"img\"",
-              "\"input\"",
-              "\"label\"",
-              "\"li\"",
-              "\"nav\"",
-              "\"ol\"",
-              "\"p\"",
-              "\"span\"",
-              "\"svg\"",
-              "\"template\"",
-              "\"ul\""
-            ],
-            "references": []
-          },
-          "description": "指定此标签输入子组件使用的 HTML 标签或 Vue 组件；与 asChild 同时设置时由 asChild 决定渲染元素。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tags-input/TagsInput.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
           "id": "api-component_3Atags_2Dinput_2FTagsInput-props-name",
           "name": "name",
           "kind": "props",
@@ -681,6 +681,73 @@
           }
         },
         {
+          "id": "api-component_3Atags_2Dinput_2FTagsInputInput-props-asChild",
+          "name": "asChild",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "将组件的属性与交互行为合并到唯一子元素上，并由该子元素替代默认渲染元素。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tags-input/TagsInputInput.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atags_2Dinput_2FTagsInputInput-props-as",
+          "name": "as",
+          "kind": "props",
+          "type": {
+            "text": "AsTag | Component | undefined",
+            "literals": [
+              "\"a\"",
+              "\"button\"",
+              "\"div\"",
+              "\"form\"",
+              "\"h2\"",
+              "\"h3\"",
+              "\"img\"",
+              "\"input\"",
+              "\"label\"",
+              "\"li\"",
+              "\"nav\"",
+              "\"ol\"",
+              "\"p\"",
+              "\"span\"",
+              "\"svg\"",
+              "\"template\"",
+              "\"ul\""
+            ],
+            "references": []
+          },
+          "description": "指定此标签输入子组件使用的 HTML 标签或 Vue 组件；与 asChild 同时设置时由 asChild 决定渲染元素。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tags-input/TagsInputInput.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Atags_2Dinput_2FTagsInputInput-props-placeholder",
           "name": "placeholder",
           "kind": "props",
@@ -739,73 +806,6 @@
             "references": []
           },
           "description": "限制输入框中可输入的字符数。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tags-input/TagsInputInput.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Atags_2Dinput_2FTagsInputInput-props-asChild",
-          "name": "asChild",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "将组件的属性与交互行为合并到唯一子元素上，并由该子元素替代默认渲染元素。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tags-input/TagsInputInput.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Atags_2Dinput_2FTagsInputInput-props-as",
-          "name": "as",
-          "kind": "props",
-          "type": {
-            "text": "AsTag | Component | undefined",
-            "literals": [
-              "\"a\"",
-              "\"button\"",
-              "\"div\"",
-              "\"form\"",
-              "\"h2\"",
-              "\"h3\"",
-              "\"img\"",
-              "\"input\"",
-              "\"label\"",
-              "\"li\"",
-              "\"nav\"",
-              "\"ol\"",
-              "\"p\"",
-              "\"span\"",
-              "\"svg\"",
-              "\"template\"",
-              "\"ul\""
-            ],
-            "references": []
-          },
-          "description": "指定此标签输入子组件使用的 HTML 标签或 Vue 组件；与 asChild 同时设置时由 asChild 决定渲染元素。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tags-input/TagsInputInput.vue"
@@ -993,55 +993,6 @@
           }
         },
         {
-          "id": "api-component_3Atags_2Dinput_2FTagsInputItem-props-value",
-          "name": "value",
-          "kind": "props",
-          "type": {
-            "text": "AcceptableInputValue",
-            "literals": [],
-            "references": []
-          },
-          "description": "此标签对应的值，必须与根组件标签列表中的一项匹配。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tags-input/TagsInputItem.vue"
-          },
-          "origin": "declared",
-          "required": true,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Atags_2Dinput_2FTagsInputItem-props-disabled",
-          "name": "disabled",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "禁止对此标签执行交互操作。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tags-input/TagsInputItem.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
           "id": "api-component_3Atags_2Dinput_2FTagsInputItem-props-asChild",
           "name": "asChild",
           "kind": "props",
@@ -1095,6 +1046,55 @@
             "references": []
           },
           "description": "指定此标签输入子组件使用的 HTML 标签或 Vue 组件；与 asChild 同时设置时由 asChild 决定渲染元素。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tags-input/TagsInputItem.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atags_2Dinput_2FTagsInputItem-props-value",
+          "name": "value",
+          "kind": "props",
+          "type": {
+            "text": "AcceptableInputValue",
+            "literals": [],
+            "references": []
+          },
+          "description": "此标签对应的值，必须与根组件标签列表中的一项匹配。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tags-input/TagsInputItem.vue"
+          },
+          "origin": "declared",
+          "required": true,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atags_2Dinput_2FTagsInputItem-props-disabled",
+          "name": "disabled",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "禁止对此标签执行交互操作。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tags-input/TagsInputItem.vue"

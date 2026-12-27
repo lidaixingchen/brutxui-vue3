@@ -11,6 +11,73 @@
       },
       "members": [
         {
+          "id": "api-component_3Aaccordion_2FAccordion-props-asChild",
+          "name": "asChild",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "将根原语的属性和行为合并到其子元素上。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/accordion/Accordion.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aaccordion_2FAccordion-props-as",
+          "name": "as",
+          "kind": "props",
+          "type": {
+            "text": "AsTag | Component | undefined",
+            "literals": [
+              "\"a\"",
+              "\"button\"",
+              "\"div\"",
+              "\"form\"",
+              "\"h2\"",
+              "\"h3\"",
+              "\"img\"",
+              "\"input\"",
+              "\"label\"",
+              "\"li\"",
+              "\"nav\"",
+              "\"ol\"",
+              "\"p\"",
+              "\"span\"",
+              "\"svg\"",
+              "\"template\"",
+              "\"ul\""
+            ],
+            "references": []
+          },
+          "description": "指定根原语渲染的元素或组件；asChild 启用时由子元素承载。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/accordion/Accordion.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Aaccordion_2FAccordion-props-collapsible",
           "name": "collapsible",
           "kind": "props",
@@ -143,73 +210,6 @@
               "kind": "absent"
             },
             "fallback": "未提供时使用 Reka UI AccordionRoot 的 true 值。"
-          }
-        },
-        {
-          "id": "api-component_3Aaccordion_2FAccordion-props-asChild",
-          "name": "asChild",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "将根原语的属性和行为合并到其子元素上。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/accordion/Accordion.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Aaccordion_2FAccordion-props-as",
-          "name": "as",
-          "kind": "props",
-          "type": {
-            "text": "AsTag | Component | undefined",
-            "literals": [
-              "\"a\"",
-              "\"button\"",
-              "\"div\"",
-              "\"form\"",
-              "\"h2\"",
-              "\"h3\"",
-              "\"img\"",
-              "\"input\"",
-              "\"label\"",
-              "\"li\"",
-              "\"nav\"",
-              "\"ol\"",
-              "\"p\"",
-              "\"span\"",
-              "\"svg\"",
-              "\"template\"",
-              "\"ul\""
-            ],
-            "references": []
-          },
-          "description": "指定根原语渲染的元素或组件；asChild 启用时由子元素承载。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/accordion/Accordion.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
           }
         },
         {
@@ -352,32 +352,6 @@
       },
       "members": [
         {
-          "id": "api-component_3Aaccordion_2FAccordionContent-props-forceMount",
-          "name": "forceMount",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "强制挂载内容，以便使用外部动画库控制其显示过渡。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/accordion/AccordionContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
           "id": "api-component_3Aaccordion_2FAccordionContent-props-asChild",
           "name": "asChild",
           "kind": "props",
@@ -431,6 +405,32 @@
             "references": []
           },
           "description": "指定可折叠内容原语渲染的元素或组件。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/accordion/AccordionContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aaccordion_2FAccordionContent-props-forceMount",
+          "name": "forceMount",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "强制挂载内容，以便使用外部动画库控制其显示过渡。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/accordion/AccordionContent.vue"
@@ -565,82 +565,6 @@
           }
         },
         {
-          "id": "api-component_3Aaccordion_2FAccordionItem-props-disabled",
-          "name": "disabled",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "禁用此子项；根 Accordion 禁用时此子项同样不可交互。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/accordion/AccordionItem.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Aaccordion_2FAccordionItem-props-value",
-          "name": "value",
-          "kind": "props",
-          "type": {
-            "text": "string",
-            "literals": [],
-            "references": []
-          },
-          "description": "子项的唯一字符串标识，必须在同一 Accordion 内保持唯一。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/accordion/AccordionItem.vue"
-          },
-          "origin": "declared",
-          "required": true,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Aaccordion_2FAccordionItem-props-unmountOnHide",
-          "name": "unmountOnHide",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "控制此子项关闭时是否卸载内容。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/accordion/AccordionItem.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            },
-            "fallback": "未提供时继承根 Accordion 的 unmountOnHide。"
-          }
-        },
-        {
           "id": "api-component_3Aaccordion_2FAccordionItem-props-asChild",
           "name": "asChild",
           "kind": "props",
@@ -700,6 +624,82 @@
           },
           "origin": "declared",
           "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aaccordion_2FAccordionItem-props-unmountOnHide",
+          "name": "unmountOnHide",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "控制此子项关闭时是否卸载内容。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/accordion/AccordionItem.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            },
+            "fallback": "未提供时继承根 Accordion 的 unmountOnHide。"
+          }
+        },
+        {
+          "id": "api-component_3Aaccordion_2FAccordionItem-props-disabled",
+          "name": "disabled",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "禁用此子项；根 Accordion 禁用时此子项同样不可交互。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/accordion/AccordionItem.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aaccordion_2FAccordionItem-props-value",
+          "name": "value",
+          "kind": "props",
+          "type": {
+            "text": "string",
+            "literals": [],
+            "references": []
+          },
+          "description": "子项的唯一字符串标识，必须在同一 Accordion 内保持唯一。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/accordion/AccordionItem.vue"
+          },
+          "origin": "declared",
+          "required": true,
           "nullable": false,
           "default": {
             "declaration": {

@@ -48,7 +48,7 @@ describe('生成的组件 API 分组数据', () => {
 
     it('用分组检查匹配全量生成的目录和组件数据', async () => {
         await execFileAsync(process.execPath, [
-            '--import', 'tsx', 'scripts/generate-component-api.ts', '--check', '--groups=tree-view,data-table,button',
+            '--import', 'tsx', 'scripts/generate-component-api.ts', '--check', '--groups=tree-view,data-table,button,tooltip',
         ], { cwd: UI_PACKAGE_DIRECTORY, timeout: MANIFEST_CHECK_TIMEOUT_MS })
     }, MANIFEST_CHECK_TIMEOUT_MS)
 

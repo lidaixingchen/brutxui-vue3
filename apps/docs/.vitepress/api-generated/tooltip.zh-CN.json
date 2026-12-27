@@ -75,55 +75,6 @@
           }
         },
         {
-          "id": "api-component_3Atooltip_2FTooltipContent-props-forceMount",
-          "name": "forceMount",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "即使工具提示关闭也强制挂载内容，便于由 Vue 动画库等控制显示过渡。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Atooltip_2FTooltipContent-props-ariaLabel",
-          "name": "ariaLabel",
-          "kind": "props",
-          "type": {
-            "text": "string | undefined",
-            "literals": [],
-            "references": []
-          },
-          "description": "为内容面板提供无障碍名称；当面板内容不足以说明其用途时可设置。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
           "id": "api-component_3Atooltip_2FTooltipContent-props-asChild",
           "name": "asChild",
           "kind": "props",
@@ -191,6 +142,57 @@
           }
         },
         {
+          "id": "api-component_3Atooltip_2FTooltipContent-props-side",
+          "name": "side",
+          "kind": "props",
+          "type": {
+            "text": "\"right\" | \"bottom\" | \"left\" | \"top\" | undefined",
+            "literals": [
+              "\"bottom\"",
+              "\"left\"",
+              "\"right\"",
+              "\"top\""
+            ],
+            "references": []
+          },
+          "description": "设置提示相对触发器的首选方向。默认避让时，左右均放不下的提示会转到上方或下方。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atooltip_2FTooltipContent-props-sideOffset",
+          "name": "sideOffset",
+          "kind": "props",
+          "type": {
+            "text": "number | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "设置内容面板与触发器之间的距离。省略时沿用最近的 Provider 配置，回退值为 6 像素。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Atooltip_2FTooltipContent-props-align",
           "name": "align",
           "kind": "props",
@@ -218,20 +220,15 @@
           }
         },
         {
-          "id": "api-component_3Atooltip_2FTooltipContent-props-side",
-          "name": "side",
+          "id": "api-component_3Atooltip_2FTooltipContent-props-alignOffset",
+          "name": "alignOffset",
           "kind": "props",
           "type": {
-            "text": "\"right\" | \"bottom\" | \"left\" | \"top\" | undefined",
-            "literals": [
-              "\"bottom\"",
-              "\"left\"",
-              "\"right\"",
-              "\"top\""
-            ],
+            "text": "number | undefined",
+            "literals": [],
             "references": []
           },
-          "description": "设置提示相对触发器的首选方向。默认避让时，左右均放不下的提示会转到上方或下方。",
+          "description": "沿 start 或 end 对齐方向额外偏移的像素数。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
@@ -280,22 +277,24 @@
           }
         },
         {
-          "id": "api-component_3Atooltip_2FTooltipContent-props-sideOffset",
-          "name": "sideOffset",
+          "id": "api-component_3Atooltip_2FTooltipContent-props-collisionBoundary",
+          "name": "collisionBoundary",
           "kind": "props",
           "type": {
-            "text": "number | undefined",
-            "literals": [],
+            "text": "Element | (Element | null)[] | null | undefined",
+            "literals": [
+              "null"
+            ],
             "references": []
           },
-          "description": "设置内容面板与触发器之间的距离。省略时沿用最近的 Provider 配置，回退值为 6 像素。",
+          "description": "参与碰撞检测的边界元素；默认使用视口，也可传入一个或多个额外元素。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
           },
           "origin": "declared",
           "required": false,
-          "nullable": false,
+          "nullable": true,
           "default": {
             "declaration": {
               "kind": "absent"
@@ -319,54 +318,6 @@
           "origin": "declared",
           "required": false,
           "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Atooltip_2FTooltipContent-props-alignOffset",
-          "name": "alignOffset",
-          "kind": "props",
-          "type": {
-            "text": "number | undefined",
-            "literals": [],
-            "references": []
-          },
-          "description": "沿 start 或 end 对齐方向额外偏移的像素数。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Atooltip_2FTooltipContent-props-collisionBoundary",
-          "name": "collisionBoundary",
-          "kind": "props",
-          "type": {
-            "text": "Element | (Element | null)[] | null | undefined",
-            "literals": [
-              "null"
-            ],
-            "references": []
-          },
-          "description": "参与碰撞检测的边界元素；默认使用视口，也可传入一个或多个额外元素。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": true,
           "default": {
             "declaration": {
               "kind": "absent"
@@ -487,6 +438,55 @@
             "references": []
           },
           "description": "设置浮层位置更新策略；always 每帧更新，optimized 使用优化后的更新时机。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atooltip_2FTooltipContent-props-ariaLabel",
+          "name": "ariaLabel",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "为内容面板提供无障碍名称；当面板内容不足以说明其用途时可设置。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atooltip_2FTooltipContent-props-forceMount",
+          "name": "forceMount",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "即使工具提示关闭也强制挂载内容，便于由 Vue 动画库等控制显示过渡。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tooltip/TooltipContent.vue"

@@ -59,6 +59,73 @@
           }
         },
         {
+          "id": "api-component_3Atags_2Dinput_2FTagsInput-props-asChild",
+          "name": "asChild",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Merges the component props and interaction behavior into its single child, which replaces the default rendered element.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tags-input/TagsInput.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atags_2Dinput_2FTagsInput-props-as",
+          "name": "as",
+          "kind": "props",
+          "type": {
+            "text": "AsTag | Component | undefined",
+            "literals": [
+              "\"a\"",
+              "\"button\"",
+              "\"div\"",
+              "\"form\"",
+              "\"h2\"",
+              "\"h3\"",
+              "\"img\"",
+              "\"input\"",
+              "\"label\"",
+              "\"li\"",
+              "\"nav\"",
+              "\"ol\"",
+              "\"p\"",
+              "\"span\"",
+              "\"svg\"",
+              "\"template\"",
+              "\"ul\""
+            ],
+            "references": []
+          },
+          "description": "Selects the HTML tag or Vue component rendered for this tags-input part; asChild takes precedence when both are set.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tags-input/TagsInput.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Atags_2Dinput_2FTagsInput-props-modelValue",
           "name": "modelValue",
           "kind": "props",
@@ -378,73 +445,6 @@
           }
         },
         {
-          "id": "api-component_3Atags_2Dinput_2FTagsInput-props-asChild",
-          "name": "asChild",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "Merges the component props and interaction behavior into its single child, which replaces the default rendered element.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tags-input/TagsInput.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Atags_2Dinput_2FTagsInput-props-as",
-          "name": "as",
-          "kind": "props",
-          "type": {
-            "text": "AsTag | Component | undefined",
-            "literals": [
-              "\"a\"",
-              "\"button\"",
-              "\"div\"",
-              "\"form\"",
-              "\"h2\"",
-              "\"h3\"",
-              "\"img\"",
-              "\"input\"",
-              "\"label\"",
-              "\"li\"",
-              "\"nav\"",
-              "\"ol\"",
-              "\"p\"",
-              "\"span\"",
-              "\"svg\"",
-              "\"template\"",
-              "\"ul\""
-            ],
-            "references": []
-          },
-          "description": "Selects the HTML tag or Vue component rendered for this tags-input part; asChild takes precedence when both are set.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tags-input/TagsInput.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
           "id": "api-component_3Atags_2Dinput_2FTagsInput-props-name",
           "name": "name",
           "kind": "props",
@@ -681,6 +681,73 @@
           }
         },
         {
+          "id": "api-component_3Atags_2Dinput_2FTagsInputInput-props-asChild",
+          "name": "asChild",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Merges the component props and interaction behavior into its single child, which replaces the default rendered element.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tags-input/TagsInputInput.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atags_2Dinput_2FTagsInputInput-props-as",
+          "name": "as",
+          "kind": "props",
+          "type": {
+            "text": "AsTag | Component | undefined",
+            "literals": [
+              "\"a\"",
+              "\"button\"",
+              "\"div\"",
+              "\"form\"",
+              "\"h2\"",
+              "\"h3\"",
+              "\"img\"",
+              "\"input\"",
+              "\"label\"",
+              "\"li\"",
+              "\"nav\"",
+              "\"ol\"",
+              "\"p\"",
+              "\"span\"",
+              "\"svg\"",
+              "\"template\"",
+              "\"ul\""
+            ],
+            "references": []
+          },
+          "description": "Selects the HTML tag or Vue component rendered for this tags-input part; asChild takes precedence when both are set.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tags-input/TagsInputInput.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Atags_2Dinput_2FTagsInputInput-props-placeholder",
           "name": "placeholder",
           "kind": "props",
@@ -739,73 +806,6 @@
             "references": []
           },
           "description": "Limits the number of characters that can be entered in the input.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tags-input/TagsInputInput.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Atags_2Dinput_2FTagsInputInput-props-asChild",
-          "name": "asChild",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "Merges the component props and interaction behavior into its single child, which replaces the default rendered element.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tags-input/TagsInputInput.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Atags_2Dinput_2FTagsInputInput-props-as",
-          "name": "as",
-          "kind": "props",
-          "type": {
-            "text": "AsTag | Component | undefined",
-            "literals": [
-              "\"a\"",
-              "\"button\"",
-              "\"div\"",
-              "\"form\"",
-              "\"h2\"",
-              "\"h3\"",
-              "\"img\"",
-              "\"input\"",
-              "\"label\"",
-              "\"li\"",
-              "\"nav\"",
-              "\"ol\"",
-              "\"p\"",
-              "\"span\"",
-              "\"svg\"",
-              "\"template\"",
-              "\"ul\""
-            ],
-            "references": []
-          },
-          "description": "Selects the HTML tag or Vue component rendered for this tags-input part; asChild takes precedence when both are set.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tags-input/TagsInputInput.vue"
@@ -993,55 +993,6 @@
           }
         },
         {
-          "id": "api-component_3Atags_2Dinput_2FTagsInputItem-props-value",
-          "name": "value",
-          "kind": "props",
-          "type": {
-            "text": "AcceptableInputValue",
-            "literals": [],
-            "references": []
-          },
-          "description": "The value represented by this tag, which must match an item in the root tag list.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tags-input/TagsInputItem.vue"
-          },
-          "origin": "declared",
-          "required": true,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Atags_2Dinput_2FTagsInputItem-props-disabled",
-          "name": "disabled",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "Prevents interaction with this tag.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tags-input/TagsInputItem.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
           "id": "api-component_3Atags_2Dinput_2FTagsInputItem-props-asChild",
           "name": "asChild",
           "kind": "props",
@@ -1095,6 +1046,55 @@
             "references": []
           },
           "description": "Selects the HTML tag or Vue component rendered for this tags-input part; asChild takes precedence when both are set.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tags-input/TagsInputItem.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atags_2Dinput_2FTagsInputItem-props-value",
+          "name": "value",
+          "kind": "props",
+          "type": {
+            "text": "AcceptableInputValue",
+            "literals": [],
+            "references": []
+          },
+          "description": "The value represented by this tag, which must match an item in the root tag list.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tags-input/TagsInputItem.vue"
+          },
+          "origin": "declared",
+          "required": true,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atags_2Dinput_2FTagsInputItem-props-disabled",
+          "name": "disabled",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Prevents interaction with this tag.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tags-input/TagsInputItem.vue"

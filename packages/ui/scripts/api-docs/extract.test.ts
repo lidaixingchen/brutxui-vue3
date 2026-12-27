@@ -36,6 +36,14 @@ function member(component: ApiComponent, kind: ApiKind, name: string): ApiMember
 }
 
 describe('Vue 组件 API 结构提取', () => {
+    it('按依赖的声明顺序展示定位属性，保留本地声明位置', () => {
+        const tooltip = extract('TooltipContent', 'packages/ui/src/components/tooltip/TooltipContent.vue')
+        const props = tooltip.members.filter(item => item.kind === 'props').map(item => item.name)
+        expect(props.slice(0, 2)).toEqual(['class', 'to'])
+        const placement = ['side', 'sideOffset', 'align', 'alignOffset', 'avoidCollisions', 'collisionBoundary', 'collisionPadding']
+        expect(props.filter(name => placement.includes(name))).toEqual(placement)
+    })
+
     it('按 Vue 生成的运行时类型区分类型宏中的回调和默认值工厂', () => {
         const componentChecker = createChecker(path.join(ROOT, 'packages/ui/tsconfig.json'))
         const readDefaults = (name: string) => {

@@ -75,55 +75,6 @@
           }
         },
         {
-          "id": "api-component_3Atooltip_2FTooltipContent-props-forceMount",
-          "name": "forceMount",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "Keeps the content mounted while the tooltip is closed so a Vue animation library can control its transition.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Atooltip_2FTooltipContent-props-ariaLabel",
-          "name": "ariaLabel",
-          "kind": "props",
-          "type": {
-            "text": "string | undefined",
-            "literals": [],
-            "references": []
-          },
-          "description": "Provides an accessible name for the content panel when its contents do not adequately describe it.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
           "id": "api-component_3Atooltip_2FTooltipContent-props-asChild",
           "name": "asChild",
           "kind": "props",
@@ -191,6 +142,57 @@
           }
         },
         {
+          "id": "api-component_3Atooltip_2FTooltipContent-props-side",
+          "name": "side",
+          "kind": "props",
+          "type": {
+            "text": "\"right\" | \"bottom\" | \"left\" | \"top\" | undefined",
+            "literals": [
+              "\"bottom\"",
+              "\"left\"",
+              "\"right\"",
+              "\"top\""
+            ],
+            "references": []
+          },
+          "description": "Sets the preferred side of the trigger. With default collision handling, a tooltip too wide for either side moves above or below.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atooltip_2FTooltipContent-props-sideOffset",
+          "name": "sideOffset",
+          "kind": "props",
+          "type": {
+            "text": "number | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Sets the distance between the content panel and its trigger. When omitted, uses the nearest provider’s setting and falls back to 6 pixels.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Atooltip_2FTooltipContent-props-align",
           "name": "align",
           "kind": "props",
@@ -218,20 +220,15 @@
           }
         },
         {
-          "id": "api-component_3Atooltip_2FTooltipContent-props-side",
-          "name": "side",
+          "id": "api-component_3Atooltip_2FTooltipContent-props-alignOffset",
+          "name": "alignOffset",
           "kind": "props",
           "type": {
-            "text": "\"right\" | \"bottom\" | \"left\" | \"top\" | undefined",
-            "literals": [
-              "\"bottom\"",
-              "\"left\"",
-              "\"right\"",
-              "\"top\""
-            ],
+            "text": "number | undefined",
+            "literals": [],
             "references": []
           },
-          "description": "Sets the preferred side of the trigger. With default collision handling, a tooltip too wide for either side moves above or below.",
+          "description": "Adds a pixel offset along the start or end alignment axis.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
@@ -280,22 +277,24 @@
           }
         },
         {
-          "id": "api-component_3Atooltip_2FTooltipContent-props-sideOffset",
-          "name": "sideOffset",
+          "id": "api-component_3Atooltip_2FTooltipContent-props-collisionBoundary",
+          "name": "collisionBoundary",
           "kind": "props",
           "type": {
-            "text": "number | undefined",
-            "literals": [],
+            "text": "Element | (Element | null)[] | null | undefined",
+            "literals": [
+              "null"
+            ],
             "references": []
           },
-          "description": "Sets the distance between the content panel and its trigger. When omitted, uses the nearest provider’s setting and falls back to 6 pixels.",
+          "description": "The element or elements used as collision boundaries. The viewport is used by default.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
           },
           "origin": "declared",
           "required": false,
-          "nullable": false,
+          "nullable": true,
           "default": {
             "declaration": {
               "kind": "absent"
@@ -319,54 +318,6 @@
           "origin": "declared",
           "required": false,
           "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Atooltip_2FTooltipContent-props-alignOffset",
-          "name": "alignOffset",
-          "kind": "props",
-          "type": {
-            "text": "number | undefined",
-            "literals": [],
-            "references": []
-          },
-          "description": "Adds a pixel offset along the start or end alignment axis.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Atooltip_2FTooltipContent-props-collisionBoundary",
-          "name": "collisionBoundary",
-          "kind": "props",
-          "type": {
-            "text": "Element | (Element | null)[] | null | undefined",
-            "literals": [
-              "null"
-            ],
-            "references": []
-          },
-          "description": "The element or elements used as collision boundaries. The viewport is used by default.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": true,
           "default": {
             "declaration": {
               "kind": "absent"
@@ -487,6 +438,55 @@
             "references": []
           },
           "description": "Selects how the floating position is updated: always updates each animation frame, while optimized uses scheduled updates.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atooltip_2FTooltipContent-props-ariaLabel",
+          "name": "ariaLabel",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Provides an accessible name for the content panel when its contents do not adequately describe it.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atooltip_2FTooltipContent-props-forceMount",
+          "name": "forceMount",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Keeps the content mounted while the tooltip is closed so a Vue animation library can control its transition.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
