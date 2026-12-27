@@ -209,7 +209,8 @@ function jumpToMiddle() {
 ## 可访问性
 
 - **ARIA 属性**：使用 `role="list"` 和 `role="listitem"` 语义化标记；支持 `aria-setsize` 和 `aria-posinset` 属性
-- **键盘操作**：支持 `aria-label` 国际化标签
+- 列表出现滚动条时，可用 `Tab` 聚焦，用方向键或 `Page Up` 和 `Page Down` 滚动。用 `aria-label` 或 `aria-labelledby` 为各列表命名。
+- 用作表格的滚动区域时，`role="rowgroup"` 让 `Tab` 直接进入行内控件。表体只有文本时，可滚动区域本身会进入键盘顺序。
 
 ## 常见问题
 

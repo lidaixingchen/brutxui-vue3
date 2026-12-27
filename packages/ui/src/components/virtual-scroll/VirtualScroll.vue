@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T">
 import { ref, computed, onBeforeUnmount, onUpdated, watch, useSlots, shallowRef, triggerRef } from 'vue'
-import { getResizeObserverCtor } from '@/lib/env'
+import { getMutationObserverCtor, getResizeObserverCtor } from '@/lib/env'
+import { hasTabStopWithin } from '@/lib/tab-stops'
 import { revealKeyboardFocus } from '@/lib/focus-visibility'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
@@ -33,6 +34,7 @@ const defaultLabel = computed(() => unnamedRoles.has(props.role) ? undefined : t
 const parentRef = ref<HTMLElement | null>(null)
 const contentRef = ref<HTMLElement | null>(null)
 const hasOverflow = ref(false)
+const rowGroupTabStop = ref(false)
 
 const isAvailable = ref<boolean | null>(null)
 
@@ -199,6 +201,27 @@ watch([parentRef, contentRef], ([viewport, content], _, onCleanup) => {
 
 watch(() => props.scrollEndThreshold, refreshViewport, { flush: 'post' })
 
+// 表体独立于表头滚动。存在可聚焦的行控件时，Tab 直接进入控件。
+watch([contentRef, hasOverflow, () => props.role], ([content, overflow, role], _, onCleanup) => {
+    if (!content || !overflow || role !== 'rowgroup') {
+        rowGroupTabStop.value = false
+        return
+    }
+    const sync = () => {
+        rowGroupTabStop.value = !hasTabStopWithin(content)
+    }
+    sync()
+    const MutationObserver = getMutationObserverCtor()
+    if (!MutationObserver) return
+    const observer = new MutationObserver(sync)
+    observer.observe(content, {
+        subtree: true,
+        childList: true,
+        attributeFilter: ['tabindex', 'disabled', 'hidden', 'inert', 'href', 'contenteditable'],
+    })
+    onCleanup(() => observer.disconnect())
+}, { flush: 'post' })
+
 watch(
     parentRef,
     (newEl, oldEl) => {
@@ -319,7 +342,7 @@ defineExpose({ scrollToIndex, measureElement, measure, virtualizer: virtualizerR
         ref="parentRef"
         :class="rootClasses"
         :role="props.role"
-        :tabindex="props.role === 'list' && hasOverflow ? 0 : undefined"
+        :tabindex="hasOverflow && (props.role === 'list' || rowGroupTabStop) ? 0 : undefined"
         :aria-label="defaultLabel"
         @focus="revealKeyboardFocus"
     >

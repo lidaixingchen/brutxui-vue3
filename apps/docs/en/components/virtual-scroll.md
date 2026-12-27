@@ -208,7 +208,8 @@ function jumpToMiddle() {
 ## Accessibility
 
 - **ARIA Attributes**: Uses `role="list"` and `role="listitem"` for semantic markup; supports `aria-setsize` and `aria-posinset` attributes
-- A scrollable list accepts focus with Tab. Use the arrow keys or Page Up and Page Down to scroll. Give each list a distinct name with `aria-label` or `aria-labelledby`.
+- A scrollable list accepts focus with `Tab`. Use the arrow keys or `Page Up` and `Page Down` to scroll. Give each list a distinct name with `aria-label` or `aria-labelledby`.
+- In a table, a scrollable `role="rowgroup"` lets `Tab` reach row controls directly. If the rows contain only text, the scrolling area itself accepts focus.
 
 ## FAQ
 

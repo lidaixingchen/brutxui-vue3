@@ -24,6 +24,36 @@ const layouts = [
 let mounted: ReturnType<typeof mount> | undefined
 afterEach(() => mounted?.unmount())
 
+it('可滚动的虚拟表体按内容提供键盘入口', async () => {
+    const pageLength = 30
+    const columnWidth = 200
+    const data = shallowRef(Array.from({ length: pageLength }, (_, id) => ({ id })))
+    const selectable = shallowRef(false)
+    mounted = mount(defineComponent(() => () => h(DataTable<{ id: number }>, {
+        data: data.value, rowKey: 'id', selectable: selectable.value,
+        columns: [{ id: 'id', header: '编号', accessorKey: 'id', width: columnWidth }],
+        virtualScroll: { enabled: true },
+    })))
+    const grid = page.getByRole('grid')
+    const body = grid.element().querySelector<HTMLElement>('[data-table-horizontal-scroll]')!
+    await expect.poll(() => body.scrollHeight > body.clientHeight).toBe(true)
+    const results = await axe.run(grid.element(), { runOnly: ['scrollable-region-focusable'] })
+    expect(results.violations.map(report => report.id)).toEqual([])
+    grid.getByRole('columnheader').first().element().focus()
+    await userEvent.tab()
+    expect(document.activeElement).toBe(body)
+    await userEvent.keyboard('{PageDown}')
+    await expect.poll(() => body.scrollTop).toBeGreaterThan(0)
+
+    selectable.value = true
+    await expect.poll(() => body.hasAttribute('tabindex')).toBe(false)
+    selectable.value = false
+    await expect.poll(() => body.tabIndex).toBe(0)
+    data.value = data.value.slice(0, 1)
+    await expect.poll(() => body.scrollHeight <= body.clientHeight).toBe(true)
+    await expect.poll(() => body.hasAttribute('tabindex')).toBe(false)
+})
+
 it.each(layouts)('在$layout布局中保留网格的行列关系和双语操作名称', async ({ layout: _, ...layout }) => {
     const locale = shallowRef(zhCN)
     mounted = mount(defineComponent(() => {

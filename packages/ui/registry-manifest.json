@@ -1581,7 +1581,8 @@
     "lib": [
       "env.ts",
       "field-attributes.ts",
-      "focus-visibility.ts"
+      "focus-visibility.ts",
+      "tab-stops.ts"
     ]
   },
   "watermark": {
