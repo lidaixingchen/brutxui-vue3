@@ -5,9 +5,12 @@ import { Button } from 'brutx-ui-vue/button'
 import { useChartDemoLocale, type ChartDemoItem } from '@/theme/lib/sketchy-chart-demo'
 
 type ChartType = 'line' | 'bar' | 'pie'
+type Update = 'replace' | 'reorder' | 'type'
 type Category = 'a' | 'b' | 'c'
 interface SourceItem { category: Category; value: number }
-const UPDATE_DELAY_MS: number = 3000
+const MILLISECONDS_PER_SECOND = 1000
+const UPDATE_DELAY_SECONDS = 3
+const UPDATE_DELAY_MS = UPDATE_DELAY_SECONDS * MILLISECONDS_PER_SECOND
 const INITIAL_ITEMS: readonly SourceItem[] = [
     { category: 'a', value: 12 }, { category: 'b', value: 24 }, { category: 'c', value: 18 },
 ]
@@ -18,7 +21,12 @@ const NEXT_TYPE: Readonly<Record<ChartType, ChartType>> = { line: 'bar', bar: 'p
 const { text } = useChartDemoLocale()
 const items: Ref<SourceItem[]> = ref(INITIAL_ITEMS.map((item: SourceItem): SourceItem => ({ ...item })))
 const type: Ref<ChartType> = ref('line')
-const pending: Ref<boolean> = ref(false)
+const pending = ref<Update>()
+const actions = computed(() => ({
+    replace: text('替换数据', 'Replace'),
+    reorder: text('倒序', 'Reverse'),
+    type: text('切换类型', 'Change type'),
+}))
 let timer: ReturnType<typeof setTimeout> | undefined
 const typeName: ComputedRef<string> = computed((): string => ({
     line: text('折线图', 'Line chart'), bar: text('柱状图', 'Bar chart'), pie: text('饼图', 'Pie chart'),
@@ -32,24 +40,19 @@ const data: ComputedRef<ChartDemoItem[]> = computed((): ChartDemoItem[] => {
 function cancelUpdate(): void {
     clearTimeout(timer)
     timer = undefined
-    pending.value = false
+    pending.value = undefined
 }
-function schedule(update: () => void): void {
+function schedule(action: Update): void {
     cancelUpdate()
-    pending.value = true
-    timer = setTimeout((): void => {
-        update()
+    pending.value = action
+    timer = setTimeout(() => {
+        if (action === 'replace') items.value = REPLACEMENT_ITEMS.map(item => ({ ...item }))
+        if (action === 'reorder') items.value = [...items.value].reverse()
+        if (action === 'type') type.value = NEXT_TYPE[type.value]
         timer = undefined
-        pending.value = false
+        pending.value = undefined
     }, UPDATE_DELAY_MS)
 }
-function replaceData(): void {
-    schedule((): void => { items.value = REPLACEMENT_ITEMS.map((item: SourceItem): SourceItem => ({ ...item })) })
-}
-function reorderData(): void {
-    schedule((): void => { items.value = [...items.value].reverse() })
-}
-function changeType(): void { schedule((): void => { type.value = NEXT_TYPE[type.value] }) }
 function reset(): void {
     cancelUpdate()
     items.value = INITIAL_ITEMS.map((item: SourceItem): SourceItem => ({ ...item }))
@@ -61,17 +64,21 @@ onBeforeUnmount(cancelUpdate)
 <template>
     <div class="w-full space-y-4" data-chart-demo="updates">
         <div class="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" :disabled="pending" @click="replaceData">{{ text('延迟替换', 'Delayed replacement') }}</Button>
-            <Button type="button" variant="outline" :disabled="pending" @click="reorderData">{{ text('延迟重排', 'Delayed reorder') }}</Button>
-            <Button type="button" variant="outline" :disabled="pending" @click="changeType">{{ text('延迟切换类型', 'Delayed type change') }}</Button>
-            <Button type="button" variant="outline" @click="reset">{{ text('恢复初始数据', 'Reset data') }}</Button>
+            <Button
+                v-for="(label, action) in actions" :key="action" type="button"
+                :variant="pending === action ? 'primary' : 'outline'" @click="schedule(action)"
+            >
+                {{ label }}
+            </Button>
+            <Button type="button" variant="outline" @click="reset">{{ text('重置', 'Reset') }}</Button>
         </div>
-        <p class="text-sm" role="status">
-            {{ pending ? text('已安排更新，请先用选择器读取末项。', 'Update scheduled. Read the last item with the slider first.') : text('可安排一次更新。当前类型：', 'Schedule an update. Current type: ') + typeName }}
+        <p class="text-sm font-medium wrap-anywhere" role="status">
+            <template v-if="pending">{{ actions[pending] }} · {{ text(`${UPDATE_DELAY_SECONDS} 秒后执行，可按 End 先读末项`, `In ${UPDATE_DELAY_SECONDS} seconds. Press End on the slider to read the last item.`) }}</template>
+            <template v-else>{{ typeName }} · {{ text(`选择操作，${UPDATE_DELAY_SECONDS} 秒后更新`, `Choose an action to update in ${UPDATE_DELAY_SECONDS} seconds.`) }}</template>
         </p>
         <SketchyChart
-            :title="text('动态分类统计', 'Dynamic category totals')"
-            :description="text('单位：笔；更新后重新从第一项探索。', 'Unit: transactions; exploration restarts at the first item after updates.')"
+            :title="text('分类统计', 'Category totals')"
+            :description="text('交易笔数', 'Transactions')"
             :type="type" :data="data"
         />
     </div>

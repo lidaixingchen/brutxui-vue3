@@ -10,12 +10,9 @@ interface ChartDemoLocale {
 }
 
 export function useChartDemoLocale(): ChartDemoLocale {
-    const { isEn }: { isEn: ComputedRef<boolean> } = useI18n()
+    const { isEn, text } = useI18n()
     const locale: ComputedRef<Locale> = computed((): Locale => isEn.value ? en : zhCN)
     const language: ComputedRef<string> = computed((): string => isEn.value ? 'en-US' : 'zh-CN')
     provideLocale(locale)
-    function text(chinese: string, english: string): string {
-        return isEn.value ? english : chinese
-    }
     return { language, text }
 }

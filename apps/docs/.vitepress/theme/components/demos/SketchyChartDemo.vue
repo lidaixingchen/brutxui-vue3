@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, type ComputedRef } from 'vue'
+import { computed, ref, type ComputedRef } from 'vue'
 import { SketchyChart } from 'brutx-ui-vue/sketchy-chart'
+import DemoChoices from '@/theme/components/DemoChoices.vue'
 import { useChartDemoLocale, type ChartDemoItem } from '@/theme/lib/sketchy-chart-demo'
 
 const { text } = useChartDemoLocale()
@@ -26,20 +27,23 @@ const pieData: ComputedRef<ChartDemoItem[]> = computed((): ChartDemoItem[] => [
     { label: text('平板', 'Tablet'), value: 15 },
     { label: text('其他', 'Other'), value: 5 },
 ])
+
+const type = ref<'line' | 'bar' | 'pie'>('line')
+const options = computed(() => [
+    { value: 'line', label: text('折线图', 'Line') },
+    { value: 'bar', label: text('柱状图', 'Bar') },
+    { value: 'pie', label: text('饼图', 'Pie') },
+] as const)
+const chart = computed(() => ({
+    line: { title: text('月度净变化', 'Monthly change'), description: text('万元', 'CNY 10,000'), data: lineData.value },
+    bar: { title: text('各区订单净变化', 'Orders by region'), description: text('笔', 'Orders'), data: barData.value },
+    pie: { title: text('设备访问占比', 'Device share'), description: text('访问次数', 'Visits'), data: pieData.value },
+})[type.value])
 </script>
 
 <template>
-    <div class="w-full flex flex-col gap-8">
-        <div>
-            <SketchyChart :title="text('月度净变化', 'Monthly net change')" :description="text('单位：万元；零为基线。', 'Unit: CNY 10,000; zero is the baseline.')" type="line" :data="lineData" />
-        </div>
-
-        <div>
-            <SketchyChart :title="text('地区订单净变化', 'Net order change by region')" :description="text('单位：笔；正负值分布在零基线两侧。', 'Unit: orders; positive and negative values lie on opposite sides of zero.')" type="bar" :data="barData" />
-        </div>
-
-        <div>
-            <SketchyChart :title="text('设备访问占比', 'Device visit share')" :description="text('单位：次；占比由全部访问次数计算。', 'Unit: visits; shares use every category.')" type="pie" :data="pieData" />
-        </div>
+    <div class="w-full min-w-0 space-y-4" data-chart-demo="types">
+        <DemoChoices v-model="type" :label="text('图表类型', 'Chart type')" :options="options" />
+        <SketchyChart v-bind="chart" :type="type" />
     </div>
 </template>

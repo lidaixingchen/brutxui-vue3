@@ -5,7 +5,7 @@ description: SVG 手绘图表，支持完整数据、正负值、统一格式化
 
 # SketchyChart 手绘图表
 
-新粗野主义风格的手绘图表组件，使用 Vue 与 SVG 绘制，分形噪声滤镜和排线纹理表达手绘质感。表格展开入口基于 Reka UI，逐项读数使用库内语义表格。
+用折线比较趋势，用柱形对照正负变化，用饼图展示占比。每张手绘图都附有一张可展开的完整数据表。
 
 ## 预览
 
@@ -13,7 +13,7 @@ description: SVG 手绘图表，支持完整数据、正负值、统一格式化
   <SketchyChartDemo />
 </ComponentPreview>
 
-折线与柱图示例包含正值、负值和零。将鼠标移到图形上读取数值，也可用 Tab 聚焦“浏览数据项”选择器并按方向键逐项读取；展开数据表可核对原始值。
+选择图表类型，再悬停或轻触图形查看数值。也可以按 Tab 聚焦“浏览数据项”，用方向键逐项查看，或展开数据表核对所有数值。
 
 ## 安装
 
@@ -21,39 +21,35 @@ description: SVG 手绘图表，支持完整数据、正负值、统一格式化
 
 ### 手动复制范围
 
-手动安装页中的依赖命令覆盖这个图表源码闭包所需的外部包：`reka-ui`、`class-variance-authority`、`clsx`、`tailwind-merge` 和 `@lucide/vue`。Vue、Tailwind CSS、`src/lib/utils.ts` 以及设计令牌仍按[通用手动安装指南](../guide/installation-manual)的基础步骤配置；`utils.ts` 是所有本地组件共享的类名工具，不属于图表目录。
+按照[手动安装指南](../guide/installation-manual)导出源码，将示例的 `add button` 改为 `add sketchy-chart`。安装面板列出了目标项目需要的包。
 
-图表的注册表闭包还包含 `button`、`slider`、`tooltip`、`table` 和 `locale-zh-cn`。从源码复制时，请保持目录结构并一并复制：
+从临时项目的 `src/` 复制下列内容，保留目录结构。目标已有同名文件时，先比较再合并。
 
-- `src/components/ui/sketchy-chart/` 下的 `SketchyChart.vue`、`sketchy-chart-data.ts`、`sketchy-chart-variants.ts`、`useChartInteraction.ts` 和 `index.ts`；
-- `src/components/ui/button/`、`src/components/ui/slider/`、`src/components/ui/tooltip/` 和 `src/components/ui/table/` 的组件目录及其变体、入口文件；
-- `src/composables/useLocale.ts`、`useGlitchEffect.ts`、`useReducedMotion.ts`；
-- `src/locales/en.ts`、`index.ts`、`types.ts` 和 `zh-CN.ts`；
-- `src/lib/defaults.ts`、`z-index.ts`、`icon-size-variants.ts`、`env.ts`、`brutal-interaction-variants.ts`、`floating-content-variants.ts` 和 `floating-animation-classes.ts`。
+- `components/ui/` 下的 `sketchy-chart`、`button`、`slider`、`tooltip` 和 `table` 目录。
+- `components/brutx/shared/` 中的工具、组合式函数和类型。
+- `locales/` 和 `brutx-tokens.css`。
 
-这些文件分别对应图表源码、注册表组件依赖和它们的内部 helper；不需要复制测试或截图文件。复制完成后，使用安装面板最后一步生成的本地导入：
+在全局 CSS 中引入令牌文件，确保 `@/` 指向 `src/`。使用本地源码时，把下方示例中的包导入换成以下本地导入。
 
 ```ts
 import SketchyChart from '@/components/ui/sketchy-chart/SketchyChart.vue'
 ```
 
-组件源码中的相对路径和 `@/` 别名需要保持可解析；这段导入用于本地复制的源码，`brutx-ui-vue` 导入示例用于直接使用已发布包。
-
 ## 用法
 
 ```vue
-<script setup>
-import { SketchyChart } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { SketchyChart } from 'brutx-ui-vue/sketchy-chart'
 
 const data = [
-    { label: 'Jan', value: 30 },
-    { label: 'Feb', value: 65 },
-    { label: 'Mar', value: 45 },
+    { label: '一月', value: 30 },
+    { label: '二月', value: -15 },
+    { label: '三月', value: 45 },
 ]
 </script>
 
 <template>
-    <SketchyChart title="月度销售额" description="单位：万元" type="line" :data="data" />
+    <SketchyChart title="月度净变化" description="交易笔数" :data="data" />
 </template>
 ```
 
@@ -66,17 +62,40 @@ const data = [
 | `pie` | 饼图，使用设计令牌色板和粗黑边框 |
 
 ```vue
+<script setup lang="ts">
+import { SketchyChart } from 'brutx-ui-vue/sketchy-chart'
+
+const data = [
+    { label: '北区', value: 18 },
+    { label: '南区', value: -12 },
+    { label: '东区', value: 0 },
+    { label: '西区', value: 9 },
+]
+</script>
+
 <template>
-    <SketchyChart type="bar" :data="data" />
+    <SketchyChart title="各区订单净变化" type="bar" :data="data" />
 </template>
 ```
 
 ## 手绘抖动
 
-sketchiness prop 控制手绘抖动幅度，值越大抖动越明显。0-10 可作为调节范围参考，组件不会钳制传入值：
+`sketchiness` 越大，手绘线条的起伏越明显。可以从 0 到 10 之间选值观察变化，组件会使用传入值。
 
 ```vue
-<SketchyChart type="line" :data="data" :sketchiness="8" />
+<script setup lang="ts">
+import { SketchyChart } from 'brutx-ui-vue/sketchy-chart'
+
+const data = [
+    { label: '一月', value: 30 },
+    { label: '二月', value: -15 },
+    { label: '三月', value: 45 },
+]
+</script>
+
+<template>
+    <SketchyChart title="月度净变化" :data="data" :sketchiness="8" />
+</template>
 ```
 
 ## 数据处理
@@ -105,7 +124,20 @@ sketchiness prop 控制手绘抖动幅度，值越大抖动越明显。0-10 可�
 切换“静态图形”会设置 `interactive=false`，关闭图形提示与逐项选择器，数据表仍可展开。静态模式适合只需展示概览、通过表格查询明细的页面。
 
 ```vue
-<SketchyChart title="31 天净变化" type="bar" :data="data" :interactive="false" />
+<script setup lang="ts">
+import { SketchyChart } from 'brutx-ui-vue/sketchy-chart'
+
+const dailyChanges = [12, -8, 0, 16, -4, 9, 3]
+const daysInMonth = 31
+const data = Array.from({ length: daysInMonth }, (_, index) => ({
+    label: `第 ${index + 1} 天`,
+    value: dailyChanges[index % dailyChanges.length]!,
+}))
+</script>
+
+<template>
+    <SketchyChart title="31 天净变化" type="bar" :data="data" :interactive="false" />
+</template>
 ```
 
 ## 数据状态示例
@@ -128,13 +160,13 @@ sketchiness prop 控制手绘抖动幅度，值越大抖动越明显。0-10 可�
 
 ## 动态数据更新
 
-下面的操作在点击后延迟 3 秒执行，便于先聚焦选择器并按 End 读取末项。更新触发后，提示清除、选择器回到首项；重排仍保留标签与数值的对应关系。切换类型按折线、柱图、饼图的顺序循环。
+选择替换、倒序或切换类型后，更新会在 3 秒后执行。再选一次可以重新安排操作，重置会取消等待并恢复初始数据。试着在更新前聚焦滑块并按 End。更新后读数会回到第一项，焦点留在滑块上。
 
 <ComponentPreview align="start">
   <SketchyChartUpdatesDemo />
 </ComponentPreview>
 
-业务页面直接更新传入的响应式数据即可；延迟仅用于演示。恢复按钮同时取消待执行操作并恢复初始数据。
+在业务页面中直接更新响应式数据即可。
 
 ## 统一格式化示例
 
@@ -144,28 +176,47 @@ sketchiness prop 控制手绘抖动幅度，值越大抖动越明显。0-10 可�
   <SketchyChartFormattingDemo />
 </ComponentPreview>
 
-```ts
-const currency: Intl.NumberFormat = new Intl.NumberFormat('zh-CN', {
-    style: 'currency',
-    currency: 'CNY',
-})
-function formatCurrency(value: number): string {
-    return currency.format(value)
-}
-```
+切换报表，比较柱状图中的金额和饼图中的占比。
 
 ```vue
-<SketchyChart title="月度净收入" type="bar" :data="data" :value-formatter="formatCurrency" />
+<script setup lang="ts">
+import { SketchyChart } from 'brutx-ui-vue/sketchy-chart'
+
+const data = [
+    { label: '一月', value: -1200 },
+    { label: '二月', value: 0 },
+    { label: '三月', value: 3200.5 },
+]
+const currency = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' })
+</script>
+
+<template>
+    <SketchyChart title="月度净收入" type="bar" :data="data" :value-formatter="currency.format" />
+</template>
 ```
 
 ## Tooltip 插槽
 
 ```vue
-<SketchyChart title="设备访问占比" type="pie" :data="data">
-    <template #tooltip="{ label, formattedValue, formattedPercentage }">
-        {{ label }}：{{ formattedValue }}（{{ formattedPercentage }}）
-    </template>
-</SketchyChart>
+<script setup lang="ts">
+import { SketchyChart } from 'brutx-ui-vue/sketchy-chart'
+
+const data = [
+    { label: '桌面端', value: 45 },
+    { label: '移动端', value: 35 },
+    { label: '平板', value: 15 },
+    { label: '其他', value: 5 },
+]
+</script>
+
+<template>
+    <SketchyChart title="设备访问占比" type="pie" :data="data">
+        <template #tooltip="{ label, formattedValue, formattedPercentage }">
+            {{ label }} · {{ formattedValue }}
+            <span v-if="formattedPercentage">({{ formattedPercentage }})</span>
+        </template>
+    </SketchyChart>
+</template>
 ```
 
 插槽提供 `index`、`label`、原始 `value`、`formattedValue`，以及饼图的 `percentage`（0 到 1）与 `formattedPercentage`。其他图形或占比不可计算时，两个占比字段为 `undefined`。插槽仅承载展示内容，请勿放置链接、按钮或输入控件；等价读数由选择器与数据表提供。
