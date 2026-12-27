@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, useId, useTemplateRef, watch } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
-import { ChevronDown, X } from '@lucide/vue'
+import { ChevronDown } from '@lucide/vue'
 import { PopoverRoot } from 'reka-ui'
-import Button from '../button/Button.vue'
+import SelectionClearButton from '../button/SelectionClearButton.vue'
 import PopoverTrigger from '../popover/PopoverTrigger.vue'
 import { cn } from '@/lib/utils'
 import { useElementRtl } from '@/lib/element-direction'
@@ -196,19 +196,15 @@ const presetsForPanel = computed<string[] | readonly ColorPreset[] | undefined>(
                 </PopoverTrigger>
                 <!-- 独立的清除按钮跟随触发器预留位置。 -->
                 <div v-if="showClear" ref="clearLayer" class="color-picker-clear-layer pointer-events-none absolute inset-0 z-10">
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        class="color-picker-clear-button pointer-events-auto size-6 border-0 text-brutal-fg hover:text-brutal-destructive"
+                    <SelectionClearButton
+                        class="color-picker-clear-button pointer-events-auto hover:text-brutal-destructive"
+                        :icon-class="ICON_SIZE_CLASSES.smallIcon[size]"
                         :aria-label="t('colorPicker.clear')"
                         @pointerdown.stop
                         @keydown.enter.stop
                         @keydown.space.stop
                         @click="clearFromTrigger"
-                    >
-                        <X :class="ICON_SIZE_CLASSES.smallIcon[size]" class="stroke-[3]" />
-                    </Button>
+                    />
                 </div>
             </div>
         </div>

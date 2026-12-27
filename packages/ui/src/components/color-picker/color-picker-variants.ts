@@ -1,5 +1,6 @@
 import { cva } from 'class-variance-authority'
 import { brutalComboboxMovement, brutalFieldPressTarget } from '@/lib/brutal-interaction-variants'
+import { clearableTriggerTransition } from '@/lib/clearable-trigger-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
 // 调色区域展示真实颜色，边界与焦点使用系统配色。
@@ -32,7 +33,7 @@ export const colorPickerTriggerVariants = cva(
         'border-3 border-brutal rounded-brutal',
         'bg-brutal-bg text-brutal-fg',
         'shadow-brutal group-hover/color-picker:shadow-brutal-lg active:shadow-none group-hover/color-picker:active:shadow-none',
-        'transition-all duration-150 motion-reduce:transition-none',
+        clearableTriggerTransition,
         FOCUS_RING_CLASSES,
         'disabled:opacity-50 disabled:pointer-events-none',
     ],

@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 import { clearableButtonClasses } from '@/lib/clearable-trigger-variants'
 import Button from './Button.vue'
 
-interface SelectionClearButtonProps extends /* @vue-ignore */ Pick<ButtonHTMLAttributes, 'aria-label' | 'onClick' | 'onPointerdown'> {
+interface SelectionClearButtonProps extends /* @vue-ignore */ Pick<ButtonHTMLAttributes, 'aria-label' | 'onClick' | 'onPointerdown' | 'onKeydown'> {
     iconClass?: string
 }
 

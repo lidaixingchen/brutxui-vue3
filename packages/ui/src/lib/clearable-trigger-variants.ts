@@ -1,5 +1,8 @@
 import { FOCUS_RING_CLASSES } from './utils'
 
+// 清除按钮与内容一起换行，预留区域的几何尺寸需在同一帧就位。
+export const clearableTriggerTransition = 'transition-[translate,box-shadow,background-color,border-color,color,opacity] duration-150 motion-reduce:transition-none'
+
 // 为选中值、清除动作与展开图标留出空间，窄栏优先压缩两侧内边距。
 export const selectionTriggerInsets = 'px-[clamp(--spacing(1),50%_-_--spacing(12),var(--selection-padding,--spacing(4)))]'
 export const selectionClearSlotClasses = 'ms-auto size-6 shrink-0'

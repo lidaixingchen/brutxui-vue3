@@ -1,7 +1,7 @@
 import { cva } from 'class-variance-authority'
 import { brutalControlMovement, brutalHoverLiftNoX, brutalFieldPress, brutalFieldPressTarget, brutalSelectionContrast } from '@/lib/brutal-interaction-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
-import { clearableIconControlClasses, clearableTriggerClasses } from '@/lib/clearable-trigger-variants'
+import { clearableTriggerTransition, clearableIconControlClasses, clearableTriggerClasses } from '@/lib/clearable-trigger-variants'
 import { brutalDestructiveHoverTextClasses } from '@/lib/semantic-text-variants'
 
 export const datePickerControlVariants = cva(
@@ -61,7 +61,7 @@ export const datePickerTriggerVariants = cva(
         'border-3 border-brutal rounded-brutal',
         'bg-brutal-bg text-brutal-fg',
         'shadow-brutal',
-        'transition-all duration-150 motion-reduce:transition-none',
+        clearableTriggerTransition,
         brutalHoverLiftNoX,
         brutalFieldPress,
         brutalFieldPressTarget,

@@ -289,6 +289,35 @@ describe('ColorPicker trigger movement', () => {
         expect(clear.getBoundingClientRect().left).toBeGreaterThanOrEqual(label.getBoundingClientRect().right)
     })
 
+    it('在单行和双行布局切换时保持清除按钮与预留位置同步', async () => {
+        const narrowWidth = '10rem'
+        const width = ref(HOST_STYLE.width)
+        wrapper = mount(defineComponent({
+            setup: () => () => h('div', { style: { ...HOST_STYLE, width: width.value } }, [
+                h(ColorPicker, { modelValue: SELECTED_COLOR, clearable: true }),
+            ]),
+        }))
+        const action = page.getByRole('button', { name: '清除' })
+        await expect.element(action).toBeVisible()
+        const clear = action.element()
+        await document.fonts.ready
+        await settleMovement(wrapper.element)
+
+        for (const nextWidth of [narrowWidth, HOST_STYLE.width]) {
+            width.value = nextWidth
+            await nextTick()
+            // ResizeObserver 在绘制前同步位置，下一帧检查用户实际能点到的控件。
+            await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+            const first = clear.getBoundingClientRect()
+            const center = document.elementFromPoint(first.left + first.width / 2, first.top + first.height / 2)
+            expect(clear.contains(center)).toBe(true)
+            await settleMovement(wrapper.element)
+            const settled = clear.getBoundingClientRect()
+            expect(first.left).toBeCloseTo(settled.left, 0)
+            expect(first.top).toBeCloseTo(settled.top, 0)
+        }
+    })
+
     it.each(SIZES)('keeps the clear action aligned while hovering the %s trigger', async size => {
         wrapper = mount(defineComponent({
             setup: () => () => h('div', { style: HOST_STYLE }, [

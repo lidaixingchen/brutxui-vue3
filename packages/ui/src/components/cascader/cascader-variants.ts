@@ -4,7 +4,7 @@ import { floatingContentAnimationClasses } from '@/lib/floating-animation-classe
 import { brutalFloatingSurfaceClasses } from '@/lib/floating-content-variants'
 import { collectionItemVariants } from '@/lib/collection-item-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
-import { selectionTriggerInsets } from '@/lib/clearable-trigger-variants'
+import { clearableTriggerTransition, selectionTriggerInsets } from '@/lib/clearable-trigger-variants'
 
 export const cascaderControlVariants = cva(
     ['group/cascader transition-transform duration-150 motion-reduce:transition-none'],
@@ -42,7 +42,7 @@ export const cascaderTriggerVariants = cva(
         'bg-brutal-bg text-brutal-fg border-3 border-brutal rounded-brutal',
         'font-bold placeholder:text-brutal-placeholder',
         'shadow-brutal',
-        'transition-all duration-150 motion-reduce:transition-none',
+        clearableTriggerTransition,
         brutalHoverLiftNoX,
         FOCUS_RING_CLASSES,
         'focus:shadow-brutal-lg focus:-translate-y-0.5',

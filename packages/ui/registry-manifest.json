@@ -385,6 +385,7 @@
     "directives": [],
     "lib": [
       "brutal-interaction-variants.ts",
+      "clearable-trigger-variants.ts",
       "color.ts",
       "default-presets.ts",
       "defaults.ts",
