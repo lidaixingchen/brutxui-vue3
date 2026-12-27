@@ -818,8 +818,11 @@
   "kanban": {
     "files": [
       "KanbanBoard.vue",
+      "KanbanBoardCard.vue",
+      "KanbanMoveActions.vue",
       "kanban-variants.ts",
-      "types.ts"
+      "types.ts",
+      "useKanbanMovePanel.ts"
     ],
     "composables": [
       "useKanban.ts",

@@ -55,15 +55,41 @@ describe('KanbanBoard', () => {
 
     it('shows card counts in column headers', () => {
         const wrapper = createWrapper()
-        const counts = wrapper.findAll('.shadow-brutal.text-xs.font-bold')
+        const counts = wrapper.findAll('[data-slot="kanban-column-actions"]')
         expect(counts[0].text()).toBe('2')
         expect(counts[1].text()).toBe('1')
+    })
+
+    it('只有一列一张卡片时按用途提供焦点、颜色和详情操作', async () => {
+        const task = { id: 'one', title: 'Only task', color: 'var(--brutal-primary)' }
+        const column = { id: 'list', title: 'List', cards: [task] }
+        const wrapper = createWrapper([column])
+        const item = wrapper.get('[data-card-id="one"]')
+        expect(item.attributes('role')).toBe('group')
+        expect(item.attributes('tabindex')).toBe('-1')
+        expect(item.attributes('draggable')).toBe('false')
+        expect(wrapper.get('[data-column-id]').attributes('draggable')).toBe('false')
+        expect(wrapper.findAll('button')).toHaveLength(0)
+        expect(item.get('[data-slot="kanban-card-color"]').attributes('style')).toContain(task.color)
+        const open = vi.fn()
+        const details = createWrapper([column], { onCardClick: open })
+        const interactiveTask = details.get('[data-card-id]')
+        expect(interactiveTask.attributes('role')).toBe('button')
+        expect(interactiveTask.attributes('tabindex')).toBe('0')
+        await interactiveTask.trigger('keydown', { key: ' ' })
+        expect(open).toHaveBeenCalledExactlyOnceWith(task, column.id)
+        expect(details.find('[data-slot="kanban-moves"]').exists()).toBe(false)
+        wrapper.unmount()
+        details.unmount()
     })
 
     it('renders card descriptions', () => {
         const wrapper = createWrapper()
         expect(wrapper.text()).toContain('First task description')
         expect(wrapper.text()).toContain('Done task')
+        const description = wrapper.get('[data-card-id="c1"]').attributes('aria-describedby')
+        const labels = description?.split(' ').map(id => wrapper.get(`[id="${id}"]`).text())
+        expect(labels).toEqual(['First task description', 'urgentfrontend', en.kanban.moveHint])
     })
 
     it('renders card tags', () => {
@@ -544,6 +570,32 @@ describe('KanbanBoard', () => {
         expect(headers[1].classes()).toEqual(
             expect.arrayContaining([expect.stringContaining('border-brutal-primary')])
         )
+    })
+
+    it('拖动列时标题内部切换保持高亮，进入卡片区后清除', async () => {
+        const wrapper = createWrapper()
+        const [source, target] = wrapper.findAll('[data-slot="kanban-column-header"]')
+        await source.trigger('dragstart', { dataTransfer: createDataTransfer() })
+        await target.trigger('dragover')
+        await target.trigger('dragleave', { relatedTarget: target.get('button').element })
+        expect(target.classes()).toContain('border-brutal-primary')
+        await target.trigger('dragleave', { relatedTarget: wrapper.get('[data-card-id="c3"]').element })
+        expect(target.classes()).not.toContain('border-brutal-primary')
+        wrapper.unmount()
+    })
+
+    it('拖入外部内容时保留浏览器拖放行为', async () => {
+        const wrapper = createWrapper()
+        const column = wrapper.get('[data-slot="kanban-column"]')
+        for (const name of ['dragover', 'drop']) {
+            const event = new Event(name, { bubbles: true, cancelable: true })
+            column.element.dispatchEvent(event)
+            expect(event.defaultPrevented).toBe(false)
+        }
+        await nextTick()
+        expect(wrapper.emitted('card-move')).toBeUndefined()
+        expect(column.classes()).not.toContain('border-brutal-primary')
+        wrapper.unmount()
     })
 
     // ========== Keyboard Navigation ==========

@@ -66,7 +66,7 @@ describe('KanbanBoard', () => {
         const wrapper = mount(KanbanBoard, {
             props: { modelValue: columns },
         })
-        const badges = wrapper.findAll('span.text-xs.font-bold.border-3')
+        const badges = wrapper.findAll('[data-slot="kanban-column-actions"]')
         const texts = badges.map((b) => b.text())
         expect(texts).toContain('2')
         expect(texts).toContain('1')

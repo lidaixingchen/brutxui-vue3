@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { ref, computed, nextTick, watch } from 'vue'
-import { Plus } from '@lucide/vue'
+import { ref, computed, nextTick, useId, watch } from 'vue'
+import { ArrowLeftRight, Plus } from '@lucide/vue'
 import { getComputedStyle, getDocument } from '@/lib/env'
-import { revealHorizontalItem } from '@/lib/horizontal-visibility'
+import { useKanbanMovePanel } from './useKanbanMovePanel'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import { useActionHandler } from '@/lib/action-handler'
 import { useKanban } from '@/composables/useKanban'
 import { moveCard, moveCardInColumn, moveCardToAdjacentColumn } from '@/lib/kanban-operations'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
-import { kanbanColumnVariants, kanbanCardVariants, kanbanColumnHeaderVariants } from './kanban-variants'
+import { kanbanColumnVariants, kanbanColumnHeaderVariants } from './kanban-variants'
 import Button from '../button/Button.vue'
+import KanbanBoardCard from './KanbanBoardCard.vue'
+import KanbanMoveActions from './KanbanMoveActions.vue'
 import type { KanbanCard, KanbanCardMoveChange, KanbanColumn, KanbanMoveResult } from './types'
 
 export type { KanbanCard, KanbanColumn }
@@ -50,6 +52,34 @@ const boardRef = ref<HTMLElement | null>(null)
 const columns = computed(() => props.modelValue)
 const dragOverColumnHeader = ref<string | null>(null)
 const ariaLiveMessage = ref('')
+const moveHintId = useId()
+const {
+    movePanelId, canMoveCard, panelIsOpen, toggleMovePanel, takeMovePanel,
+    dismissMovePanel, restoreBoardFocus, revealFocusedColumn,
+} = useKanbanMovePanel(boardRef, columns)
+const cardAction = useActionHandler('card-click', (card: KanbanCard, columnId: string) => emit('card-click', card, columnId))
+async function moveFromPanel(direction: -1 | 1, mode: 'in-column' | 'adjacent') {
+    const current = takeMovePanel()
+    if (!current) return
+    const { cardId, columnId, trigger } = current
+    if (cardId !== undefined) {
+        await commitCardMove(cardId, () => mode === 'in-column'
+            ? kanban.moveCardInColumn(cardId, columnId, direction)
+            : kanban.moveCardToAdjacentColumn(cardId, columnId, direction))
+        return
+    }
+
+    const fromIndex = columns.value.findIndex(column => column.id === columnId)
+    const target = columns.value[fromIndex + direction]
+    if (target) kanban.moveColumn(columnId, target.id)
+    await nextTick()
+    const index = columns.value.findIndex(column => column.id === columnId)
+    const column = columns.value[index]
+    if (column && index !== fromIndex) {
+        announceMove(t('kanban.columnMoved', { column: column.title, index: index + 1 }))
+    }
+    restoreBoardFocus(columnId, undefined, trigger)
+}
 
 interface KeyboardDrag {
     cardId: string
@@ -67,6 +97,7 @@ const displayedColumns = computed(() => {
 
 function onDragStart(e: DragEvent, cardId: string, fromColumn: string) {
     if (kanban.draggingColumn.value) return
+    takeMovePanel()
     kanban.startCardDrag(cardId, fromColumn)
     if (e.dataTransfer) {
         e.dataTransfer.effectAllowed = 'move'
@@ -79,7 +110,7 @@ function onDragEnd() {
 }
 
 function onDragOver(e: DragEvent, columnId: string) {
-    if (kanban.draggingColumn.value) return
+    if (kanban.draggingColumn.value || !kanban.draggingCard.value) return
     e.preventDefault()
     kanban.setDragOverColumn(columnId)
 }
@@ -94,10 +125,10 @@ function onDragLeave(e: DragEvent, columnId: string) {
     }
 }
 
-function onCardClick(card: KanbanCard, columnId: string) {
-    if (kanban.isDragging.value) return
-    if (keyboardDrag.value?.cardId === card.id) columnId = keyboardDrag.value.sourceColumnId
-    emit('card-click', card, columnId)
+function onCardClick(event: Event, card: KanbanCard, columnId: string) {
+    if (kanban.isDragging.value || keyboardDrag.value || cardAction.trigger(card, columnId)) return
+    const column = columns.value.find(item => item.id === columnId)
+    if (column && canMoveCard(column)) toggleMovePanel(event, columnId, card.id)
 }
 
 function getCardPosition(cardId: string, boardColumns = columns.value) {
@@ -132,16 +163,6 @@ interface KeyboardMove {
 let pendingKeyboardMoves: KeyboardMove[] = []
 let keyboardFeedbackScheduled = false
 let latestKeyboardAttemptId: string | null = null
-
-function focusCard(cardId: string, fallbackColumnId?: string) {
-    const board = boardRef.value
-    if (!board) return
-    const card = Array.from(board.querySelectorAll<HTMLElement>('[data-card-id]'))
-        .find(element => element.dataset.cardId === cardId)
-    const target = card ?? Array.from(board.querySelectorAll<HTMLElement>('[data-column-id]'))
-        .find(element => element.dataset.columnId === fallbackColumnId)
-    if (target && target !== getDocument()?.activeElement) target.focus()
-}
 
 function announceMove(message: string) {
     ariaLiveMessage.value = ariaLiveMessage.value === message ? `${message}\u200B` : message
@@ -185,7 +206,7 @@ function settleKeyboardMoves(moves: KeyboardMove[], latestAttemptId: string | nu
     if (latestAttemptId !== latest.cardId && activeElement instanceof HTMLElement
         && board.contains(activeElement) && activeElement.dataset.cardId === latestAttemptId) return
 
-    focusCard(latest.cardId, latest.start.columnId)
+    restoreBoardFocus(latest.start.columnId, latest.cardId)
 }
 
 async function commitCardMove(cardId: string, operation: () => KanbanMoveResult) {
@@ -239,7 +260,7 @@ function previewKeyboardMove(mode: 'in-column' | 'adjacent', direction: -1 | 1) 
             : t('kanban.cardMovedToColumn', { column: target.title }))
     }
     void nextTick(() => {
-        if (keyboardDrag.value === current) focusCard(cardId)
+        if (keyboardDrag.value === current) restoreBoardFocus(current.sourceColumnId, cardId)
     })
 }
 
@@ -255,7 +276,7 @@ function finishKeyboardDrag(commit: boolean, restoreFocus = true) {
     }
     if (restoreFocus) {
         void nextTick(() => {
-            if (!keyboardDrag.value) focusCard(cardId, sourceColumnId)
+            if (!keyboardDrag.value) restoreBoardFocus(sourceColumnId, cardId)
         })
     }
 }
@@ -272,19 +293,16 @@ watch(() => {
         && activeElement.dataset.cardId === keyboardDrag.value?.cardId)
 })
 
-function cancelKeyboardDrag(event: KeyboardEvent) {
+function cancelMove(event: KeyboardEvent) {
+    if (dismissMovePanel()) {
+        event.preventDefault()
+        event.stopPropagation()
+        return
+    }
     if (!keyboardDrag.value) return
     event.preventDefault()
     event.stopPropagation()
     finishKeyboardDrag(false)
-}
-
-function revealFocusedColumn(event: FocusEvent) {
-    const board = boardRef.value
-    const target = event.target
-    if (!board || !(target instanceof HTMLElement) || !target.matches(':focus-visible')) return
-    const column = target.closest<HTMLElement>('[data-slot="kanban-column"]')
-    if (column?.parentElement === board) revealHorizontalItem(board, column)
 }
 
 function onBoardFocusOut(event: FocusEvent) {
@@ -317,8 +335,14 @@ function onBoardFocusOut(event: FocusEvent) {
 
 function onCardKeydown(e: KeyboardEvent, card: KanbanCard, columnId: string) {
     if (e.key === ' ') {
+        if (!keyboardDrag.value && columns.value.length === 1 && columns.value[0]?.cards.length === 1) {
+            e.preventDefault()
+            if (!e.repeat && cardAction.available.value) onCardClick(e, card, columnId)
+            return
+        }
         e.preventDefault()
         silencePendingMoves()
+        takeMovePanel()
         if (e.repeat) return
         if (keyboardDrag.value?.cardId === card.id) {
             finishKeyboardDrag(true)
@@ -330,7 +354,7 @@ function onCardKeydown(e: KeyboardEvent, card: KanbanCard, columnId: string) {
     }
     if (e.key === 'Enter') {
         e.preventDefault()
-        onCardClick(card, columnId)
+        if (!e.repeat) onCardClick(e, card, columnId)
         return
     }
 
@@ -347,14 +371,15 @@ function onCardKeydown(e: KeyboardEvent, card: KanbanCard, columnId: string) {
 }
 
 function onDrop(e: DragEvent, toColumnId: string) {
-    kanban.onDrop(e, toColumnId)
+    if (kanban.draggingCard.value) kanban.onDrop(e, toColumnId)
 }
 
 function onColumnDragStart(e: DragEvent, columnId: string) {
-    if (kanban.draggingCard.value) {
+    if (kanban.draggingCard.value || columns.value.length < 2) {
         e.preventDefault()
         return
     }
+    takeMovePanel()
     kanban.startColumnDrag(columnId)
     if (e.dataTransfer) {
         e.dataTransfer.effectAllowed = 'move'
@@ -376,6 +401,13 @@ function onColumnDragOver(e: DragEvent, columnId: string) {
     }
 }
 
+function onColumnDragLeave(event: DragEvent, columnId: string) {
+    if (dragOverColumnHeader.value !== columnId) return
+    if (event.relatedTarget instanceof Node && event.currentTarget instanceof HTMLElement
+        && event.currentTarget.contains(event.relatedTarget)) return
+    dragOverColumnHeader.value = null
+}
+
 function onColumnDrop(e: DragEvent, toColumnId: string) {
     if (!kanban.draggingColumn.value) return
     e.preventDefault()
@@ -391,22 +423,12 @@ function onColumnDrop(e: DragEvent, toColumnId: string) {
 
 const addCardAction = useActionHandler('add-card', (columnId: string) => emit('add-card', columnId))
 
-const boardClass = computed(() => cn('flex min-w-0 gap-4 overflow-x-auto pr-[var(--brutal-shadow-offset-x,4px)] pb-4', props.class))
+const boardClass = computed(() => cn('flex min-w-0 gap-4 overflow-x-auto pe-[var(--brutal-shadow-offset-x,4px)] pb-4', props.class))
 
 const columnClassesMap = computed(() => {
     const map = new Map<string, string>()
     columns.value.forEach((col) => {
         map.set(col.id, cn(kanbanColumnVariants({ dragOver: kanban.dragOverColumn.value === col.id })))
-    })
-    return map
-})
-
-const cardClassesMap = computed(() => {
-    const map = new Map<string, string>()
-    columns.value.forEach((col) => {
-        col.cards.forEach((card) => {
-            map.set(card.id, cn(kanbanCardVariants({ dragging: kanban.draggingCard.value?.cardId === card.id })))
-        })
     })
     return map
 })
@@ -422,7 +444,7 @@ const columnHeaderClassesMap = computed(() => {
     return map
 })
 
-const addIconClasses = computed(() => iconSizeVariants({ size: 'sm' }))
+const iconClasses = computed(() => iconSizeVariants({ size: 'sm' }))
 
 defineExpose({
     moveCard: (cardId: string, columnId: string, direction: number, mode: 'in-column' | 'adjacent' = 'adjacent') => {
@@ -441,9 +463,9 @@ defineExpose({
 </script>
 
 <template>
-    <div ref="boardRef" v-bind="$attrs" :class="boardClass" @keydown.esc="cancelKeyboardDrag" @focusin="revealFocusedColumn" @focusout="onBoardFocusOut">
+    <div ref="boardRef" v-bind="$attrs" :class="boardClass" @keydown.esc="cancelMove" @focusin="revealFocusedColumn" @focusout="onBoardFocusOut">
         <div
-            v-for="col in displayedColumns"
+            v-for="(col, columnIndex) in displayedColumns"
             :key="col.id"
             :class="columnClassesMap.get(col.id)"
             data-slot="kanban-column"
@@ -453,16 +475,16 @@ defineExpose({
             @dragleave="onDragLeave($event, col.id)"
             @drop="onDrop($event, col.id)"
         >
-            <!-- Column Header (draggable for column sorting) -->
             <div
                 data-slot="kanban-column-header"
                 :data-column-id="col.id"
                 tabindex="-1"
                 :class="columnHeaderClassesMap.get(col.id)"
-                :draggable="!keyboardDrag"
+                :draggable="!keyboardDrag && columns.length > 1"
                 @dragstart="onColumnDragStart($event, col.id)"
                 @dragend="onColumnDragEnd"
                 @dragover="onColumnDragOver($event, col.id)"
+                @dragleave="onColumnDragLeave($event, col.id)"
                 @drop="onColumnDrop($event, col.id)"
             >
                 <div class="flex min-w-0 items-center gap-2">
@@ -473,53 +495,70 @@ defineExpose({
                         class="inline-block size-3 shrink-0 rounded-brutal border-3 border-brutal"
                         :style="{ background: col.color }"
                     />
-                    <h3 class="min-w-0 wrap-anywhere font-black text-sm tracking-wide uppercase text-brutal-fg cursor-grab active:cursor-grabbing">
+                    <h3 class="min-w-0 wrap-anywhere font-black text-sm tracking-wide uppercase text-brutal-fg" :class="{ 'cursor-grab active:cursor-grabbing': columns.length > 1 }">
                         {{ col.title }}
                     </h3>
                 </div>
-                <span class="shrink-0 text-xs font-bold border-3 border-brutal px-1.5 py-0.5 rounded-brutal bg-brutal-bg shadow-brutal">
+                <Button
+                    v-if="columns.length > 1"
+                    data-slot="kanban-column-actions"
+                    size="sm"
+                    :variant="panelIsOpen(col.id) ? 'accent' : 'outline'"
+                    class="shrink-0 gap-1 px-1.5 py-0.5 text-xs font-bold shadow-brutal"
+                    :aria-label="t('kanban.moveColumn', { column: col.title, count: col.cards.length })"
+                    :aria-expanded="panelIsOpen(col.id)"
+                    :aria-controls="panelIsOpen(col.id) ? movePanelId : undefined"
+                    @click="toggleMovePanel($event, col.id)"
+                >
+                    {{ col.cards.length }}
+                    <ArrowLeftRight :class="iconClasses" aria-hidden="true" />
+                </Button>
+                <span v-else class="shrink-0 text-xs font-bold border-3 border-brutal px-1.5 py-0.5 rounded-brutal bg-brutal-bg shadow-brutal">
                     {{ col.cards.length }}
                 </span>
             </div>
 
-            <!-- Cards -->
-            <div class="flex flex-col gap-2 min-h-[120px]">
-                <div
-                    v-for="card in col.cards"
-                    :key="card.id"
-                    :data-card-id="card.id"
-                    :class="cardClassesMap.get(card.id)"
-                    :tabindex="0"
-                    role="button"
-                    :aria-label="card.title"
-                    :aria-grabbed="keyboardDrag?.cardId === card.id ? 'true' : undefined"
-                    :draggable="!keyboardDrag"
-                    @dragstart="onDragStart($event, card.id, col.id)"
-                    @dragend="onDragEnd"
-                    @click="onCardClick(card, col.id)"
-                    @keydown="onCardKeydown($event, card, col.id)"
-                >
-                    <p class="min-w-0 wrap-anywhere font-bold text-sm">
-                        {{ card.title }}
-                    </p>
-                    <p v-if="card.description" class="min-w-0 wrap-anywhere text-xs mt-1">
-                        {{ card.description }}
-                    </p>
-                    <div v-if="card.tags && card.tags.length" class="flex flex-wrap gap-1 mt-2">
-                        <span
-                            v-for="tag in card.tags"
-                            :key="tag"
-                            class="min-w-0 break-words text-xs font-bold px-1.5 py-0.5 border-3 border-brutal rounded-brutal bg-brutal-accent text-brutal-accent-foreground"
-                        >
-                            {{ tag }}
-                        </span>
-                    </div>
-                </div>
+            <KanbanMoveActions
+                v-if="panelIsOpen(col.id)"
+                :id="movePanelId"
+                :aria-label="t('kanban.moveColumn', { column: col.title, count: col.cards.length })"
+                :columns="columns"
+                :column-index="columnIndex"
+                @move="moveFromPanel"
+            />
 
-                <!-- Empty State -->
+            <div class="flex min-h-30 flex-col gap-2">
+                <template v-for="(card, cardIndex) in col.cards" :key="card.id">
+                    <KanbanBoardCard
+                        :card="card"
+                        :actionable="cardAction.available.value"
+                        :movable="canMoveCard(col)"
+                        :expanded="panelIsOpen(col.id, card.id)"
+                        :dragging="kanban.draggingCard.value?.cardId === card.id"
+                        :grabbed="keyboardDrag?.cardId === card.id"
+                        :draggable="!keyboardDrag && canMoveCard(col)"
+                        :hint-id="moveHintId"
+                        :panel-id="movePanelId"
+                        @dragstart="onDragStart($event, card.id, col.id)"
+                        @dragend="onDragEnd"
+                        @activate="onCardClick($event, card, col.id)"
+                        @keydown="onCardKeydown($event, card, col.id)"
+                        @move="toggleMovePanel($event, col.id, card.id)"
+                    />
+                    <KanbanMoveActions
+                        v-if="panelIsOpen(col.id, card.id)"
+                        :id="movePanelId"
+                        :aria-label="t('kanban.moveCard', { card: card.title })"
+                        :columns="columns"
+                        :column-index="columnIndex"
+                        :card-index="cardIndex"
+                        @move="moveFromPanel"
+                    />
+                </template>
+
                 <div
                     v-if="col.cards.length === 0"
-                    class="flex items-center justify-center h-16 border-3 border-dashed border-brutal-muted-foreground rounded-brutal text-xs font-medium text-brutal-muted-foreground"
+                    class="flex min-h-16 items-center justify-center wrap-anywhere p-2 text-center border-3 border-dashed border-brutal-muted-foreground rounded-brutal text-xs font-medium text-brutal-muted-foreground"
                 >
                     {{ t('kanban.dropCardsHere') }}
                 </div>
@@ -534,13 +573,13 @@ defineExpose({
                     :aria-label="[t('kanban.addCard'), col.title].filter(Boolean).join(' · ')"
                     @click="addCardAction.trigger(col.id)"
                 >
-                    <Plus :class="addIconClasses" />
+                    <Plus :class="iconClasses" aria-hidden="true" />
                     {{ t('kanban.addCard') }}
                 </Button>
             </slot>
         </div>
     </div>
-    <!-- 无障碍：实时播报卡片移动结果 -->
+    <span :id="moveHintId" class="sr-only">{{ t('kanban.moveHint') }}</span>
     <div class="sr-only" aria-live="polite" role="status">
         {{ ariaLiveMessage }}
     </div>

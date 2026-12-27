@@ -412,6 +412,15 @@ export interface ColorPickerLocale {
 export interface KanbanLocale {
     dropCardsHere: string
     addCard: string
+    moveColumn: string
+    moveCard: string
+    moveUp: string
+    moveDown: string
+    moveTo: string
+    moveBefore: string
+    moveAfter: string
+    columnMoved: string
+    moveHint: string
     cardGrabbed: string
     cardReleased: string
     cardMoved: string

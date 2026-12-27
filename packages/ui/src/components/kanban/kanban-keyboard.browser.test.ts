@@ -14,7 +14,7 @@ const NARROW_BOARD_WIDTH = 300
 const COMPACT_BOARD_WIDTH = 220
 const LAYOUT_TOLERANCE_PX = 1
 
-function mountBoard(resolveUpdate: (requested: KanbanColumn[]) => KanbanColumn[] | void) {
+function mountBoard(resolveUpdate: (requested: KanbanColumn[]) => KanbanColumn[] | void, onCardClick?: () => void) {
     const columns = ref<KanbanColumn[]>([
         { id: 'todo', title: 'To Do', cards: [card, siblingCard] },
         { id: 'doing', title: 'Doing', cards: [] },
@@ -31,6 +31,7 @@ function mountBoard(resolveUpdate: (requested: KanbanColumn[]) => KanbanColumn[]
                     if (resolved) columns.value = resolved
                 },
                 onCardMove: cardMove,
+                onCardClick,
                 onAddCard: vi.fn(),
             })
         },
@@ -51,14 +52,94 @@ function mountBoard(resolveUpdate: (requested: KanbanColumn[]) => KanbanColumn[]
 
     async function grabAndMove(moveKey: '{ArrowRight}' | '{ArrowDown}') {
         await userEvent.tab()
+        expect(document.activeElement).toHaveAccessibleName('Move column To Do (2)')
+        await userEvent.tab()
         expect(document.activeElement).toBe(cardElement())
         await userEvent.keyboard('[Space]')
         await userEvent.keyboard(moveKey)
-        expect(trustedKeys).toEqual([' ', moveKey.slice(1, -1)])
+        expect(trustedKeys).toEqual(['Tab', ' ', moveKey.slice(1, -1)])
     }
 
-    return { grabAndMove, cardElement, heading, cardIds, status, columns, cardMove }
+    const panel = () => board.element.querySelector<HTMLElement>('[data-slot="kanban-moves"]')
+    return { grabAndMove, cardElement, heading, cardIds, status, columns, cardMove, panel }
 }
+
+it('卡片回车显示可用方向，取消后回到卡片，确认后聚焦实际位置', async () => {
+    const board = mountBoard(requested => requested)
+    const task = board.cardElement()!
+    task.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(task.getAttribute('aria-controls')).toBe(board.panel()?.id)
+    expect(task).toHaveAttribute('aria-expanded', 'true')
+    expect(document.activeElement).toHaveAccessibleName('Move down')
+    await userEvent.keyboard('{Escape}')
+    expect(task).toHaveFocus()
+    expect(task).toHaveAttribute('aria-expanded', 'false')
+    expect(board.panel()).toBeNull()
+    await userEvent.keyboard('{Enter}{Enter}')
+    expect(board.cardIds('todo')).toEqual(['sibling', 'task'])
+    expect(board.cardElement()).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(document.activeElement).toHaveAccessibleName('Move up')
+    await userEvent.tab()
+    expect(document.activeElement).toHaveAccessibleName('Move to Doing')
+    await userEvent.keyboard('{Enter}')
+    expect(board.cardIds('doing')).toEqual(['task'])
+    expect(board.cardElement()).toHaveFocus()
+    expect(board.status()).toBe('Card moved to Doing')
+})
+
+it('列排序确认后回到列按钮，父级拒绝排序时保留原位与播报', async () => {
+    let accept = true
+    const board = mountBoard(requested => accept ? requested : undefined)
+    const trigger = board.heading('todo')!.querySelector('button')!
+    trigger.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(document.activeElement).toHaveAccessibleName('Move after Doing')
+    await userEvent.keyboard('[Space]')
+    expect(board.columns.value.map(col => col.id)).toEqual(['doing', 'todo', 'done'])
+    expect(trigger).toHaveFocus()
+    expect(board.status()).toBe('Moved To Do to position 2')
+    accept = false
+    await userEvent.keyboard('{Enter}')
+    expect(document.activeElement).toHaveAccessibleName('Move before Doing')
+    await userEvent.keyboard('{Enter}')
+    expect(trigger).toHaveFocus()
+    expect(board.status()).toBe('Moved To Do to position 2')
+    expect(board.columns.value.map(col => col.id)).toEqual(['doing', 'todo', 'done'])
+})
+
+it('打开详情与移动卡片使用独立入口，父级删除时焦点回到列', async () => {
+    const open = vi.fn()
+    const board = mountBoard(requested => requested, open)
+    board.cardElement()!.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(open).toHaveBeenCalledExactlyOnceWith(card, 'todo')
+    expect(board.panel()).toBeNull()
+    await userEvent.tab()
+    const trigger = document.activeElement!
+    expect(trigger).toHaveAccessibleName('Move Task')
+    expect(board.cardElement()!.contains(trigger)).toBe(false)
+    await userEvent.keyboard('{Enter}{Escape}')
+    expect(trigger).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    board.columns.value[0]!.cards = [siblingCard]
+    await expect.poll(() => document.activeElement).toBe(board.heading('todo'))
+    expect(board.panel()).toBeNull()
+    expect(open).toHaveBeenCalledTimes(1)
+    expect(board.cardMove).not.toHaveBeenCalled()
+})
+
+it('Tab 离开操作组后保留下一个控件的焦点', async () => {
+    const board = mountBoard(requested => requested)
+    board.cardElement()!.focus()
+    await userEvent.keyboard('{Enter}')
+    await userEvent.tab()
+    await userEvent.tab()
+    expect(document.activeElement).toHaveAccessibleName('Sibling')
+    expect(board.panel()).toBeNull()
+    expect(board.cardMove).not.toHaveBeenCalled()
+})
 
 it('窄栏长列名保留颜色方块与计数间距', async () => {
     const board = mountBoard(requested => requested)
@@ -86,6 +167,8 @@ it.each(['rtl', 'ltr'])('%s 下窄栏聚焦时露出整列，抓取卡片按屏�
     viewport.tabIndex = -1
     viewport.focus()
     await userEvent.tab()
+    expect(document.activeElement).toHaveAccessibleName('Move column To Do (2)')
+    await userEvent.tab()
     expect(board.cardElement()).toHaveFocus()
     const forward = dir === 'rtl' ? '{ArrowLeft}' : '{ArrowRight}'
     const background = () => getComputedStyle(board.cardElement()!).backgroundColor
@@ -109,9 +192,28 @@ it.each(['rtl', 'ltr'])('%s 下窄栏聚焦时露出整列，抓取卡片按屏�
     expect(board.cardElement()).toHaveFocus()
     await userEvent.tab()
     await userEvent.tab()
-    expect(board.heading('done')!.parentElement!.querySelector('button')).toHaveFocus()
+    expect(board.heading('done')!.querySelector('button')).toHaveFocus()
+    expect(document.activeElement).toHaveAccessibleName('Move column Done (0)')
+    await userEvent.tab()
     expect(document.activeElement).toHaveAccessibleName('Add card · Done')
     await expect.poll(() => visible('done')).toBe(true)
+})
+
+it.each(['rtl', 'ltr'])('%s 点击部分可见的列按钮后显示整列和移动选项', async dir => {
+    const board = mountBoard(requested => requested)
+    const header = board.heading('doing')!
+    const column = header.parentElement!
+    const viewport = column.parentElement!
+    viewport.dir = dir
+    viewport.style.width = `${NARROW_BOARD_WIDTH}px`
+    const trigger = header.querySelector('button')!
+    trigger.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    await userEvent.click(trigger)
+    await expect.poll(() => board.panel()?.contains(document.activeElement)).toBe(true)
+    const area = viewport.getBoundingClientRect()
+    const bounds = column.getBoundingClientRect()
+    expect(bounds.left).toBeGreaterThanOrEqual(area.left - LAYOUT_TOLERANCE_PX)
+    expect(bounds.right).toBeLessThanOrEqual(area.right + LAYOUT_TOLERANCE_PX)
 })
 
 describe('KanbanBoard 键盘移动后的焦点与实时播报', () => {
