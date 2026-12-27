@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { DialogDescription, DialogRoot, DialogTitle, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { page, userEvent } from 'vitest/browser'
@@ -73,6 +73,46 @@ describe('Overlay Layer Browser Integration (Chromium)', () => {
             }
         })
         layerTokenValues = null
+    })
+
+    it('shares the touch click listener across nested surfaces until the last owner closes', async () => {
+        const touch = vi.spyOn(navigator, 'maxTouchPoints', 'get').mockReturnValue(1)
+        const root = document.documentElement
+        const add = vi.spyOn(root, 'addEventListener')
+        const remove = vi.spyOn(root, 'removeEventListener')
+        const clicks = () => add.mock.calls.filter(([name]) => name === 'click')
+
+        try {
+            activeWrapper = mount(OverlayLayerTestFixture, { attachTo: host! })
+            const vm = activeWrapper.vm as unknown as OverlayLayerFixtureVm
+            await nextTick()
+            expect(clicks()).toHaveLength(0)
+
+            vm.dialogOpen = true
+            await expect.poll(() => clicks().length).toBe(1)
+            const listener = clicks()[0]![1]
+            const releases = () => remove.mock.calls.filter(([name, fn]) => name === 'click' && fn === listener)
+
+            vm.popoverOpen = true
+            await expect.poll(() => document.querySelector('[data-testid="nested-popover-content"]')).toBeTruthy()
+            expect(clicks()).toHaveLength(1)
+            vm.popoverOpen = false
+            await nextTick()
+            expect(releases()).toHaveLength(0)
+
+            vm.dialogOpen = false
+            await nextTick()
+            expect(releases()).toHaveLength(1)
+            vm.dialogOpen = true
+            await expect.poll(() => clicks().length).toBe(2)
+            activeWrapper.unmount()
+            activeWrapper = null
+            expect(releases()).toHaveLength(2)
+        } finally {
+            add.mockRestore()
+            remove.mockRestore()
+            touch.mockRestore()
+        }
     })
 
     it('places each portaled floating surface above its owning dialog', async () => {

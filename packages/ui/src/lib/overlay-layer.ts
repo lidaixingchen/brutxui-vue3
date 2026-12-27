@@ -75,6 +75,30 @@ interface FloatingOverlayOptions {
 
 const modalLayerKey: InjectionKey<ModalLayerContext> = Symbol('BrutxModalLayer')
 
+const touchLayerCounts = new WeakMap<HTMLElement, number>()
+const allowTouchClick = () => undefined
+
+// WebKit 轻触普通元素时需要祖先上的点击监听才能生成原生 click。
+// Reka 在 click 到达后判定外部轻触，从而区分滚动、取消手势和可阻止的关闭。
+function useTouchOutsideClick(element: ShallowRef<HTMLElement | null>, isOpen: () => boolean): void {
+    watch(() => isOpen() ? element.value?.ownerDocument.documentElement : undefined, (root, _, onCleanup) => {
+        if (!root || (!root.ownerDocument.defaultView?.navigator.maxTouchPoints && !('ontouchstart' in root))) return
+
+        const count = touchLayerCounts.get(root) ?? 0
+        if (!count) root.addEventListener('click', allowTouchClick, { passive: true })
+        touchLayerCounts.set(root, count + 1)
+        onCleanup(() => {
+            const remaining = touchLayerCounts.get(root)! - 1
+            if (remaining) {
+                touchLayerCounts.set(root, remaining)
+            } else {
+                root.removeEventListener('click', allowTouchClick)
+                touchLayerCounts.delete(root)
+            }
+        })
+    }, { flush: 'post' })
+}
+
 function layerStyle(token: ModalLayerToken | FloatingLayerToken, value: number): StyleValue {
     return { [`--z-index-${token}`]: value }
 }
@@ -146,6 +170,7 @@ function createModalLayerContext(
     explicitZIndex?: Readonly<Ref<number | undefined>>,
 ): ModalLayerContext {
     const element = shallowRef<HTMLElement | null>(null)
+    useTouchOutsideClick(element, isOpen)
     const zIndex = shallowRef<number | null>(null)
     const baseZIndex = shallowRef<number | null>(null)
     const revision = shallowRef(0)
@@ -391,6 +416,7 @@ export function useFloatingOverlay(
     const modalLayer = inject(modalLayerKey, null)
     const { forwardRef, currentRef } = useForwardExpose()
     const currentElement = shallowRef<HTMLElement | null>(null)
+    if (open) useTouchOutsideClick(currentElement, () => open.value)
     let elementObserver: MutationObserver | null = null
     let elementParents: Node[] = []
 
