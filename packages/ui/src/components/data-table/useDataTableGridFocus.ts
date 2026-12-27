@@ -68,17 +68,24 @@ export function useDataTableGridFocus({ gridRef, visibleColumnCount, fixedColumn
         revealGridCell(cell)
     }
 
-    function revealGridCell(cell: HTMLElement, target = cell) {
+    function revealGridCell(cell: HTMLElement, target = cell, includeHeader = false) {
         if (cell.style.position === 'sticky' || gridColumnSpan(cell) === visibleColumnCount.value) return
         const scroller = cell.closest<HTMLElement>('[data-table-sticky-scroll], [data-table-horizontal-scroll]')
         if (!scroller || scroller.scrollWidth <= scroller.clientWidth) return
         const start = scroller.getBoundingClientRect().left + scroller.clientLeft
         const left = start + fixedColumnWidths.value.left
         const right = start + scroller.clientWidth - fixedColumnWidths.value.right
-        const bounds = target.getBoundingClientRect()
-        // 固定列覆盖了滚动区域的一部分，较宽的单元格按文字起始侧对齐。
+        const header = includeHeader && cell !== target && cell.getAttribute('role') === 'columnheader'
+        const bounds = (header ? cell : target).getBoundingClientRect()
         if (bounds.width > right - left) {
-            scroller.scrollLeft += getComputedStyle(cell)?.direction === 'rtl' ? bounds.right - right : bounds.left - left
+            // 宽列按文字起始侧对齐。筛选控件所在的列还需让按钮两端都在可见范围内。
+            const align = getComputedStyle(cell)?.direction === 'rtl' ? bounds.right - right : bounds.left - left
+            if (header) {
+                const button = target.getBoundingClientRect()
+                scroller.scrollLeft += Math.min(button.left - left, Math.max(align, button.right - right))
+            } else {
+                scroller.scrollLeft += align
+            }
         } else if (bounds.left < left) {
             scroller.scrollLeft += bounds.left - left
         } else if (bounds.right > right) {
@@ -92,7 +99,16 @@ export function useDataTableGridFocus({ gridRef, visibleColumnCount, fixedColumn
         const target = grid?.ownerDocument.activeElement
         if (!(target instanceof HTMLElement) || target.closest(GRID_ROOT) !== grid) return
         const cell = target.closest<HTMLElement>(GRID_CELL)
-        if (cell && (cell !== target || target.matches(':focus-visible'))) revealGridCell(cell, target)
+        const keyboard = target.matches(':focus-visible')
+        if (cell && (cell !== target || keyboard)) revealGridCell(cell, target, keyboard)
+    }
+
+    // 指针按下时移动表头会让按钮离开点击位置，等点击成立后再把列名一起滚入视口。
+    function revealActivatedHeader(event: MouseEvent) {
+        const trigger = event.target instanceof Element ? event.target.closest('button') : null
+        if (!trigger || trigger.closest(GRID_ROOT) !== gridRef.value) return
+        const cell = trigger.closest<HTMLElement>('[role="columnheader"]')
+        if (cell) revealGridCell(cell, trigger, true)
     }
 
     // 列宽或固定范围改变时，浏览器会保留原来的滚动位置。
@@ -209,5 +225,5 @@ export function useDataTableGridFocus({ gridRef, visibleColumnCount, fixedColumn
         }
     }
 
-    return { moveGridFocus, focusMountedGridRow, revealFocusedGridControl, resetGridFocus, clearGridPosition }
+    return { moveGridFocus, focusMountedGridRow, revealFocusedGridControl, revealActivatedHeader, resetGridFocus, clearGridPosition }
 }

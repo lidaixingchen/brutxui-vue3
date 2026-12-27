@@ -260,7 +260,7 @@ function getHeaderFocusAttrs(first: boolean, sortable = false) {
     return gridCellAttrs(sortable || (first && !hasSortableHeader.value))
 }
 
-const { moveGridFocus, focusMountedGridRow, revealFocusedGridControl, resetGridFocus, clearGridPosition } = useDataTableGridFocus({
+const { moveGridFocus, focusMountedGridRow, revealFocusedGridControl, revealActivatedHeader, resetGridFocus, clearGridPosition } = useDataTableGridFocus({
     gridRef, visibleColumnCount, fixedColumnWidths, virtualRows, virtualScrollRef, syncStickyHeaderScroll,
 })
 const { preserveEditorFocus, restoreMountedEditor } = useDataTableEditorFocus((index) => {
@@ -624,6 +624,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
             :aria-busy="loading || undefined"
             @keydown="moveGridFocus"
             @focusin="revealFocusedGridControl"
+            @click.capture="revealActivatedHeader"
             @focusout="clearGridPosition"
         >
             <!-- 虚拟滚动启用时的布局 -->

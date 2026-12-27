@@ -136,6 +136,48 @@ it.each(gridLayouts)('在 $name 中用方向键移动，并到达网格首尾', 
     await expect.element(editor).toHaveFocus()
 })
 
+function mountFilterTable(
+    layout: { stickyHeader?: boolean; virtualScroll?: (typeof layouts)[number]['virtualScroll'] },
+    containerWidth: number,
+    columnWidth: number,
+    direction = 'ltr',
+) {
+    const wrapper = mount(defineComponent(() => () => h('div', {
+        style: { width: `${containerWidth}px`, direction },
+    }, h(DataTable<Row>, {
+        ...layout, data: rows, rowKey: 'id', selectable: true, filterable: true, sortable: true,
+        columns: [
+            { id: 'id', header: '编号', accessorKey: 'id', width: columnWidth, minWidth: columnWidth },
+            { id: 'name', header: '姓名', accessorKey: 'name', width: columnWidth, minWidth: columnWidth, filterType: 'text' },
+        ],
+    }))))
+    unmount = wrapper.unmount
+}
+
+it.each(gridLayouts)('$name 打开筛选时让整个表头避开固定列和视口边缘', async ({ name: _, ...layout }) => {
+    const columnWidth = 144
+    const containerWidth = 220
+    mountFilterTable(layout, containerWidth, columnWidth)
+    const grid = page.getByRole('grid')
+    const filter = grid.getByRole('button', { name: '筛选 姓名' })
+    await expect.element(filter).toBeInTheDocument()
+    const button = filter.element()
+    const header = button.closest<HTMLElement>('[role="columnheader"]')!
+    const viewport = grid.element().getBoundingClientRect()
+    const body = grid.element().querySelector<HTMLElement>('[data-table-horizontal-scroll]')!
+    await expect.poll(() => body.scrollWidth).toBeGreaterThan(body.clientWidth)
+    body.scrollLeft += button.getBoundingClientRect().right - viewport.right + LAYOUT_TOLERANCE_PX
+    await expect.poll(() => button.getBoundingClientRect().right).toBeLessThanOrEqual(viewport.right)
+    expect(header.getBoundingClientRect().right).toBeGreaterThan(viewport.right)
+    await userEvent.click(filter)
+    await expect.element(page.getByRole('dialog')).toBeVisible()
+    await expect.poll(() => header.getBoundingClientRect().right).toBeLessThanOrEqual(viewport.right + LAYOUT_TOLERANCE_PX)
+    const selection = grid.getByRole('columnheader').first().element()
+    expect(header.getBoundingClientRect().left).toBeGreaterThanOrEqual(selection.getBoundingClientRect().right - LAYOUT_TOLERANCE_PX)
+    await userEvent.keyboard('{Escape}')
+    await expect.element(filter).toHaveFocus()
+})
+
 it.each(gridLayouts)('$name 选择列在紧凑布局为第一列留出阅读空间', async ({ name: _, ...layout }) => {
     const compactWidth = '10rem'
     const wideWidth = '32rem'
@@ -239,6 +281,27 @@ it.each(gridLayouts)('$name 在固定列之间始终露出方向键抵达的单�
     await userEvent.keyboard('{ArrowDown}{ArrowLeft}')
     await expect.poll(() => document.activeElement?.textContent).toContain('Bob')
     expect(isCellCenterExposed(document.activeElement!)).toBe(true)
+})
+
+it.each(['ltr', 'rtl'])('%s 超宽筛选列优先展示名称和按钮', async direction => {
+    const columnWidth = 320
+    const containerWidth = 204
+    mountFilterTable({}, containerWidth, columnWidth, direction)
+    const grid = page.getByRole('grid')
+    const filter = grid.getByRole('button', { name: '筛选 姓名' })
+    const header = grid.getByRole('columnheader', { name: '姓名', exact: true })
+    const selection = grid.getByRole('columnheader').first()
+    await expect.element(filter).toBeInTheDocument()
+    header.element().focus()
+    await userEvent.tab()
+    await expect.element(filter).toHaveFocus()
+    await expect.poll(() => {
+        const control = selection.element().getBoundingClientRect()
+        const column = header.element().getBoundingClientRect()
+        const exposed = direction === 'rtl' ? control.left - column.right : column.left - control.right
+        return Math.abs(exposed)
+    }).toBeLessThanOrEqual(LAYOUT_TOLERANCE_PX)
+    expect(isCellCenterExposed(filter.element())).toBe(true)
 })
 
 it.each(['ArrowLeft', 'ArrowUp'])('虚拟行挂载期间接续 %s 定位单元格', async key => {
