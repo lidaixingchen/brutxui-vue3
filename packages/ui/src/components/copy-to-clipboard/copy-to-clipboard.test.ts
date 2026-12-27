@@ -31,6 +31,28 @@ describe('CopyToClipboard', () => {
         expect(wrapper.find('button').attributes('type')).toBe('button')
     })
 
+    it('原生描述跟随按钮更新，调用方监听和复制操作各执行一次', async () => {
+        const first = vi.fn()
+        const second = vi.fn()
+        const wrapper = mount(CopyToClipboard, {
+            props: { text: 'catalog', 'aria-describedby': 'file' },
+            attrs: { onClick: first },
+        })
+        await nextTick()
+        const button = wrapper.get('button')
+        expect(button.attributes('aria-describedby')).toBe('file')
+        await button.trigger('click')
+        expect(first).toHaveBeenCalledOnce()
+        expect(writeText).toHaveBeenCalledOnce()
+
+        await wrapper.setProps({ 'aria-describedby': 'chapter', onClick: second })
+        expect(button.attributes('aria-describedby')).toBe('chapter')
+        await button.trigger('click')
+        expect(first).toHaveBeenCalledOnce()
+        expect(second).toHaveBeenCalledOnce()
+        expect(writeText).toHaveBeenCalledTimes(2)
+    })
+
     it('shows Copy text by default', () => {
         const wrapper = mount(CopyToClipboard, {
             props: { text: 'hello' },

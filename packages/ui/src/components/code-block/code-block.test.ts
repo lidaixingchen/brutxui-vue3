@@ -287,7 +287,7 @@ describe('CodeBlock maxLines', () => {
         const wrapper = mount(CodeBlock, {
             props: { code: multilineCode },
         })
-        const toggleContainer = wrapper.find('.border-t-3.bg-brutal-muted')
+        const toggleContainer = wrapper.find('button[aria-expanded]')
         expect(toggleContainer.exists()).toBe(false)
     })
 
@@ -295,7 +295,7 @@ describe('CodeBlock maxLines', () => {
         const wrapper = mount(CodeBlock, {
             props: { code: 'line1\nline2\nline3', maxLines: 5 },
         })
-        const toggleContainer = wrapper.find('.border-t-3.bg-brutal-muted')
+        const toggleContainer = wrapper.find('button[aria-expanded]')
         expect(toggleContainer.exists()).toBe(false)
     })
 
@@ -303,9 +303,9 @@ describe('CodeBlock maxLines', () => {
         const wrapper = mount(CodeBlock, {
             props: { code: multilineCode, maxLines: 3 },
         })
-        const toggleContainer = wrapper.find('.border-t-3.bg-brutal-muted')
+        const toggleContainer = wrapper.find('button[aria-expanded]')
         expect(toggleContainer.exists()).toBe(true)
-        expect(toggleContainer.text()).toContain('展开')
+        expect(toggleContainer.get('.col-start-1:not(.invisible)').text()).toBe('展开')
     })
 
     it('clips code area with maxHeight when collapsed', () => {
@@ -338,7 +338,7 @@ describe('CodeBlock maxLines', () => {
         const wrapper = mount(CodeBlock, {
             props: { code: multilineCode, maxLines: 3 },
         })
-        const toggleButton = wrapper.find('.border-t-3.bg-brutal-muted button')
+        const toggleButton = wrapper.find('button[aria-expanded]')
         await toggleButton.trigger('click')
 
         const pre = wrapper.find('pre')
@@ -350,17 +350,17 @@ describe('CodeBlock maxLines', () => {
         const wrapper = mount(CodeBlock, {
             props: { code: multilineCode, maxLines: 3 },
         })
-        const toggleButton = wrapper.find('.border-t-3.bg-brutal-muted button')
-        expect(toggleButton.text()).toContain('展开')
+        const toggleButton = wrapper.find('button[aria-expanded]')
+        expect(toggleButton.get('.col-start-1:not(.invisible)').text()).toBe('展开')
         await toggleButton.trigger('click')
-        expect(toggleButton.text()).toContain('收起')
+        expect(toggleButton.get('.col-start-1:not(.invisible)').text()).toBe('收起')
     })
 
     it('sets aria-expanded false when collapsed', () => {
         const wrapper = mount(CodeBlock, {
             props: { code: multilineCode, maxLines: 3 },
         })
-        const toggleButton = wrapper.find('.border-t-3.bg-brutal-muted button')
+        const toggleButton = wrapper.find('button[aria-expanded]')
         expect(toggleButton.attributes('aria-expanded')).toBe('false')
     })
 
@@ -368,7 +368,7 @@ describe('CodeBlock maxLines', () => {
         const wrapper = mount(CodeBlock, {
             props: { code: multilineCode, maxLines: 3 },
         })
-        const toggleButton = wrapper.find('.border-t-3.bg-brutal-muted button')
+        const toggleButton = wrapper.find('button[aria-expanded]')
         await toggleButton.trigger('click')
         expect(toggleButton.attributes('aria-expanded')).toBe('true')
     })
@@ -386,13 +386,13 @@ describe('CodeBlock maxLines', () => {
         const wrapper = mount(CodeBlock, {
             props: { code: multilineCode, maxLines: 3 },
         })
-        const toggleButton = wrapper.find('.border-t-3.bg-brutal-muted button')
+        const toggleButton = wrapper.find('button[aria-expanded]')
 
         await toggleButton.trigger('click')
-        expect(toggleButton.text()).toContain('收起')
+        expect(toggleButton.get('.col-start-1:not(.invisible)').text()).toBe('收起')
 
         await toggleButton.trigger('click')
-        expect(toggleButton.text()).toContain('展开')
+        expect(toggleButton.get('.col-start-1:not(.invisible)').text()).toBe('展开')
 
         const pre = wrapper.find('pre')
         const style = pre.attributes('style') || ''

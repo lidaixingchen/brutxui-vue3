@@ -489,7 +489,9 @@
     "directives": [],
     "lib": [
       "brutal-interaction-variants.ts",
-      "icon-size-variants.ts"
+      "field-attributes.ts",
+      "icon-size-variants.ts",
+      "native-element-attributes.ts"
     ]
   },
   "countdown": {

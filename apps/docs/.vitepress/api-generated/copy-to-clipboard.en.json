@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue",
-            "line": 17
+            "line": 21
           },
           "origin": "declared",
           "required": true,
@@ -47,7 +47,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue",
-            "line": 18
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -82,7 +82,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue",
-            "line": 19
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -119,7 +119,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue",
-            "line": 20
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -156,7 +156,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue",
-            "line": 21
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -188,7 +188,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue",
-            "line": 22
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -233,7 +233,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue",
-            "line": 23
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -249,6 +249,121 @@
             "resolution": {
               "kind": "resolved",
               "text": "\"md\""
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acopy_2Dto_2Dclipboard_2FCopyToClipboard-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "The root element’s DOM ID, used by label references, selectors, and fragment links.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acopy_2Dto_2Dclipboard_2FCopyToClipboard-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that provide a supplementary description for the root.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acopy_2Dto_2Dclipboard_2FCopyToClipboard-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Supplies the accessible name of the root, such as the action of an icon-only button.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acopy_2Dto_2Dclipboard_2FCopyToClipboard-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that supply the root’s accessible name.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acopy_2Dto_2Dclipboard_2FCopyToClipboard-props-onClick",
+          "name": "onClick",
+          "kind": "props",
+          "type": {
+            "text": "((payload: PointerEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Handles a native click triggered by a pointer, touch, or keyboard activation.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },

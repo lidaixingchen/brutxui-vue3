@@ -11,6 +11,7 @@ const NARROW_WIDTH = '18rem'
 const SIDEBAR_WIDTH = '10rem'
 const COPY_FEEDBACK_WIDTH = '12rem'
 const SOURCE = 'const welcome = "Hello Brutalist Design";\nconsole.log(welcome);\nexport { welcome };'
+const LONG_FILE_LINE_COUNT = 80
 const FILENAME = 'welcome.js'
 let wrapper: ReturnType<typeof mount> | undefined
 
@@ -33,7 +34,7 @@ describe('CodeBlock 源码排版', () => {
                 },
             })
             const copy = wrapper.element.querySelector('button')!
-            const header = copy.parentElement!
+            const header = copy.parentElement!.parentElement!
             const language = header.firstElementChild!.firstElementChild!
             const available = () => {
                 const label = language.getBoundingClientRect()
@@ -78,6 +79,9 @@ describe('CodeBlock 源码排版', () => {
         await expect.element(viewport).toHaveAccessibleName(FILENAME)
         copy.focus()
         await userEvent.tab()
+        const toggle = wrapper.element.querySelector<HTMLButtonElement>('button[aria-expanded]')!
+        await expect.element(toggle).toHaveFocus()
+        await userEvent.tab()
         await expect.element(viewport).toHaveFocus()
         await userEvent.keyboard('{ArrowRight}')
         await expect.poll(() => viewport.scrollLeft).toBeGreaterThan(0)
@@ -86,11 +90,69 @@ describe('CodeBlock 源码排版', () => {
         expect(source.getBoundingClientRect().right).toBeLessThanOrEqual(viewport.getBoundingClientRect().right)
         expect(source.textContent).toBe(SOURCE.split('\n').slice(0, 2).join('\n'))
         expect(source.scrollHeight).toBe(source.clientHeight)
-        await userEvent.tab()
+        await userEvent.tab({ shift: true })
         await userEvent.keyboard('{Enter}')
-        const toggle = wrapper.element.querySelector<HTMLButtonElement>('button[aria-expanded]')!
         await expect.element(toggle).toHaveAttribute('aria-expanded', 'true')
         expect(source.scrollHeight).toBe(source.clientHeight)
+    })
+
+    it.each(['flex', 'inline-flex'])('%s 布局按栏宽为代码和顶栏操作分配空间', display => {
+        wrapper = mount({
+            render: () => h('div', { style: { width: NARROW_WIDTH } }, [
+                h('div', { style: { display, maxWidth: '100%' } }, [
+                    h(CodeBlock, { code: SOURCE, filename: FILENAME, maxLines: 2, showLineNumbers: true }),
+                ]),
+            ]),
+        })
+        const block = wrapper.element.querySelector('pre')!.parentElement!.parentElement!
+        expect(block.offsetWidth).toBe(wrapper.element.clientWidth)
+        expect(block.scrollWidth).toBe(block.clientWidth)
+        for (const action of block.querySelectorAll('button')) {
+            expect(action.scrollWidth).toBeLessThanOrEqual(action.clientWidth)
+        }
+    })
+
+    it('切换长代码时顶栏按键保留焦点和位置，折叠后滚动范围只覆盖可见源码', async () => {
+        const preview = 'x\ny'
+        const hidden = 'const caption = "The neighborhood print studio and the riverside bookshop"'
+        const full = [preview, hidden, ...Array.from({ length: LONG_FILE_LINE_COUNT }, () => 'entry')].join('\n')
+        const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+        try {
+            wrapper = mount({
+                render: () => h('div', { style: { width: NARROW_WIDTH } }, [
+                    h(CodeBlock, { code: full, filename: FILENAME, maxLines: 2, showLineNumbers: true }),
+                ]),
+            })
+            const source = wrapper.element.querySelector('pre')!
+            const viewport = source.parentElement!
+            const copy = wrapper.element.querySelector('button')!
+            const toggle = wrapper.element.querySelector<HTMLButtonElement>('button[aria-expanded]')!
+            expect(document.getElementById(toggle.getAttribute('aria-controls')!)).toBe(viewport)
+            await expect.element(toggle).toHaveAccessibleDescription(FILENAME)
+            await expect.element(copy).toHaveAccessibleDescription(FILENAME)
+            await expect.element(toggle).toHaveAccessibleName('展开')
+            expect(viewport.scrollWidth).toBe(viewport.clientWidth)
+            expect(viewport.hasAttribute('tabindex')).toBe(false)
+            await userEvent.click(copy)
+            expect(write).toHaveBeenCalledWith(full)
+            copy.focus()
+            await userEvent.tab()
+            await expect.element(toggle).toHaveFocus()
+            const top = toggle.getBoundingClientRect().top
+            await userEvent.keyboard('{Enter}')
+            await expect.element(viewport).toHaveAttribute('tabindex', '0')
+            await expect.element(toggle).toHaveFocus()
+            await expect.element(toggle).toHaveAccessibleName('收起')
+            expect(toggle.getBoundingClientRect().top).toBe(top)
+            viewport.scrollLeft = viewport.scrollWidth
+            await userEvent.keyboard(' ')
+            await expect.element(toggle).toHaveAttribute('aria-expanded', 'false')
+            await expect.poll(() => viewport.tabIndex).toBe(-1)
+            expect(viewport.scrollLeft).toBe(0)
+            expect(source.textContent).toBe(preview)
+        } finally {
+            write.mockRestore()
+        }
     })
 
     it('插槽切换长短行时仅在需要横向滚动时占用 Tab 顺序', async () => {

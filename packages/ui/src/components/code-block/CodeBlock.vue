@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUpdate, ref, watch, useTemplateRef, type VNode } from 'vue'
+import { computed, onBeforeUpdate, ref, watch, useId, useTemplateRef, type VNode } from 'vue'
 import CopyToClipboard from '../copy-to-clipboard/CopyToClipboard.vue'
 import Button from '../button/Button.vue'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
@@ -33,6 +33,8 @@ const props = withDefaults(defineProps<CodeBlockProps>(), {
 })
 
 const { t } = useLocale()
+const viewportId = useId()
+const sourceLabelId = useId()
 
 // 语言与文件名的默认值属技术哨兵而非界面文案，不放入语言包（翻译者改写会破坏高亮回退逻辑）
 const resolvedLanguage = computed(() => props.language ?? 'plaintext')
@@ -46,7 +48,7 @@ const headerClasses = computed(() => codeBlockHeaderVariants())
 const headerMetadataClasses = computed(() => codeBlockHeaderMetadataVariants())
 const filenameClasses = computed(() => codeBlockFilenameVariants())
 const languageClasses = computed(() => codeBlockLanguageVariants())
-const copyButtonClasses = computed(() => codeBlockCopyButtonVariants())
+const actionClasses = computed(() => codeBlockCopyButtonVariants())
 const bodyClasses = computed(() => cn(
     codeBlockBodyVariants(),
     FOCUS_RING_CLASSES,
@@ -161,29 +163,48 @@ function escapeHtml(str: string): string {
     <div :class="rootClasses">
         <div :class="headerClasses">
             <div :class="headerMetadataClasses">
-                <span :class="languageClasses">
+                <span :id="resolvedFilename ? undefined : sourceLabelId" :class="languageClasses">
                     {{ resolvedLanguage }}
                 </span>
-                <span v-if="resolvedFilename" :class="filenameClasses">
+                <span v-if="resolvedFilename" :id="sourceLabelId" dir="auto" :class="filenameClasses">
                     {{ resolvedFilename }}
                 </span>
             </div>
-            <CopyToClipboard
-                :text="code"
-                :class="copyButtonClasses"
-            >
-                <template #default="{ copied, failed }">
-                    <!-- 三种文案占同一网格单元，反馈切换时保持按钮宽度和标题栏高度。 -->
+            <div class="ms-auto flex min-w-0 max-w-full flex-wrap justify-end gap-2">
+                <CopyToClipboard
+                    :text="code"
+                    :aria-describedby="sourceLabelId"
+                    :class="actionClasses"
+                >
+                    <template #default="{ copied, failed }">
+                        <!-- 三种文案占同一网格单元，反馈切换时保持按钮宽度和标题栏高度。 -->
+                        <span class="grid min-w-0 place-items-center">
+                            <span class="col-start-1 row-start-1" :class="{ invisible: copied || failed }">{{ t('codeBlock.copy') }}</span>
+                            <span class="col-start-1 row-start-1" :class="{ invisible: !copied }">{{ t('codeBlock.copied') }}</span>
+                            <span class="col-start-1 row-start-1" :class="{ invisible: !failed }">{{ t('copyToClipboard.copyFailed') }}</span>
+                        </span>
+                    </template>
+                </CopyToClipboard>
+                <Button
+                    v-if="showToggleButton"
+                    variant="secondary"
+                    size="sm"
+                    :class="actionClasses"
+                    :aria-describedby="sourceLabelId"
+                    :aria-controls="viewportId"
+                    :aria-expanded="expanded"
+                    @click="toggleExpand"
+                >
                     <span class="grid min-w-0 place-items-center">
-                        <span class="col-start-1 row-start-1" :class="{ invisible: copied || failed }">{{ t('codeBlock.copy') }}</span>
-                        <span class="col-start-1 row-start-1" :class="{ invisible: !copied }">{{ t('codeBlock.copied') }}</span>
-                        <span class="col-start-1 row-start-1" :class="{ invisible: !failed }">{{ t('copyToClipboard.copyFailed') }}</span>
+                        <span class="col-start-1 row-start-1" :class="{ invisible: expanded }">{{ t('codeBlock.expand') }}</span>
+                        <span class="col-start-1 row-start-1" :class="{ invisible: !expanded }">{{ t('codeBlock.collapse') }}</span>
                     </span>
-                </template>
-            </CopyToClipboard>
+                </Button>
+            </div>
         </div>
 
         <div
+            :id="viewportId"
             ref="viewport"
             dir="ltr"
             :class="bodyClasses"
@@ -207,12 +228,6 @@ function escapeHtml(str: string): string {
             <!-- 安全假设依赖已修复 XSS 漏洞的 Prism >= 1.27（lockfile 锁定 1.30.0，CVE-2021-32786/23647 均已修复），升级或替换库前需复核 -->
             <!-- eslint-disable-next-line vue/no-v-html -- prismjs highlight() 已对用户输入进行 HTML 转义 -->
             <pre v-else tabindex="-1" class="flex-1 min-w-max m-0" :style="clipStyle"><code class="block whitespace-pre font-bold" :class="`language-${resolvedPrismLang}`" :style="lineHeightStyle" v-html="highlightedHtml" /></pre>
-        </div>
-
-        <div v-if="showToggleButton" class="flex justify-center border-t-3 border-brutal bg-brutal-muted py-2">
-            <Button variant="outline" size="sm" :aria-expanded="expanded" @click="toggleExpand">
-                {{ expanded ? t('codeBlock.collapse') : t('codeBlock.expand') }}
-            </Button>
         </div>
     </div>
 </template>

@@ -1,3 +1,4 @@
+import { elementAttributes, elementLabelAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,6 +6,8 @@ const content = {
     members: {
         CopyToClipboard: {
             props: {
+                ...elementLabelAttributes,
+                onClick: elementAttributes.onClick,
                 text: { zh: '激活按钮时写入剪贴板的文本。更换文本会清空当前反馈，旧写入的结果也会被忽略。', en: 'The text to copy. Changing it clears the current feedback and ignores results from earlier writes.' },
                 duration: { zh: '成功或失败反馈的显示时长，单位为毫秒，最短为 100 毫秒。', en: 'How long success or failure feedback remains visible, in milliseconds, with a minimum of 100 ms.' },
                 disabled: { zh: '禁用复制操作。浏览器缺少剪贴板写入能力时，按钮也会自动禁用。', en: 'Disables copying. The button also disables itself when the browser cannot write to the clipboard.' },

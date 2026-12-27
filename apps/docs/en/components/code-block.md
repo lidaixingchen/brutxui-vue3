@@ -1,12 +1,12 @@
 ---
 title: CodeBlock
-description: Neo-Brutalist code block component with integrated Prism syntax highlighting, file name, language badge, and floating copy button.
+description: A Neo-Brutalist code block with on-demand syntax highlighting, line numbers, collapsible previews and copy feedback.
 translated: true
 ---
 
 # CodeBlock
 
-A card-style container designed for displaying formatted code or scripts. Features built-in Prism syntax highlighting, a high-contrast top bar, copy action feedback, and optional line numbers.
+Use `CodeBlock` to display source code. The header shows the language and file name. Readers can copy the full source, expand a preview or follow along with line numbers.
 
 ## Demo
 
@@ -42,7 +42,7 @@ app.mount('#app')`
 
 ## Collapse and Expand
 
-Set Omit `maxLines` to display all lines. Zero, negative and fractional values also display the full source. Updates to an expanded file keep it open until `filename` changes or the source fits the preview.
+Set `maxLines` to a positive integer to preview the first few lines. An expand button appears in the header when the code exceeds that limit. Line numbers, screen reader output and horizontal scrolling follow the built-in preview.
 
 ```vue
 <script setup>
@@ -74,14 +74,10 @@ Omit `maxLines` to display all lines. Zero, negative and fractional values also 
 
 ## Features
 
-- **Syntax Highlighting**: Uses Prism to highlight JavaScript, TypeScript, Python, Rust, Go, and other languages. Grammar modules load on demand.
-- **Filename Contrast**: The header filename uses the full `brutal-fg` semantic foreground color. Custom themes should keep `--brutal-fg` and `--brutal-muted` at WCAG AA contrast.
-- The **copy button** follows the page direction in the header. It copies the full source, including collapsed lines.
-- **Horizontal scrolling** is available when a line is wider than the code area. Press Tab to focus the code area, then use the left and right arrow keys to read the line, even when the block is collapsed. Code always reads from left to right.
-- **Line numbers** stay on the left as you scroll. Set `show-line-numbers` to display them beside a solid divider.
-- **Collapse/Expand**: Use the Omit `maxLines` to display all lines. Zero, negative and fractional values also display the full source. Updates to an expanded file keep it open until `filename` changes or the source fits the preview.
-- **Slot Extension**: Use the default slot to bypass built-in highlighting and render custom HTML content directly (e.g., when using other highlighters like Shiki).
-- **Plain Text Fallback**: CodeBlock renders plain text when you omit `language`, choose an unsupported language, or a grammar module fails to load.
+- **Highlighting** uses Prism and loads languages on demand. The current source appears as plain text while loading, if loading fails or if a language is unsupported.
+- **Copy** preserves the full source, including collapsed lines and original line endings. The button shows whether the copy succeeded.
+- **Line numbers** stay on the left when scrolling horizontally. Enable them with `show-line-numbers`.
+- **The header** follows the page direction. Code stays left to right. When customizing a theme, check the contrast between the file name in `--brutal-fg` and the `--brutal-muted` background.
 
 ## Supported Languages
 
@@ -164,7 +160,6 @@ Line numbers and the copied text come from the original `code` prop. A slot that
 
 ## Accessibility
 
-- **Keyboard Operation**: Copy and expand/collapse buttons support Tab focus and Enter/Space activation
-- **ARIA Attributes**: Copy button automatically sets `aria-label` for operation description
-- **Semantic Markup**: Code content is wrapped in `<pre>` and `<code>` tags following semantic standards
-- **High Contrast**: Syntax highlight colors are controlled via CSS variables, ensuring contrast requirements are met in both dark and light themes
+- Tab to the copy and expand controls. Press Enter or Space to activate them. Each control uses the file name as its accessible description, falling back to the language name.
+- The expand button links to the source area through `aria-controls` and announces its state through `aria-expanded`. Keyboard focus stays in the header after expansion.
+- When a visible line overflows, Tab to the code area and use the arrow keys to scroll horizontally. If every line fits, Tab moves to the next control.

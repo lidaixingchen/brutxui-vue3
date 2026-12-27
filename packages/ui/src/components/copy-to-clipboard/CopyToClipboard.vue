@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, toRef, watch } from 'vue'
+import { computed, mergeProps, ref, toRef, watch, type ButtonHTMLAttributes } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { Check, Copy, X } from '@lucide/vue'
 import { Primitive } from 'reka-ui'
 import { useClipboard, DEFAULT_COPIED_DURATION } from '@/composables/useClipboard'
 import { useLocale } from '@/composables/useLocale'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
+import type { ElementLabelAttributes } from '@/lib/field-attributes'
 import { cn } from '@/lib/utils'
 import { copyToClipboardVariants } from './copy-to-clipboard-variants'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
@@ -13,7 +15,9 @@ type CopyToClipboardVariantProps = VariantProps<typeof copyToClipboardVariants>
 
 defineOptions({ inheritAttrs: false })
 
-interface CopyToClipboardProps {
+type CopyAttributes = ElementLabelAttributes & Pick<ButtonHTMLAttributes, 'onClick'>
+
+interface CopyToClipboardProps extends /* @vue-ignore */ CopyAttributes {
     text: string
     duration?: number
     disabled?: boolean
@@ -49,6 +53,12 @@ async function handleCopy() {
     await copy(props.text)
 }
 
+const nativeAttrs = computed(() => ({
+    type: 'button',
+    disabled: isDisabled.value,
+    onClick: handleCopy,
+}) satisfies NativeElementAttributes<ButtonHTMLAttributes>)
+
 const classes = computed(() =>
     cn(
         copyToClipboardVariants({
@@ -74,12 +84,9 @@ const iconClasses = computed(() =>
 
 <template>
     <Primitive
-        v-bind="$attrs"
+        v-bind="mergeProps($attrs, nativeAttrs)"
         as="button"
-        type="button"
-        :disabled="isDisabled"
         :class="classes"
-        @click="handleCopy"
     >
         <slot :copied="copied" :failed="failed">
             <template v-if="failed">
