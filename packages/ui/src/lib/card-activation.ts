@@ -10,7 +10,8 @@ const CONTROL_SELECTOR = [
 ].join(', ')
 // 主操作位于内容下层，卡片外框代理空白与正文点击，插槽内的控件保持原始命中顺序。
 export const cardActionClasses = 'absolute -inset-[var(--brutal-border-width,3px)] -z-1 min-h-0 rounded-[inherit] border-0 p-0'
-const ACTION_SELECTOR = ':scope > [data-slot="card-primary-action"]'
+const PRIMARY_ACTION_SLOT = 'card-primary-action'
+const ACTION_SELECTOR = `:scope > [data-slot="${PRIMARY_ACTION_SLOT}"]`
 
 const ACTION_ATTRIBUTES = [
     'aria-label', 'aria-labelledby', 'aria-describedby', 'aria-details', 'aria-keyshortcuts',
@@ -123,7 +124,7 @@ export function useCardActivation(surface: Ref<HTMLElement | null>, options: Car
     function actionAttrs(attrs: Record<string, unknown> = {}) {
         const aria = cardActionAttrs(attrs)
         if (!aria['aria-label'] && !aria['aria-labelledby']) aria['aria-label'] = caption.value || t('card.action')
-        return { ...aria, ...targetAttrs() }
+        return { ...aria, ...targetAttrs(), 'data-slot': PRIMARY_ACTION_SLOT }
     }
 
     function onClick(event: MouseEvent) {

@@ -69,7 +69,6 @@ const classes = computed(() =>
     <div ref="surface" v-bind="surfaceAttrs($attrs)" :class="classes" v-on="listeners">
         <Button
             v-if="composite"
-            data-slot="card-primary-action"
             type="button"
             variant="link"
             :disabled="props.disabled"

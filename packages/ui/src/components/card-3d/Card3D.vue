@@ -176,7 +176,6 @@ const shadowClasses = computed(() =>
             >
                 <Button
                     v-if="composite"
-                    data-slot="card-primary-action"
                     type="button"
                     variant="link"
                     :disabled="props.disabled"
