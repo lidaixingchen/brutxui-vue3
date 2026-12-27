@@ -6,7 +6,7 @@ translated: true
 
 # Image
 
-Neo-brutalist image display component with IntersectionObserver lazy loading, fallback image support, and a full-screen preview modal featuring zoom, rotate, flip, and drag interactions — all wrapped in bold borders, hard shadows, and diagonal stripe placeholder backgrounds.
+Display images in a bold frame with a hard shadow. Reserve space while an image loads, supply a fallback and let people explore the details with touch, a mouse or a keyboard.
 
 ## Demo
 
@@ -22,95 +22,119 @@ Neo-brutalist image display component with IntersectionObserver lazy loading, fa
 
 ### Basic Usage
 
-Pass `src` and `alt` to render an image. Use `fit` to control how the image fills its container:
+Describe the image with `alt`. Use `fit="cover"` to fill the frame or `fit="contain"` to show the entire image. The frame respects the width of its parent by default.
+
+The examples use three illustrations under `/gallery/`. Copy `apps/docs/public/gallery/` from the docs project to your app’s `public/gallery/` or use your own URLs and descriptions.
 
 ```vue
-<script setup>
-import { Image } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Image } from 'brutx-ui-vue/image'
 </script>
 
 <template>
-    <Image src="/photo.jpg" alt="Sample image" fit="cover" class="w-64 h-48" />
+    <Image
+        src="/gallery/tram.webp"
+        alt="A yellow tram on a coastal street"
+        fit="contain"
+        class="block aspect-video h-auto max-w-sm"
+    />
 </template>
 ```
 
 ### Lazy Loading
 
-Use `loading="lazy"` to load an image when it enters the viewport. Reserve its aspect ratio to keep the content below it in place during loading. The example uses `aspect-8/5` for an 800 × 500 image. Adjust the ratio when changing the asset.
+With `loading="lazy"`, the request starts when the frame enters the viewport. Match the original 1536 × 1024 aspect ratio to keep nearby content in place.
 
 ```vue
+<script setup lang="ts">
+import { Image } from 'brutx-ui-vue/image'
+</script>
+
 <template>
-    <div class="w-full aspect-8/5">
-        <Image src="/large-photo.jpg" alt="Mountain trail" loading="lazy" class="block" />
-    </div>
+    <Image
+        src="/gallery/lighthouse.webp"
+        alt="Waves breaking below the lighthouse"
+        loading="lazy"
+        class="block aspect-3/2 h-auto max-w-sm"
+    />
 </template>
 ```
 
 ### Fallback Image
 
-When the primary image fails to load, the component automatically switches to the `fallback` URL:
+The example uses an empty image as the primary source. When it fails to load, the component tries the URL in `fallback`.
 
 ```vue
+<script setup lang="ts">
+import { Image } from 'brutx-ui-vue/image'
+</script>
+
 <template>
     <Image
-        src="/broken-url.jpg"
-        alt="Fallback demo"
-        fallback="/fallback.jpg"
-        class="w-64 h-48"
+        src="data:image/png;base64,"
+        fallback="/gallery/camp.webp"
+        alt="An orange tent by a lake at dusk"
+        class="block aspect-3/2 h-auto max-w-sm"
     />
 </template>
 ```
 
 ### Image Preview
 
-Enable `preview` to open a full-screen preview when you click the thumbnail. Pass `previewSrcList` to navigate between images.
+Pass the same `previewSrcList` to each thumbnail. Opening a thumbnail starts at the matching `src`. You can mix URLs and `{ src, alt }` objects. Give each image a distinct description to help people tell them apart.
 
 ```vue
-<script setup>
-import { Image } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Image } from 'brutx-ui-vue/image'
 
-const images = ['/photo1.jpg', '/photo2.jpg', '/photo3.jpg']
+const prints = [
+    { src: '/gallery/tram.webp', alt: 'Yellow tram on a coastal street' },
+    { src: '/gallery/lighthouse.webp', alt: 'Red and white lighthouse on the rocks' },
+    { src: '/gallery/camp.webp', alt: 'Orange tent beside a lake' },
+]
 </script>
 
 <template>
-    <div class="flex gap-4">
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-4">
         <Image
-            v-for="img in images"
-            :key="img"
-            :src="img"
-            :alt="img"
-            :preview="true"
-            :preview-src-list="images"
-            class="w-32 h-32"
+            v-for="print in prints"
+            :key="print.src"
+            :src="print.src"
+            :alt="print.alt"
+            :preview-src-list="prints"
+            preview
+            class="block aspect-square h-auto"
         />
     </div>
 </template>
 ```
 
-The preview modal supports the following interactions:
-- Zoom in / zoom out (via toolbar buttons, step controlled by `zoomRate`)
-- Rotate left / right by 90°
-- Horizontal flip
-- Drag with the mouse or swipe with one finger to see parts of the zoomed image beyond the preview frame. Zooming out recenters each axis as it fits inside the frame.
-- `ArrowLeft` / `ArrowRight` to navigate between images
-- `Escape` to close the preview
-- Set `hideOnClickModal` to `true` to close by clicking the backdrop
+- Use the toolbar to zoom, rotate by 90° in either direction or flip horizontally. `zoomRate` controls each step. Zoom ranges from 20% to 1000%.
+- After zooming in, drag the image or press `Shift` with an arrow key to pan. Select the zoom percentage to reset zoom, rotation, flipping and position.
+- Use the left and right arrows to switch images. Each opens in its initial view. Press `Escape` to close. Enable `hideOnClickModal` to close by selecting the backdrop.
 
 ### Custom Placeholder and Error Slots
 
-Use the `placeholder` and `error` slots to customize loading and failure states:
+The `placeholder` slot appears during loading. The `error` slot appears after all available sources fail. Preserve the image description in custom error content.
 
 ```vue
+<script setup lang="ts">
+import { Image } from 'brutx-ui-vue/image'
+
+const description = 'Lakeside campsite'
+const message = `${description} · Image failed to load`
+</script>
+
 <template>
-    <Image src="/photo.jpg" alt="Custom slots example" class="w-64 h-48">
+    <Image src="data:image/png;base64," :alt="description" class="block h-44 max-w-sm">
         <template #placeholder>
-            <div class="absolute inset-0 flex items-center justify-center bg-brutal-muted">
-                <span class="font-bold">Loading...</span>
+            <div role="status" class="grid size-full place-items-center bg-brutal-muted font-bold">
+                Loading…
             </div>
         </template>
         <template #error>
-            <div class="absolute inset-0 flex items-center justify-center bg-brutal-destructive/10">
-                <span class="text-brutal-destructive font-bold">Failed to load</span>
+            <div role="img" :aria-label="message" class="grid size-full place-items-center bg-brutal-destructive p-3 text-center font-bold text-brutal-destructive-foreground">
+                {{ message }}
             </div>
         </template>
     </Image>
@@ -120,6 +144,7 @@ Use the `placeholder` and `error` slots to customize loading and failure states:
 ## Data Types
 
 ```ts
+type PreviewEntry = string | { src: string, alt?: string }
 type ImageFit = 'fill' | 'contain' | 'cover' | 'none' | 'scale-down'
 ```
 
@@ -137,15 +162,14 @@ type ImageFit = 'fill' | 'contain' | 'cover' | 'none' | 'scale-down'
 
 ## Accessibility
 
-- Reach a previewable thumbnail with `Tab` and press `Enter` or `Space` to open it. Use the left and right arrows to switch images. `Escape` closes the preview and restores focus to the thumbnail, or to the image container if loading failed.
-- **ARIA Attributes**: Close, previous, and next buttons in the preview modal all include `aria-label` attributes. Always provide meaningful `alt` text for screen readers and when images fail to load
-- **Focus Management**: The preview modal uses reka-ui's `FocusScope` component with `trapped` and `loop` modes, preventing focus from escaping the modal
+- Tab to a thumbnail and press `Enter` or `Space` to open it. Focus cycles within the viewer and returns to the thumbnail on close, or to its container if the thumbnail failed to load.
+- Describe each image with meaningful alt text. The viewer announces the position and description on navigation. Focus stays on the current zoom button when it reaches a limit.
 
 ## FAQ
 
 **Q: The image doesn't appear when `loading="lazy"` is set?**
 
-A: Lazy loading relies on IntersectionObserver, which requires the component container to have definite dimensions (set via `class` or a parent container). If the container has zero dimensions, the IntersectionObserver callback will never fire.
+Check that the frame is in view and the URL is valid. Reserve space with `aspect-3/2 h-auto` or give the parent explicit dimensions.
 
 **Q: How do I navigate between images in the preview?**
 
@@ -153,7 +177,7 @@ A: Pass a `previewSrcList` array and use the arrow buttons or arrow keys to cycl
 
 **Q: What happens when a preview image fails to load?**
 
-A: When the thumbnail uses `fallback`, the single-image preview and the gallery entry matching `src` use the same fallback. Other gallery entries keep their own URLs. If a gallery image fails to load, the viewer displays an error and disables zoom, rotation, and flipping. You can still switch images or close the viewer. The thumbnail’s `error` event only reports failures in the thumbnail itself.
+A: When the thumbnail uses `fallback`, the single-image preview and the gallery entry matching `src` use the same fallback. Other gallery entries keep their own URLs. If a gallery image fails to load, the viewer displays an error and disables zoom, rotation, and flipping. Switch to another image and back to retry, or close the viewer. The thumbnail’s `error` event only reports failures in the thumbnail itself.
 
 **Q: What happens if the `fallback` image also fails to load?**
 

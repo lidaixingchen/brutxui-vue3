@@ -5,7 +5,7 @@ description: 新粗野主义风格的图片组件，支持懒加载、备用图�
 
 # Image 图片
 
-新粗野主义风格的图片展示组件，支持 IntersectionObserver 懒加载、加载失败备用图、大图预览模态框（含放大/缩小/旋转/翻转/拖拽），以及粗边框硬阴影搭配斜线噪点的占位背景。
+用粗边框和硬阴影呈现图片。为网速较慢或图片失效的情况设置占位与备用图，启用预览后可用触摸、鼠标或键盘查看细节。
 
 ## 预览
 
@@ -21,95 +21,119 @@ description: 新粗野主义风格的图片组件，支持懒加载、备用图�
 
 ### 基础用法
 
-传入 `src` 和 `alt` 即可使用，通过 `fit` 控制图片填充模式：
+用 `alt` 描述图片内容。`fit="cover"` 填满画框，`fit="contain"` 保留整幅画面。图片默认适应父容器的宽度。
+
+示例使用 `/gallery/` 下的三幅插图。可以把文档项目的 `apps/docs/public/gallery/` 复制到应用的 `public/gallery/`，也可以换成自己的图片地址和说明。
 
 ```vue
-<script setup>
-import { Image } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Image } from 'brutx-ui-vue/image'
 </script>
 
 <template>
-    <Image src="/photo.jpg" alt="示例图片" fit="cover" class="w-64 h-48" />
+    <Image
+        src="/gallery/tram.webp"
+        alt="黄色电车驶过海边街道"
+        fit="contain"
+        class="block aspect-video h-auto max-w-sm"
+    />
 </template>
 ```
 
 ### 懒加载
 
-设置 `loading="lazy"` 后，图片进入视口时才加载。可在外层按素材比例预留空间，让下方内容在加载前后保持原位。示例使用 800 × 500 素材，对应 `aspect-8/5`。更换图片时请同步调整宽高比。
+设置 `loading="lazy"` 后，图片进入视口时才开始请求。按原图 1536 × 1024 的比例预留空间，可避免加载后下方内容跳动。
 
 ```vue
+<script setup lang="ts">
+import { Image } from 'brutx-ui-vue/image'
+</script>
+
 <template>
-    <div class="w-full aspect-8/5">
-        <Image src="/large-photo.jpg" alt="山间小径" loading="lazy" class="block" />
-    </div>
+    <Image
+        src="/gallery/lighthouse.webp"
+        alt="海浪拍打灯塔下的礁石"
+        loading="lazy"
+        class="block aspect-3/2 h-auto max-w-sm"
+    />
 </template>
 ```
 
 ### 备用图
 
-当主图加载失败时，自动切换到 `fallback` 指定的备用图片：
+下面的主图故意使用空的图片数据。主图加载失败后，组件会自动尝试 `fallback` 指定的图片。
 
 ```vue
+<script setup lang="ts">
+import { Image } from 'brutx-ui-vue/image'
+</script>
+
 <template>
     <Image
-        src="/broken-url.jpg"
-        alt="测试备用图"
-        fallback="/fallback.jpg"
-        class="w-64 h-48"
+        src="data:image/png;base64,"
+        fallback="/gallery/camp.webp"
+        alt="暮色中，橙色帐篷立在湖边"
+        class="block aspect-3/2 h-auto max-w-sm"
     />
 </template>
 ```
 
 ### 大图预览
 
-启用 `preview` 后，点击缩略图即可打开全屏预览。传入 `previewSrcList` 还能在多张图片之间切换。
+给每张缩略图传入同一组 `previewSrcList`。选择缩略图时，画廊会从相同 `src` 的图片打开。列表可混用地址字符串和 `{ src, alt }`，为每张图提供独立说明更方便辨认。
 
 ```vue
-<script setup>
-import { Image } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Image } from 'brutx-ui-vue/image'
 
-const images = ['/photo1.jpg', '/photo2.jpg', '/photo3.jpg']
+const prints = [
+    { src: '/gallery/tram.webp', alt: '海边街道上的黄色电车' },
+    { src: '/gallery/lighthouse.webp', alt: '礁石上的红白灯塔' },
+    { src: '/gallery/camp.webp', alt: '湖边的橙色帐篷' },
+]
 </script>
 
 <template>
-    <div class="flex gap-4">
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-4">
         <Image
-            v-for="img in images"
-            :key="img"
-            :src="img"
-            :alt="img"
-            :preview="true"
-            :preview-src-list="images"
-            class="w-32 h-32"
+            v-for="print in prints"
+            :key="print.src"
+            :src="print.src"
+            :alt="print.alt"
+            :preview-src-list="prints"
+            preview
+            class="block aspect-square h-auto"
         />
     </div>
 </template>
 ```
 
-预览模态框内支持以下操作：
-- 放大/缩小（通过工具栏按钮，倍率受 `zoomRate` 控制）
-- 向左/向右旋转 90°
-- 水平翻转
-- 用鼠标拖拽或单指滑动查看放大后超出预览框的区域。缩小后，能完整放入预览框的方向会自动居中。
-- `ArrowLeft` / `ArrowRight` 切换上/下一张
-- `Escape` 关闭预览
-- 设置 `hideOnClickModal` 为 `true` 可点击遮罩关闭
+- 使用工具栏缩放、左右旋转 90° 或水平翻转。`zoomRate` 控制每步倍率，缩放范围为 20% 至 1000%。
+- 放大后，拖动图片或按住 `Shift` 加方向键查看画框外的细节。点按倍率可重置缩放、旋转、翻转和位置。
+- 用左右方向键切图，每张图都从初始视角开始。按 `Escape` 关闭。设置 `hideOnClickModal` 还可点按遮罩关闭。
 
 ### 自定义占位和错误插槽
 
-通过 `placeholder` 和 `error` 插槽自定义加载中和加载失败的展示内容：
+`placeholder` 在加载中显示，`error` 在所有候选地址都失败后显示。自定义错误内容应保留原图的说明。
 
 ```vue
+<script setup lang="ts">
+import { Image } from 'brutx-ui-vue/image'
+
+const description = '湖边营地'
+const message = `${description} · 图片加载失败`
+</script>
+
 <template>
-    <Image src="/photo.jpg" alt="自定义插槽示例" class="w-64 h-48">
+    <Image src="data:image/png;base64," :alt="description" class="block h-44 max-w-sm">
         <template #placeholder>
-            <div class="absolute inset-0 flex items-center justify-center bg-brutal-muted">
-                <span class="font-bold">正在加载...</span>
+            <div role="status" class="grid size-full place-items-center bg-brutal-muted font-bold">
+                加载中…
             </div>
         </template>
         <template #error>
-            <div class="absolute inset-0 flex items-center justify-center bg-brutal-destructive/10">
-                <span class="text-brutal-destructive font-bold">图片加载失败</span>
+            <div role="img" :aria-label="message" class="grid size-full place-items-center bg-brutal-destructive p-3 text-center font-bold text-brutal-destructive-foreground">
+                {{ message }}
             </div>
         </template>
     </Image>
@@ -119,6 +143,7 @@ const images = ['/photo1.jpg', '/photo2.jpg', '/photo3.jpg']
 ## 数据类型
 
 ```ts
+type PreviewEntry = string | { src: string, alt?: string }
 type ImageFit = 'fill' | 'contain' | 'cover' | 'none' | 'scale-down'
 ```
 
@@ -139,15 +164,14 @@ type ImageFit = 'fill' | 'contain' | 'cover' | 'none' | 'scale-down'
 
 ## 可访问性
 
-- 可预览的缩略图提供独立按钮，按 `Tab` 到达后用 `Enter` 或空格键打开。预览中用左右方向键切换图片，按 `Escape` 关闭并回到原缩略图。如果原图已加载失败，焦点会回到图片容器。
-- **ARIA 属性**：预览模态框中的关闭、上一张、下一张按钮均带有 `aria-label` 属性；始终建议提供有意义的 `alt` 文本，以便屏幕阅读器和图片加载失败时使用
-- **焦点管理**：预览模态框使用 reka-ui 的 `FocusScope` 组件，启用 `trapped` 和 `loop` 模式，确保焦点不会逃逸到模态框之外
+- 按 `Tab` 聚焦缩略图，按 `Enter` 或空格键打开预览。焦点在预览操作中循环，关闭后回到原缩略图。若缩略图已加载失败，焦点会回到图片容器。
+- 每张图都应有与内容对应的替代文本。切图会播报位置和说明。放大或缩小到极限后，焦点仍停留在当前按钮上。
 
 ## 常见问题
 
 **Q: 设置 `loading="lazy"` 后图片不显示？**
 
-A: 懒加载依赖 IntersectionObserver，需要确保组件容器有确定的尺寸（通过 `class` 或父容器设定宽高）。如果容器尺寸为零，IntersectionObserver 不会触发回调。
+先确认画框已进入视口，再检查图片地址和实际尺寸。用 `aspect-3/2 h-auto` 预留比例，或给父容器设置明确的宽高。
 
 **Q: 点击预览后如何切换图片？**
 
@@ -155,7 +179,7 @@ A: 传入 `previewSrcList` 后，用左右箭头按钮或方向键循环切图�
 
 **Q: 预览中有图片加载失败怎么办？**
 
-A: 主图已切换到 `fallback` 时，单图预览和图库中对应 `src` 的那一项都会显示备用图。独立的预览地址仍按原列表加载。图库单项失败时，画框内提示加载失败，缩放、旋转和翻转暂停使用。仍可切换图片或关闭预览，缩略图的 `error` 事件只报告缩略图自身的加载结果。
+A: 主图已切换到 `fallback` 时，单图预览和图库中对应 `src` 的那一项都会显示备用图。独立的预览地址仍按原列表加载。图库单项失败时，画框内提示加载失败，缩放、旋转和翻转暂停使用。切换到其他图片后再切回即可重试，也可直接关闭预览。缩略图的 `error` 事件只报告缩略图自身的加载结果。
 
 **Q: `fallback` 图片也加载失败会怎样？**
 
