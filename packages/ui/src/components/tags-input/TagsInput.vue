@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { NativeFormFields } from '@/lib/native-form-fields'
 import { cn } from '@/lib/utils'
 import type { ElementLabelAttributes } from '@/lib/field-attributes'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { focusNativeFormControl } from '@/lib/native-form-focus'
 import { useLocale } from '@/composables/useLocale'
 import { useTagRemoval } from './tags-input-removal'
@@ -37,26 +38,39 @@ const classes = computed(() =>
         props.class
     )
 )
+
+function editor() {
+    const root = currentElement.value
+    return root?.querySelector<HTMLInputElement>('input[data-tags-input-control]:enabled')
+        ?? root?.querySelector<HTMLInputElement>('input:is(:not([type]),[type="text"],[type="search"]):not([data-hidden]):enabled')
+}
+
 function onProxyFocus(event: FocusEvent) {
     if (!(event.target instanceof HTMLInputElement)) return
     // asChild 允许提交字段与自定义根元素并列，编辑框始终从当前根内查找。
-    const root = currentElement.value
-    const input = root?.querySelector<HTMLElement>('input[data-tags-input-control]:not(:disabled)')
-        ?? root?.querySelector<HTMLElement>('input:is(:not([type]),[type="text"],[type="search"]):not([data-hidden]):not(:disabled)')
-    focusNativeFormControl(event.target, input ?? root)
+    focusNativeFormControl(event.target, editor() ?? currentElement.value)
 }
+
+function onFrameClick(event: MouseEvent) {
+    if (event.target !== event.currentTarget || props.disabled || event.defaultPrevented) return
+    editor()?.focus()
+}
+
+const groupAttrs = computed(() => ({
+    role: 'group',
+    'aria-label': resolvedAriaLabel.value,
+    'aria-disabled': props.disabled || undefined,
+    onClickCapture: trackClick,
+    onClick: onFrameClick,
+} satisfies NativeElementAttributes))
 </script>
 
 <template>
     <TagsInputRoot
         :ref="forwardRef"
         v-slot="{ modelValue: tags }"
-        v-bind="forwarded"
-        role="group"
+        v-bind="{ ...forwarded, ...groupAttrs }"
         :class="classes"
-        :aria-label="resolvedAriaLabel"
-        :aria-disabled="props.disabled || undefined"
-        @click.capture="trackClick"
     >
         <TagCollection><slot /></TagCollection>
         <NativeFormFields

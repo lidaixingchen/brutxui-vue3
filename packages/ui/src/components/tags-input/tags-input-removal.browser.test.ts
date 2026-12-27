@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { defineComponent, h, ref } from 'vue'
 import { mount } from '@/test/browser-mount'
+import Button from '../button/Button.vue'
 import TagsInput from './TagsInput.vue'
 import TagsInputInput from './TagsInputInput.vue'
 import TagsInputItem from './TagsInputItem.vue'
@@ -34,6 +35,36 @@ function mountTags(initial: string[], { reverse = false, locked = '' } = {}) {
     ])))
     return { input: page.getByRole('textbox'), buttons: page.getByRole('button'), tags, onRemoveTag }
 }
+
+describe('TagsInput 输入区域', () => {
+    it.each([true, false])('点外框的留白继续编辑，保留插槽操作的焦点（自定义外框 %s）', async asChild => {
+        const disabled = ref(false)
+        const nodes = () => [
+            h(TagsInputInput),
+            h(Button, { type: 'button' }, () => '选择分类'),
+        ]
+        mounted = mount(defineComponent(() => () => h(TagsInput, {
+            asChild, disabled: disabled.value, ariaLabel: '分类',
+        }, () => asChild ? h('section', nodes()) : nodes())))
+        const group = page.getByRole('group', { name: '分类' })
+        const input = page.getByRole('textbox')
+        const choose = page.getByRole('button', { name: '选择分类' })
+        const frame = group.element() as HTMLElement
+        const box = frame.getBoundingClientRect()
+        const field = input.element().getBoundingClientRect()
+        const point = { x: field.left - box.left + field.width / 2, y: frame.clientTop + 1 }
+        await userEvent.click(group, { position: point })
+        await expect.element(input).toHaveFocus()
+        await userEvent.keyboard('A')
+        await expect.element(input).toHaveValue('A')
+        await userEvent.click(choose)
+        await expect.element(choose).toHaveFocus()
+        disabled.value = true
+        await expect.element(input).toBeDisabled()
+        frame.click()
+        expect(document.activeElement).toBe(choose.element())
+    })
+})
 
 describe('TagsInput 选中标签与删除事件', () => {
     it('朗读删除动作、标签文字与禁用状态，移除后继续编辑', async () => {

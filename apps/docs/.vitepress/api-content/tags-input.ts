@@ -71,6 +71,7 @@ const content = {
         },
         TagsInputItemDelete: {
             props: {
+                ...elementLabelAttributes,
                 class: { zh: '追加到标签删除按钮的 CSS 类。', en: 'Additional CSS classes applied to the tag delete button.' },
                 ariaLabel: { zh: '删除按钮的无障碍名称；未提供时使用当前语言的默认删除文案。', en: 'The delete button’s accessible name. When omitted, the localized default delete text is used.' },
                 type: { zh: '设置原生按钮类型，默认 button 可避免在表单中误触发提交。', en: 'Sets the native button type. The default button value avoids accidental form submission.' },

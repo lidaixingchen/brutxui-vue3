@@ -1395,6 +1395,7 @@
     "lib": [
       "brutal-interaction-variants.ts",
       "field-attributes.ts",
+      "native-element-attributes.ts",
       "native-form-fields.ts",
       "native-form-focus.ts"
     ]

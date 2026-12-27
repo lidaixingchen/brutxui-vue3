@@ -5,13 +5,14 @@ import {
     injectTagsInputItemContext,
     useForwardProps,
 } from 'reka-ui'
-import { computed, useId } from 'vue'
+import { computed, useId, type ButtonHTMLAttributes } from 'vue'
 import { X } from '@lucide/vue'
+import type { ElementLabelAttributes } from '@/lib/field-attributes'
 import { cn } from '@/lib/utils'
 import { brutalPress, brutalVerticalPressTarget } from '@/lib/brutal-interaction-variants'
 import { useLocale } from '@/composables/useLocale'
 
-interface Props extends TagsInputItemDeleteProps {
+interface Props extends TagsInputItemDeleteProps, /* @vue-ignore */ ElementLabelAttributes {
     class?: string
     ariaLabel?: string
     type?: 'button' | 'submit' | 'reset'
@@ -43,6 +44,17 @@ const delegatedProps = computed(() => {
 
 const forwarded = useForwardProps(delegatedProps)
 
+function deleteAttrs(id: unknown) {
+    return {
+        id: actionId,
+        'aria-label': resolvedAriaLabel.value,
+        'aria-labelledby': !props.ariaLabel && item?.textId ? `${id ?? actionId} ${item.textId}` : undefined,
+        'aria-disabled': disabled.value,
+        disabled: disabled.value,
+        type: props.type,
+    } satisfies ButtonHTMLAttributes
+}
+
 const classes = computed(() =>
     cn(
         'size-6 shrink-0 flex items-center justify-center border-3 border-brutal bg-brutal-bg text-brutal-fg shadow-brutal-sm transition-all motion-reduce:transition-none hover:bg-brutal-destructive hover:text-brutal-destructive-foreground hover:-translate-y-0.5 rounded-brutal cursor-pointer',
@@ -56,13 +68,7 @@ const classes = computed(() =>
 
 <template>
     <TagsInputItemDeletePrimitive
-        v-bind="forwarded"
-        :id="actionId"
-        :aria-label="resolvedAriaLabel"
-        :aria-labelledby="!props.ariaLabel && item?.textId ? `${$attrs.id ?? actionId} ${item.textId}` : undefined"
-        :aria-disabled="disabled"
-        :disabled="disabled"
-        :type="type"
+        v-bind="{ ...forwarded, ...deleteAttrs($attrs.id) }"
         :class="classes"
     >
         <slot>
