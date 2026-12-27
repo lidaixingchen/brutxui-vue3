@@ -14,7 +14,7 @@ const wide = source.replace('160', '1280').replace('90', '720')
 const tall = source.replace('160', '720').replace('90', '1280')
 const unavailableImage = 'data:image/png;base64,'
 const previewScreens = [
-    { width: 320, height: 620, fontSize: 24 },
+    { width: 320, height: 620, fontSize: 28 },
     { width: 640, height: 320, fontSize: 18 },
 ]
 
@@ -132,6 +132,7 @@ it.each(previewScreens)('$width × $height 下完整露出图片与预览操作'
             await expect.element(preview).toBeVisible()
             const image = preview.element() as HTMLImageElement
             await image.decode()
+            expect(page.getByRole('dialog').getByRole('img').elements()).toEqual([image])
             const frame = canvas.getBoundingClientRect()
             const photo = image.getBoundingClientRect()
             expect(photo.width).toBeLessThanOrEqual(frame.width)
@@ -142,6 +143,13 @@ it.each(previewScreens)('$width × $height 下完整露出图片与预览操作'
                 expect(box.right).toBeLessThanOrEqual(width)
                 expect(box.top).toBeGreaterThanOrEqual(0)
                 expect(box.bottom).toBeLessThanOrEqual(height)
+                const icon = button.querySelector('svg')?.getBoundingClientRect()
+                if (icon) {
+                    expect(icon.left).toBeGreaterThanOrEqual(box.left)
+                    expect(icon.top).toBeGreaterThanOrEqual(box.top)
+                    expect(icon.right).toBeLessThanOrEqual(box.right)
+                    expect(icon.bottom).toBeLessThanOrEqual(box.bottom)
+                }
                 expect(box.left >= frame.right || box.right <= frame.left
                     || box.top >= frame.bottom || box.bottom <= frame.top).toBe(true)
             }
@@ -268,6 +276,112 @@ it('opens from the keyboard and returns focus to the original preview trigger', 
         await expect.element(lake).toHaveFocus()
     } finally {
         gallery.unmount()
+    }
+})
+
+it('缩略图按实际空间显示预览角标，紧凑时保留预览入口', async () => {
+    const size = ref('size-10')
+    const wrapper = mount({ setup: () => () => h(Image, { src: wide, preview: true, class: size.value }) })
+    try {
+        const trigger = page.getByRole('button', { name: '图片预览' })
+        const icon = () => trigger.element().querySelector('svg')
+        await expect.poll(() => icon()).toBeTruthy()
+        expect(icon()?.getClientRects()).toHaveLength(0)
+        size.value = 'w-full h-32'
+        await nextTick()
+        await expect.poll(() => icon()?.getClientRects()).toHaveLength(1)
+        size.value = 'w-full h-7'
+        await nextTick()
+        expect(icon()?.getClientRects()).toHaveLength(0)
+        await trigger.click()
+        await expect.element(page.getByRole('dialog')).toBeVisible()
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('缩放到上下限时保留键盘焦点和完整倍率，重置后恢复操作', async () => {
+    const zoomRate = 10
+    const wrapper = mount(Image, { props: { src: wide, preview: true, zoomRate } })
+    try {
+        await page.getByRole('button', { name: '图片预览' }).click()
+        const reset = page.getByTestId('image-viewer-reset')
+        for (const [action, percent] of [['zoom-in', '1000%'], ['zoom-out', '20%']] as const) {
+            const button = page.getByTestId('image-viewer-' + action)
+            await expect.element(button).toBeEnabled()
+            button.element().focus()
+            await userEvent.keyboard('{Enter}{Enter}')
+            await expect.element(button).toHaveFocus()
+            await expect.element(button).toHaveAttribute('aria-disabled', 'true')
+            await expect.element(reset).toHaveTextContent(percent)
+            const value = reset.element().querySelector('span')!
+            expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth)
+            expect(value.scrollHeight).toBeLessThanOrEqual(value.clientHeight)
+            await reset.click()
+            await expect.element(button).not.toHaveAttribute('aria-disabled')
+            await expect.element(reset).toHaveTextContent('100%')
+        }
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('小幅放大仍能完整显示时，图片保留原生手势', async () => {
+    const zoomRate = 1.01
+    const wrapper = mount(Image, { props: { src: source, preview: true, zoomRate } })
+    try {
+        await page.getByRole('button', { name: '图片预览' }).click()
+        await page.getByTestId('image-viewer-zoom-in').click()
+        await expect.element(page.getByTestId('image-viewer-reset')).toHaveTextContent('101%')
+        const image = page.getByTestId('image-viewer-img').element()
+        expect(image).not.toHaveClass('cursor-grab')
+        expect(image).not.toHaveClass('touch-none')
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('放大后可用组合键查看图片边缘，一键回到初始视图', async () => {
+    const zoomRate = 2
+    const onSwitch = vi.fn()
+    const wrapper = mount(Image, {
+        props: { src: wide, preview: true, previewSrcList: [wide, tall], zoomRate, onSwitch },
+    })
+    try {
+        await page.getByRole('button', { name: '图片预览' }).click()
+        const image = page.getByTestId('image-viewer-img').element() as HTMLImageElement
+        const canvas = page.getByTestId('image-viewer-canvas').element()
+        const zoom = page.getByTestId('image-viewer-zoom-in')
+        const reset = page.getByTestId('image-viewer-reset')
+        const transform = () => new DOMMatrixReadOnly(image.style.transform)
+        await expect.element(zoom).toBeEnabled()
+        expect(image).not.toHaveClass('cursor-grab')
+        await expect.element(reset).toHaveTextContent('100%')
+        await expect.element(reset).toHaveAttribute('aria-disabled', 'true')
+        await zoom.click()
+        await expect.element(reset).toHaveTextContent('200%')
+        await expect.element(reset).toHaveAccessibleName('重置视图，当前缩放 200%')
+        await userEvent.keyboard('{Shift>}{ArrowRight}{ArrowDown}{/Shift}')
+        expect(transform().m41).toBeLessThan(0)
+        expect(transform().m42).toBeLessThan(0)
+        const dx = (image.offsetWidth * zoomRate - canvas.clientWidth) / 2
+        const dy = (image.offsetHeight * zoomRate - canvas.clientHeight) / 2
+        await userEvent.keyboard('{Shift>}{ArrowRight}{ArrowRight}{ArrowDown}{ArrowDown}{/Shift}')
+        expect(transform().m41).toBeCloseTo(-dx)
+        expect(transform().m42).toBeCloseTo(-dy)
+        expect(onSwitch).not.toHaveBeenCalled()
+
+        await page.getByTestId('image-viewer-rotate-right').click()
+        await page.getByTestId('image-viewer-flip').click()
+        reset.element().focus()
+        await userEvent.keyboard('{Enter}')
+        await expect.element(reset).toHaveFocus()
+        await expect.element(reset).toHaveTextContent('100%')
+        expect(transform().isIdentity).toBe(true)
+        await userEvent.keyboard('{ArrowRight}')
+        expect(onSwitch).toHaveBeenCalledExactlyOnceWith(1)
+    } finally {
+        wrapper.unmount()
     }
 })
 

@@ -428,6 +428,7 @@ export const en: Locale = {
         next: 'Next',
         zoomIn: 'Zoom in',
         zoomOut: 'Zoom out',
+        resetView: 'Reset view, current zoom {percent}%',
         rotateLeft: 'Rotate left',
         rotateRight: 'Rotate right',
         flip: 'Flip horizontally',

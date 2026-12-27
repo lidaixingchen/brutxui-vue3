@@ -22,6 +22,9 @@ const DEFAULT_ZOOM_RATE = 1.2
 const MIN_SCALE = 0.2
 const MAX_SCALE = 10
 const QUARTER_TURN = 90
+const FULL_TURN = QUARTER_TURN * 4
+const PERCENT_SCALE = 100
+const PAN_STEPS_PER_VIEW = 4
 
 interface ImagePreviewItem {
     src: string
@@ -92,6 +95,13 @@ const isFlipped = ref(false)
 const offset = ref({ x: 0, y: 0 })
 
 const isDragging = ref(false)
+const panBounds = shallowRef({ x: 0, y: 0 })
+const canPan = computed(() => panBounds.value.x > 0 || panBounds.value.y > 0)
+const zoomPercent = computed(() => Math.round(scale.value * PERCENT_SCALE))
+const resetLabel = computed(() => t('image.resetView', { percent: zoomPercent.value }))
+const atInitialView = computed(() => scale.value === DEFAULT_SCALE && !isFlipped.value
+    && rotate.value % FULL_TURN === 0 && !offset.value.x && !offset.value.y
+)
 const { start: beginDrag, stop: endDrag } = createPointerGesture()
 
 const { imageAttrs, hasError, isLoading, currentSrc } = useImageRequest(imageRef, () => props.src, {
@@ -113,7 +123,11 @@ const imageStyle = computed(() => {
 
 function measurePreview() {
     const image = previewImageRef.value
-    if (image) previewSize.value = { width: image.offsetWidth, height: image.offsetHeight }
+    if (!image) return
+    const { offsetWidth: width, offsetHeight: height } = image
+    if (previewSize.value?.width !== width || previewSize.value.height !== height) {
+        previewSize.value = { width, height }
+    }
 }
 
 const previewCanvasStyle = computed(() => {
@@ -133,13 +147,14 @@ const previewImageStyle = computed(() => {
 
 const previewImageClasses = computed(() =>
     cn(
-        'shrink-0 select-none touch-none',
+        'shrink-0 select-none',
+        canPan.value && 'touch-none cursor-grab',
         isSideways.value
             ? 'max-w-(--viewer-height) max-h-(--viewer-width)'
             : 'max-w-(--viewer-width) max-h-(--viewer-height)',
         isDragging.value
             ? 'cursor-grabbing'
-            : 'cursor-grab transition-transform duration-100 ease-out motion-reduce:transition-none',
+            : 'transition-transform duration-100 ease-out motion-reduce:transition-none',
     ),
 )
 
@@ -179,6 +194,7 @@ const zoomStep = computed(() =>
 
 // 重置变换状态
 const resetTransform = () => {
+    endDrag()
     scale.value = DEFAULT_SCALE
     rotate.value = 0
     isFlipped.value = false
@@ -196,10 +212,7 @@ watch(
 )
 
 // 用户切图、父级调整索引和替换原图都从当前图片的初始视角开始。
-watch([showViewer, currentIndex, currentPreviewSrc], () => {
-    endDrag()
-    resetTransform()
-})
+watch([showViewer, currentIndex, currentPreviewSrc], resetTransform)
 
 watch([showViewer, currentPreviewSrc], () => { previewSize.value = undefined })
 watch(toolsDisabled, (disabled) => {
@@ -278,27 +291,35 @@ const flipHorizontal = () => {
 }
 
 function constrainOffset(x: number, y: number) {
-    const image = previewImageRef.value
-    const canvas = image?.parentElement
-    if (!image || !canvas) return { x: 0, y: 0 }
-    const width = isSideways.value ? image.offsetHeight : image.offsetWidth
-    const height = isSideways.value ? image.offsetWidth : image.offsetHeight
-    const maxX = Math.max(0, (width * scale.value - canvas.clientWidth) / 2)
-    const maxY = Math.max(0, (height * scale.value - canvas.clientHeight) / 2)
+    const { x: maxX, y: maxY } = panBounds.value
     return {
         x: Math.min(maxX, Math.max(-maxX, x)),
         y: Math.min(maxY, Math.max(-maxY, y)),
     }
 }
 
-function constrainCurrentOffset() {
+function updatePanBounds() {
+    endDrag()
+    const size = previewSize.value
+    const canvas = previewImageRef.value?.parentElement
+    if (!canvas || !size || scale.value <= DEFAULT_SCALE) {
+        panBounds.value = { x: 0, y: 0 }
+    } else {
+        // 预览框有内边距，放大后仍能完整放入的图片无需接管拖动手势。
+        const width = isSideways.value ? size.height : size.width
+        const height = isSideways.value ? size.width : size.height
+        panBounds.value = {
+            x: Math.max(0, (width * scale.value - canvas.clientWidth) / 2),
+            y: Math.max(0, (height * scale.value - canvas.clientHeight) / 2),
+        }
+    }
     const current = offset.value
     const next = constrainOffset(current.x, current.y)
     if (next.x !== current.x || next.y !== current.y) offset.value = next
 }
 
 watch([isSideways, previewLoading], measurePreview, { flush: 'post' })
-watch([scale, rotate, previewSize], constrainCurrentOffset, { flush: 'post' })
+watch([scale, rotate, isFlipped, previewSize], updatePanBounds, { flush: 'post' })
 
 watch(previewImageRef, (image, _, onCleanup) => {
     const Observer = getResizeObserverCtor()
@@ -311,7 +332,7 @@ watch(previewImageRef, (image, _, onCleanup) => {
 
 function handleDragStart(event: PointerEvent) {
     const image = previewImageRef.value
-    if (!image) return
+    if (!image || !canPan.value) return
     const startX = event.clientX - offset.value.x
     const startY = event.clientY - offset.value.y
     const started = beginDrag(image.ownerDocument, event, (next) => {
@@ -320,9 +341,27 @@ function handleDragStart(event: PointerEvent) {
     if (started) isDragging.value = true
 }
 
+function panPreview(event: KeyboardEvent) {
+    const canvas = previewImageRef.value?.parentElement
+    if (!canvas || !canPan.value || toolsDisabled.value || isDragging.value) return
+
+    // 方向键控制观察窗口，图片沿相反方向平移。
+    let { x, y } = offset.value
+    switch (event.key) {
+        case 'ArrowLeft': x += canvas.clientWidth / PAN_STEPS_PER_VIEW; break
+        case 'ArrowRight': x -= canvas.clientWidth / PAN_STEPS_PER_VIEW; break
+        case 'ArrowUp': y += canvas.clientHeight / PAN_STEPS_PER_VIEW; break
+        case 'ArrowDown': y -= canvas.clientHeight / PAN_STEPS_PER_VIEW; break
+        default: return
+    }
+    event.preventDefault()
+    offset.value = constrainOffset(x, y)
+}
+
 function handleKeyDown(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
-    if (event.shiftKey || previewCount.value < 2) return
+    if (event.shiftKey) return panPreview(event)
+    if (previewCount.value < 2) return
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault()
         switchImage(event.key === 'ArrowLeft' ? -1 : 1)
@@ -411,6 +450,11 @@ const viewerAttrs = computed(() => ({
     onKeydown: handleKeyDown,
 }) satisfies NativeElementAttributes)
 
+const toolClasses = computed(() => cn(
+    'aspect-square h-auto w-10 max-w-full bg-brutal-muted text-brutal-fg hover:bg-brutal-muted/80',
+    'aria-disabled:opacity-50 aria-disabled:pointer-events-none',
+))
+
 const rootClasses = computed(() =>
     cn(
         'relative inline-block h-full w-full min-w-0 max-w-full overflow-hidden border-3 border-brutal bg-brutal-bg rounded-brutal shadow-brutal',
@@ -441,11 +485,19 @@ const rootClasses = computed(() =>
             type="button"
             variant="ghost"
             size="icon"
-            class="absolute inset-0 h-full w-full cursor-pointer rounded-none border-0 p-0 hover:bg-transparent focus-visible:ring-inset"
+            class="absolute inset-0 h-full w-full cursor-zoom-in rounded-none border-0 p-0 hover:bg-transparent focus-visible:ring-inset [container-type:size]"
             :aria-label="previewTriggerLabel"
             aria-haspopup="dialog"
             @click="handlePreview"
-        />
+        >
+            <span
+                v-if="!isLoading"
+                class="image-preview-icon pointer-events-none absolute end-2 bottom-2 size-8 items-center justify-center border-2 border-brutal bg-brutal-accent text-brutal-accent-foreground shadow-brutal-sm"
+                aria-hidden="true"
+            >
+                <ZoomIn class="size-5 stroke-[2.5]" />
+            </span>
+        </Button>
 
         <slot v-if="isLoading" name="placeholder">
             <ImageFeedback state="loading" :label="t('image.loading')" />
@@ -463,7 +515,7 @@ const rootClasses = computed(() =>
                 :style="{ zIndex: Z_INDEX.IMAGE_PREVIEW_OVERLAY }"
             />
             <DialogContent
-                class="fixed inset-0 grid grid-cols-[var(--viewer-control)_var(--viewer-control)_minmax(0,1fr)_var(--viewer-control)] grid-rows-[auto_minmax(0,1fr)_auto] landscape:grid-cols-[minmax(var(--viewer-control),max-content)_minmax(0,1fr)_var(--viewer-control)] place-items-center gap-2 p-3 select-none [--viewer-control:min(calc(var(--spacing)*10),12.5vw)]"
+                class="fixed inset-0 grid grid-cols-[var(--viewer-control)_var(--viewer-control)_minmax(0,1fr)_var(--viewer-control)] grid-rows-[auto_minmax(0,1fr)_auto] landscape:grid-cols-[minmax(var(--viewer-control),max-content)_minmax(0,1fr)_var(--viewer-control)] place-items-center gap-2 p-3 select-none [--viewer-control:min(calc(var(--spacing)*10),12.5vw)] [--viewer-icon:calc(var(--viewer-control)*3/5)]"
                 :style="{ zIndex: Z_INDEX.IMAGE_PREVIEW_OVERLAY }"
                 v-bind="viewerAttrs"
                 @close-auto-focus="restorePreviewFocus"
@@ -481,7 +533,7 @@ const rootClasses = computed(() =>
                     v-bind="{ 'data-testid': 'image-viewer-close' }"
                     @click="closeViewer"
                 >
-                    <X class="w-6 h-6 stroke-[3]" />
+                    <X class="size-(--viewer-icon) stroke-[3]" aria-hidden="true" />
                 </Button>
 
                 <!-- 切换上一张 -->
@@ -509,7 +561,7 @@ const rootClasses = computed(() =>
                     v-bind="{ 'data-testid': 'image-viewer-prev' }"
                     @click="prevImage"
                 >
-                    <ChevronLeft class="w-6 h-6 stroke-[3]" />
+                    <ChevronLeft class="size-(--viewer-icon) stroke-[3]" aria-hidden="true" />
                 </Button>
 
                 <!-- 切换下一张 -->
@@ -524,7 +576,7 @@ const rootClasses = computed(() =>
                     v-bind="{ 'data-testid': 'image-viewer-next' }"
                     @click="nextImage"
                 >
-                    <ChevronRight class="w-6 h-6 stroke-[3]" />
+                    <ChevronRight class="size-(--viewer-icon) stroke-[3]" aria-hidden="true" />
                 </Button>
 
                 <!-- 图片展示区域 -->
@@ -566,71 +618,105 @@ const rootClasses = computed(() =>
                 <!-- 工具栏 -->
                 <div
                     ref="previewTools"
-                    class="col-span-full row-start-3 grid min-w-0 max-w-full grid-cols-5 gap-2 p-2 sm:gap-3 sm:px-4 bg-brutal-bg border-3 border-brutal rounded-brutal shadow-brutal"
+                    class="col-span-full row-start-3 grid min-w-0 max-w-full grid-cols-[repeat(2,minmax(0,1fr))_auto_repeat(3,minmax(0,1fr))] items-center gap-1.5 p-1.5 sm:gap-3 sm:px-4 sm:py-2 bg-brutal-bg border-3 border-brutal rounded-brutal shadow-brutal"
                     :style="{ zIndex: Z_INDEX.IMAGE_PREVIEW_CONTROL }"
                 >
                     <!-- 缩小 -->
                     <Button
                         variant="default"
                         size="icon"
-                        class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
+                        :class="toolClasses"
                         :disabled="toolsDisabled"
+                        :title="t('image.zoomOut')"
+                        :aria-disabled="scale <= MIN_SCALE || undefined"
                         :aria-label="t('image.zoomOut')"
                         v-bind="{ 'data-testid': 'image-viewer-zoom-out' }"
                         @click="zoomOut"
                     >
-                        <ZoomOut class="w-5 h-5 stroke-[2.5]" />
+                        <ZoomOut class="size-5 max-h-full max-w-full stroke-[2.5]" aria-hidden="true" />
                     </Button>
                     <!-- 放大 -->
                     <Button
                         variant="default"
                         size="icon"
-                        class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
+                        :class="toolClasses"
                         :disabled="toolsDisabled"
+                        :title="t('image.zoomIn')"
+                        :aria-disabled="scale >= MAX_SCALE || undefined"
                         :aria-label="t('image.zoomIn')"
                         v-bind="{ 'data-testid': 'image-viewer-zoom-in' }"
                         @click="zoomIn"
                     >
-                        <ZoomIn class="w-5 h-5 stroke-[2.5]" />
+                        <ZoomIn class="size-5 max-h-full max-w-full stroke-[2.5]" aria-hidden="true" />
+                    </Button>
+                    <Button
+                        variant="accent"
+                        size="icon"
+                        class="h-full w-auto min-w-0 px-1 font-mono text-[length:min(var(--text-sm),var(--viewer-control)/3)] tracking-normal tabular-nums aria-disabled:pointer-events-none aria-disabled:bg-brutal-bg aria-disabled:text-brutal-fg aria-disabled:shadow-none"
+                        :disabled="toolsDisabled"
+                        :aria-disabled="atInitialView || undefined"
+                        :aria-label="resetLabel"
+                        :title="resetLabel"
+                        v-bind="{ 'data-testid': 'image-viewer-reset' }"
+                        @click="resetTransform"
+                    >
+                        <span class="w-[5ch] text-center" aria-live="polite" aria-atomic="true">{{ zoomPercent }}%</span>
                     </Button>
                     <!-- 左旋 -->
                     <Button
                         variant="default"
                         size="icon"
-                        class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
+                        :class="toolClasses"
                         :disabled="toolsDisabled"
+                        :title="t('image.rotateLeft')"
                         :aria-label="t('image.rotateLeft')"
                         v-bind="{ 'data-testid': 'image-viewer-rotate-left' }"
                         @click="rotateLeft"
                     >
-                        <RotateCcw class="w-5 h-5 stroke-[2.5]" />
+                        <RotateCcw class="size-5 max-h-full max-w-full stroke-[2.5]" aria-hidden="true" />
                     </Button>
                     <!-- 右旋 -->
                     <Button
                         variant="default"
                         size="icon"
-                        class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
+                        :class="toolClasses"
                         :disabled="toolsDisabled"
+                        :title="t('image.rotateRight')"
                         :aria-label="t('image.rotateRight')"
                         v-bind="{ 'data-testid': 'image-viewer-rotate-right' }"
                         @click="rotateRight"
                     >
-                        <RotateCw class="w-5 h-5 stroke-[2.5]" />
+                        <RotateCw class="size-5 max-h-full max-w-full stroke-[2.5]" aria-hidden="true" />
                     </Button>
                     <!-- 翻转 -->
                     <Button
                         variant="default"
                         size="icon"
-                        class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
+                        :class="toolClasses"
                         :disabled="toolsDisabled"
+                        :title="t('image.flip')"
+                        :pressed="isFlipped"
                         :aria-label="t('image.flip')"
                         v-bind="{ 'data-testid': 'image-viewer-flip' }"
                         @click="flipHorizontal"
                     >
-                        <FlipHorizontal class="w-5 h-5 stroke-[2.5]" />
+                        <FlipHorizontal class="size-5 max-h-full max-w-full stroke-[2.5]" aria-hidden="true" />
                     </Button>
                 </div>
             </DialogContent>
         </DialogPortal>
     </DialogRoot>
 </template>
+
+<style scoped>
+.image-preview-icon {
+    display: none;
+}
+
+/* 图标与阴影只占用缩略图的角落，紧凑图片保留完整画面。 */
+@container (min-width: 7rem) and (min-height: 5rem) {
+    .image-preview-icon {
+        display: flex;
+    }
+}
+</style>

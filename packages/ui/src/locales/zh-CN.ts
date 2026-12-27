@@ -428,6 +428,7 @@ export const zhCN: Locale = {
         next: '下一张',
         zoomIn: '放大',
         zoomOut: '缩小',
+        resetView: '重置视图，当前缩放 {percent}%',
         rotateLeft: '向左旋转',
         rotateRight: '向右旋转',
         flip: '左右翻转',

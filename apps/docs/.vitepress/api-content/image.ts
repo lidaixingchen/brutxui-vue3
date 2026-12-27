@@ -17,7 +17,7 @@ const content = {
                 initialIndex: { zh: '从 0 开始的预览位置，限于列表范围。打开时优先匹配主图。切换位置或替换当前地址时恢复初始视角。', en: 'A zero-based index clamped to the list. Opening prefers an entry matching src. Changing the index or the current URL resets the view.' },
                 hideOnClickModal: { zh: '启用后，点击预览遮罩关闭预览；关闭时焦点会归还到打开预览前的元素。', en: 'When enabled, clicking the preview backdrop closes the viewer and returns focus to the element that opened it.' },
                 zoomRate: { zh: '每次缩放的倍率，需为大于 1 的有限数值。无效值使用默认倍率 1.2。', en: 'The multiplier for each zoom step. Values must be finite and greater than one. Invalid values use 1.2.' },
-                preview: { zh: '启用图片预览器及其缩放、鼠标或单指平移和多图切换交互。', en: 'Enables the image viewer with zoom, mouse or single-finger panning, and multi-image navigation.' },
+                preview: { zh: '打开带缩放、旋转和切图功能的预览。放大后可拖动或按 Shift 加方向键平移。点按倍率可重置视图。', en: 'Enables preview with zoom, rotation and navigation. Drag or use Shift with the arrow keys to pan after zooming in. Press the zoom percentage to reset the view.' },
                 fallback: { zh: '主图加载失败后尝试的备用图片 URL。主图与备用图指向同一 URL 时共用加载结果。主图失败后更换备用 URL 会加载新的备用图。', en: 'A fallback image URL used after the primary image fails. The primary and fallback share a load result when both resolve to the same URL. Changing the fallback URL after the primary fails loads the new fallback.' },
                 loading: { zh: '选择 eager 立即加载或 lazy 在元素接近视口时通过 IntersectionObserver 延迟加载。', en: 'Selects eager loading or lazy loading, which uses IntersectionObserver to defer loading until the image approaches the viewport.' },
             },

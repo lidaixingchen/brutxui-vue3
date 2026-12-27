@@ -501,6 +501,7 @@ export interface ImageLocale {
     next: string
     zoomIn: string
     zoomOut: string
+    resetView?: string
     rotateLeft: string
     rotateRight: string
     flip: string
