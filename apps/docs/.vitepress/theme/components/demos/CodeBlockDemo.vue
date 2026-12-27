@@ -1,91 +1,66 @@
 <script setup lang="ts">
-import { CodeBlock } from 'brutx-ui-vue/code-block'
+import { computed, ref, useId } from 'vue'
+import { CodeBlock, Label, RadioGroup, RadioGroupItem, Switch } from 'brutx-ui-vue'
+import DemoField from '@/theme/components/DemoField.vue'
+import { useI18n } from '@/theme/lib/i18n'
 
-const jsCode = `const greeting = "Hello Brutalist Design!";
-console.log(greeting);
-
-function sum(a, b) {
-    return a + b;
-}`
-
-const tsCode = `interface User {
-    id: number
-    name: string
-    email: string
+const { text } = useI18n()
+const languageId = useId()
+const showNumbers = ref(true)
+const PREVIEW_LINES = 5
+const formats = {
+    javascript: { label: 'JavaScript', filename: 'print.js' },
+    typescript: { label: 'TypeScript', filename: 'print.ts' },
+    python: { label: 'Python', filename: 'print.py' },
 }
+const language = ref<keyof typeof formats>('javascript')
+const code = computed(() => {
+    const jobs = [
+        text('海报', 'Poster'),
+        text('小册子', 'Zine'),
+        text('贴纸', 'Sticker'),
+    ]
+    const queue = `[
+    '${jobs.join("',\n    '")}',
+]`
 
-async function fetchUser(id: number): Promise<User> {
-    const response = await fetch(\`/api/users/\${id}\`)
-    return response.json()
+    if (language.value === 'python') {
+        return `queue = ${queue}
+
+for job in queue:
+    print(job)`
+    }
+    const type = language.value === 'typescript' ? ': string[]' : ''
+    return `const queue${type} = ${queue}
+
+for (const job of queue) {
+    console.log(job)
 }`
-
-const pythonCode = `def fibonacci(n: int) -> list[int]:
-    """Generate Fibonacci sequence up to n terms."""
-    if n <= 0:
-        return []
-    elif n == 1:
-        return [0]
-
-    sequence = [0, 1]
-    for _ in range(2, n):
-        sequence.append(sequence[-1] + sequence[-2])
-    return sequence
-
-# Print first 10 Fibonacci numbers
-print(fibonacci(10))`
-
-const longCode = `function quickSort(arr) {
-    if (arr.length <= 1) return arr
-    const pivot = arr[0]
-    const left = arr.slice(1).filter(x => x < pivot)
-    const right = arr.slice(1).filter(x => x >= pivot)
-    return [...quickSort(left), pivot, ...quickSort(right)]
-}
-
-const sorted = quickSort([3, 1, 4, 1, 5, 9, 2, 6])
-console.log(sorted)`
+})
 </script>
 
 <template>
-    <div class="flex flex-col gap-8 w-full max-w-[560px]">
-        <div>
-            <p class="text-sm font-bold mb-2">JavaScript + 行号</p>
-            <CodeBlock
-                :code="jsCode"
-                language="javascript"
-                filename="app.js"
-                show-line-numbers
-            />
+    <div class="mx-auto w-full min-w-0 max-w-xl space-y-4 wrap-anywhere">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <div class="min-w-0 space-y-1">
+                <p :id="languageId" class="text-sm font-bold">{{ text('编程语言', 'Language') }}</p>
+                <RadioGroup v-model="language" orientation="horizontal" :aria-labelledby="languageId" class="flex flex-wrap gap-x-3 gap-y-2">
+                    <div v-for="(format, value) in formats" :key="value" class="flex items-center gap-1">
+                        <RadioGroupItem :id="`${languageId}-${value}`" :value="value" />
+                        <Label :for="`${languageId}-${value}`">{{ format.label }}</Label>
+                    </div>
+                </RadioGroup>
+            </div>
+            <DemoField v-slot="{ id }" inline :label="text('显示行号', 'Line numbers')">
+                <Switch :id="id" v-model="showNumbers" size="sm" />
+            </DemoField>
         </div>
-
-        <div>
-            <p class="text-sm font-bold mb-2">TypeScript</p>
-            <CodeBlock
-                :code="tsCode"
-                language="typescript"
-                filename="user.ts"
-            />
-        </div>
-
-        <div>
-            <p class="text-sm font-bold mb-2">Python + 行号</p>
-            <CodeBlock
-                :code="pythonCode"
-                language="python"
-                filename="fibonacci.py"
-                show-line-numbers
-            />
-        </div>
-
-        <div>
-            <p class="text-sm font-bold mb-2">折叠与展开（maxLines）</p>
-            <CodeBlock
-                :code="longCode"
-                language="javascript"
-                filename="quicksort.js"
-                :max-lines="6"
-                show-line-numbers
-            />
-        </div>
+        <CodeBlock
+            :code="code"
+            :language="language"
+            :filename="formats[language].filename"
+            :max-lines="PREVIEW_LINES"
+            :show-line-numbers="showNumbers"
+        />
     </div>
 </template>
