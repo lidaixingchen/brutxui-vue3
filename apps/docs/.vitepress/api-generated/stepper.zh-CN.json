@@ -29,7 +29,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": true,
@@ -53,7 +53,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 27
+            "line": 28
           },
           "origin": "declared",
           "required": true,
@@ -80,7 +80,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 28
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -117,7 +117,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 29
+            "line": 30
           },
           "origin": "declared",
           "required": false,
@@ -154,7 +154,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 30
+            "line": 31
           },
           "origin": "declared",
           "required": false,
@@ -189,7 +189,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 31
+            "line": 32
           },
           "origin": "declared",
           "required": false,
@@ -209,19 +209,19 @@
           }
         },
         {
-          "id": "api-component_3Astepper_2FStepper-props-class",
-          "name": "class",
+          "id": "api-component_3Astepper_2FStepper-props-ariaLabel",
+          "name": "ariaLabel",
           "kind": "props",
           "type": {
             "text": "string | undefined",
             "literals": [],
             "references": []
           },
-          "description": "追加到步骤条根容器的 CSS 类。",
+          "description": "为步骤列表命名，方便区分页面中的多个流程。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 32
+            "line": 33
           },
           "origin": "declared",
           "required": false,
@@ -237,6 +237,194 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Astepper_2FStepper-props-ariaLabelledby",
+          "name": "ariaLabelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "关联页面上的流程标题，优先于 ariaLabel。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/stepper/Stepper.vue",
+            "line": 34
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/stepper/Stepper.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Astepper_2FStepper-props-ariaDescribedby",
+          "name": "ariaDescribedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "关联步骤列表的补充说明，多个 ID 用空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/stepper/Stepper.vue",
+            "line": 35
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/stepper/Stepper.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Astepper_2FStepper-props-class",
+          "name": "class",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "追加到步骤条根容器的 CSS 类。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/stepper/Stepper.vue",
+            "line": 36
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/stepper/Stepper.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Astepper_2FStepper-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "根元素的 DOM ID，用于标签关联、选择器和页面定位。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/stepper/Stepper.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Astepper_2FStepper-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用为根元素提供补充描述的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/stepper/Stepper.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Astepper_2FStepper-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/stepper/Stepper.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Astepper_2FStepper-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用提供根元素无障碍名称的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/stepper/Stepper.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },
@@ -287,7 +475,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 81
+            "line": 89
           },
           "origin": "declared",
           "nullable": false,
@@ -306,7 +494,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 82
+            "line": 90
           },
           "origin": "declared",
           "nullable": false,
@@ -325,7 +513,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 83
+            "line": 91
           },
           "origin": "declared",
           "nullable": false,
@@ -344,7 +532,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 84
+            "line": 92
           },
           "origin": "declared",
           "nullable": false,
@@ -363,7 +551,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 85
+            "line": 93
           },
           "origin": "declared",
           "nullable": false,
@@ -385,7 +573,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 86
+            "line": 94
           },
           "origin": "declared",
           "nullable": false,
@@ -407,7 +595,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 87
+            "line": 95
           },
           "origin": "declared",
           "nullable": false,
@@ -426,7 +614,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 302
+            "line": 359
           },
           "origin": "supplement"
         }

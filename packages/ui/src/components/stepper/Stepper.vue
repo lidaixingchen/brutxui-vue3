@@ -2,6 +2,7 @@
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import { Check } from '@lucide/vue';
 import { cancelAnimationFrame, getComputedStyle, getResizeObserverCtor, requestAnimationFrame } from '@/lib/env';
+import { resolveFieldName, type ElementLabelAttributes } from '@/lib/field-attributes';
 import { clampStepIndex, isStepIndex } from '@/lib/step-index';
 import { revealHorizontalItem } from '@/lib/horizontal-visibility';
 import { revealKeyboardFocus } from '@/lib/focus-visibility';
@@ -22,13 +23,16 @@ const MIN_VERTICAL_CONNECTOR_HEIGHT = '2rem'
 const STEPPER_ROOT_SELECTOR = '[data-stepper-root]'
 const STEP_BUTTON_SELECTOR = 'button[data-step-button]'
 
-interface StepperProps {
+interface StepperProps extends /* @vue-ignore */ ElementLabelAttributes {
     steps: StepperStep[];
     modelValue: number; // 0-indexed current step
     orientation?: 'horizontal' | 'vertical';
     size?: NonNullable<StepperDotVariantProps['size']>;
     variant?: NonNullable<StepperDotVariantProps['variant']>;
     clickable?: boolean;
+    ariaLabel?: string;
+    ariaLabelledby?: string;
+    ariaDescribedby?: string;
     class?: string;
 }
 
@@ -37,10 +41,14 @@ const props = withDefaults(defineProps<StepperProps>(), {
     size: 'default',
     variant: 'default',
     clickable: true,
+    ariaLabel: undefined,
+    ariaLabelledby: undefined,
+    ariaDescribedby: undefined,
     class: undefined,
 });
 
 const { t } = useLocale();
+const listName = computed(() => resolveFieldName(props, t('stepper.progressSteps')))
 
 const emit = defineEmits<{
     'update:modelValue': [step: number];
@@ -217,7 +225,7 @@ const trackClass = computed(() =>
     cn(
         props.orientation === 'horizontal'
             ? 'flex w-full min-w-0 items-start overflow-x-auto snap-x snap-mandatory scroll-my-1 py-1 scrollbar-brutal'
-            : 'contents',
+            : 'flex min-w-0 flex-col gap-[inherit]',
         !props.clickable && overflowing.value && FOCUS_RING_CLASSES
     )
 )
@@ -272,14 +280,14 @@ const connectorClasses = computed(() =>
 <template>
     <div
         :class="rootClass"
-        role="list"
-        data-stepper-root
-        :aria-label="t('stepper.progressSteps')"
+        v-bind="{ 'data-stepper-root': '' }"
         @keydown="handleStepKeydown"
     >
         <div
             ref="stepList"
-            data-step-track
+            role="list"
+            v-bind="{ ...listName, 'data-step-track': '' }"
+            :aria-describedby="ariaDescribedby"
             :class="trackClass"
             :tabindex="overflowing ? (clickable ? -1 : 0) : undefined"
             @focus="revealKeyboardFocus"
@@ -298,13 +306,13 @@ const connectorClasses = computed(() =>
                     <button
                         :class="triggerClasses"
                         type="button"
-                        data-step-button
+                        v-bind="{ 'data-step-button': '' }"
                         :disabled="!clickable"
                         :aria-label="t('stepper.step', { index: index + 1, title: step.title })"
                         @focus="onStepFocus($event, index)"
                         @click="clickStep(index)"
                     >
-                        <span :class="dotClasses[index]" :data-step-dot="stepStates[index]" aria-hidden="true">
+                        <span :class="dotClasses[index]" v-bind="{ 'data-step-dot': stepStates[index] }" aria-hidden="true">
                             <Check v-if="stepStates[index] === 'completed'" class="w-4 h-4" />
                             <span v-else>{{ index + 1 }}</span>
                         </span>
@@ -315,7 +323,7 @@ const connectorClasses = computed(() =>
                         :class="connectorClasses[index]"
                         :style="orientation === 'vertical' ? { minHeight: MIN_VERTICAL_CONNECTOR_HEIGHT } : undefined"
                         aria-hidden="true"
-                        data-step-connector
+                        v-bind="{ 'data-step-connector': '' }"
                     />
                 </div>
 

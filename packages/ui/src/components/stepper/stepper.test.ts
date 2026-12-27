@@ -32,27 +32,31 @@ describe('Stepper', () => {
         expect(wrapper.text()).toContain('Confirm')
     })
 
-    it('has role="list" and aria-label', () => {
+    it.each(['horizontal', 'vertical'] as const)('%s 列表直接包含所有步骤', orientation => {
         const wrapper = mount(Stepper, {
-            props: { steps, modelValue: 0 },
+            props: { steps, modelValue: 0, orientation },
             global: { provide: localeProvide },
         })
-        expect(wrapper.attributes('role')).toBe('list')
-        expect(wrapper.attributes('aria-label')).toBe('Progress steps')
+        const list = wrapper.get('[role="list"]')
+        expect(list.attributes('aria-label')).toBe('Progress steps')
+        expect(list.attributes('aria-orientation')).toBeUndefined()
+        expect(list.element.children).toHaveLength(steps.length)
+        for (const item of list.element.children) {
+            expect(item.getAttribute('role')).toBe('listitem')
+        }
     })
 
-    it('uses list semantics in both layouts', () => {
-        const horizontal = mount(Stepper, {
-            props: { steps, modelValue: 0 },
+    it('滚动列表关联标题和说明，并优先使用外部标题', async () => {
+        const wrapper = mount(Stepper, {
+            props: { steps, modelValue: 0, ariaLabel: 'Checkout', ariaLabelledby: 'title', ariaDescribedby: 'help' },
             global: { provide: localeProvide },
         })
-        expect(horizontal.attributes('aria-orientation')).toBeUndefined()
-
-        const vertical = mount(Stepper, {
-            props: { steps, modelValue: 0, orientation: 'vertical' },
-            global: { provide: localeProvide },
-        })
-        expect(vertical.attributes('aria-orientation')).toBeUndefined()
+        const list = wrapper.get('[data-step-track]')
+        expect(list.attributes('aria-labelledby')).toBe('title')
+        expect(list.attributes('aria-describedby')).toBe('help')
+        expect(list.attributes('aria-label')).toBeUndefined()
+        await wrapper.setProps({ ariaLabelledby: ' ' })
+        expect(list.attributes('aria-label')).toBe('Checkout')
     })
 
     it('marks active step with bg-brutal-primary', () => {

@@ -1354,6 +1354,7 @@
     "directives": [],
     "lib": [
       "env.ts",
+      "field-attributes.ts",
       "focus-visibility.ts",
       "horizontal-visibility.ts",
       "step-index.ts"

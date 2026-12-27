@@ -82,6 +82,7 @@ describe('Stepper horizontal label geometry', () => {
             expect(box.left).toBeGreaterThan(rects[i].right)
         }
         expect(list.scrollWidth).toBeGreaterThan(list.clientWidth)
+        await expect.element(list).toHaveAttribute('role', 'list')
         await expect.element(list).toHaveAttribute('tabindex', '-1')
         await expect.poll(() => visible(buttons.at(-1)!)).toBe(true)
         await expect.poll(wholeSteps).toBe(true)
@@ -95,6 +96,7 @@ describe('Stepper horizontal label geometry', () => {
         interactive.value = false
         active.value = 0
         await expect.poll(() => visible(buttons[0])).toBe(true)
+        await expect.element(list).toHaveAttribute('role', 'list')
         await expect.element(list).toHaveAttribute('tabindex', '0')
         list.focus()
         await userEvent.keyboard(dir === 'ltr' ? '{ArrowRight}' : '{ArrowLeft}')

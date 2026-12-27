@@ -1,15 +1,20 @@
 import type { ApiContent } from '../api-types'
+import { elementLabelAttributes } from '../api-native-attributes'
 
 const content = {
     complete: true,
     members: {
         Stepper: {
             props: {
+                ...elementLabelAttributes,
                 steps: { zh: '按显示顺序提供步骤数据，每项包含唯一 id、标题和可选描述。', en: 'Provides ordered step data. Each item has a unique id and title, with an optional description.' },
                 modelValue: { zh: '通过 v-model 同步当前步骤的索引，从 0 开始。展示时取整数部分，并将索引调整到现有步骤范围。', en: 'Tracks the zero-based step through v-model. For display, the stepper truncates the fractional part and keeps the index within the available steps.' },
                 orientation: { zh: '设置步骤条布局方向；默认横向，vertical 模式可为当前步骤提供 step-{id} 内容插槽。', en: 'Sets the stepper layout direction. It defaults to horizontal; vertical mode supports step-{id} content slots for the current step.' },
                 size: { zh: '设置步骤节点及对应连接线的尺寸级别。', en: 'Sets the size scale for step nodes and their connectors.' },
                 variant: { zh: '设置当前激活步骤节点使用的颜色变体。', en: 'Sets the color variant used by the active step node.' },
+                ariaLabel: { zh: '为步骤列表命名，方便区分页面中的多个流程。', en: 'Names this list of steps to distinguish it from other flows.' },
+                ariaLabelledby: { zh: '关联页面上的流程标题，优先于 ariaLabel。', en: 'References the flow heading by ID and takes precedence over ariaLabel.' },
+                ariaDescribedby: { zh: '关联步骤列表的补充说明，多个 ID 用空格分隔。', en: 'References additional instructions with space-separated IDs.' },
                 clickable: { zh: '允许通过点击步骤节点跳转到对应步骤。', en: 'Allows a step node to be clicked to navigate to that step.' },
                 class: { zh: '追加到步骤条根容器的 CSS 类。', en: 'Additional CSS classes applied to the stepper root container.' },
             },
@@ -34,7 +39,7 @@ const content = {
             kind: 'slots',
             type: '{}',
             origin: 'supplement',
-            source: { file: 'packages/ui/src/components/stepper/Stepper.vue', line: 302 },
+            source: { file: 'packages/ui/src/components/stepper/Stepper.vue', line: 359 },
             description: {
                 'zh-CN': '自定义垂直模式下当前步骤的内容。插槽名称由 step- 和步骤的字符串或数字 id 组成。',
                 en: 'Customizes the active step’s content in vertical mode. The slot name combines step- with the step’s string or numeric ID.',
