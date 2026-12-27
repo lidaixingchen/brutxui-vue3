@@ -6,7 +6,7 @@ translated: true
 
 # Pricing Section
 
-A Neo-Brutalist unified pricing section featuring feature lists, popular plan highlighting, and an optional monthly/annual toggle. It can display both one-time pricing and SaaS subscription pricing; pass `preset="saas"` to enable the built-in three-tier SaaS default data.
+Compare plans, switch between monthly and annual billing, or display a one-time offer. Select a print club plan and change the billing period to see the summary update.
 
 ## Demo
 
@@ -20,84 +20,52 @@ A Neo-Brutalist unified pricing section featuring feature lists, popular plan hi
 
 ## Usage
 
-```vue
-<script setup>
-import PricingSection from '@/components/ui/pricing-section/PricingSection.vue'
+`priceMonthly` is the monthly price. `priceAnnually` is the monthly equivalent when billed annually. Listen to `plan-select` for the plan name and use `v-model` for the current billing period.
 
-const plans = [
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { PricingSection, type BrutalistPricingPlan } from 'brutx-ui-vue'
+
+const billing = ref<'monthly' | 'annually'>('monthly')
+const selection = ref('')
+const plans: BrutalistPricingPlan[] = [
     {
-        name: 'Starter',
-        priceMonthly: '$0',
-        priceAnnually: '$0',
-        description: 'For individuals getting started',
-        features: [
-            { text: '5 components', included: true },
-            { text: 'Classic theme', included: true },
-            { text: 'Community support', included: true },
-            { text: 'Priority updates', included: false },
-        ],
-        buttonText: 'Get Started',
+        name: 'Solo',
+        description: 'For independent artists',
+        priceMonthly: '$9',
+        priceAnnually: '$7',
+        features: ['Standard paper', { text: 'Spot colors', included: false }],
         buttonVariant: 'outline',
-        variant: 'default',
     },
     {
-        name: 'Pro',
-        priceMonthly: '$19',
-        priceAnnually: '$15',
-        description: 'For professional developers',
-        features: [
-            { text: 'All components', included: true },
-            { text: 'All themes', included: true },
-            { text: 'Priority support', included: true },
-            { text: 'CLI tool access', included: true },
-        ],
-        buttonText: 'Go Pro',
-        buttonVariant: 'primary',
+        name: 'Studio',
+        description: 'For small creative teams',
+        priceMonthly: '$29',
+        priceAnnually: '$23',
+        features: ['All paper stocks', 'Spot colors'],
         popular: true,
-        variant: 'primary',
-    },
-    {
-        name: 'Enterprise',
-        priceMonthly: '$49',
-        priceAnnually: '$39',
-        description: 'For teams and organizations',
-        features: [
-            { text: 'All components', included: true },
-            { text: 'All themes', included: true },
-            { text: 'Dedicated support', included: true },
-            { text: 'Custom themes', included: true },
-            { text: 'SLA guarantee', included: true },
-        ],
-        buttonText: 'Contact Sales',
-        buttonVariant: 'secondary',
-        variant: 'secondary',
+        badge: 'Best value',
+        buttonVariant: 'primary',
     },
 ]
 </script>
 
 <template>
-    <PricingSection
-        title="Unified Brutalist Pricing"
-        subtitle="One component for lifetime offers or monthly and annual billing."
-        :plans="plans"
-        default-billing="monthly"
-        popular-text="Best Value"
-    />
+    <div class="grid min-w-0 grid-cols-1 gap-4">
+        <PricingSection v-model="billing" :plans="plans" title="Print club" @plan-select="selection = $event" />
+        <p role="status">{{ selection || 'Choose a plan' }}</p>
+    </div>
 </template>
 ```
 
 ## SaaS Preset
 
-Pass `preset="saas"` to use the built-in three-tier SaaS default data (Starter / Pro / Enterprise) and automatically enable the monthly/annual billing toggle. In this mode:
-
-- When `title` is not passed, falls back to `pricingSection.saasTitle` ("Simple, Unapologetic Pricing")
-- When `popularText` is not passed, falls back to `pricingSection.saasMostPopular` ("MOST POPULAR")
-- When `billingMode` is not passed, defaults to `'toggle'`
-- When `plans` is not passed, uses the built-in three-tier default data; passing `plans` takes precedence
+`preset="saas"` supplies a localized title, three plans, and billing controls. Override the preset with `title`, `popularText`, and a populated `plans` array.
 
 ```vue
-<script setup>
-import PricingSection from '@/components/ui/pricing-section/PricingSection.vue'
+<script setup lang="ts">
+import { PricingSection } from 'brutx-ui-vue'
 </script>
 
 <template>
@@ -105,16 +73,32 @@ import PricingSection from '@/components/ui/pricing-section/PricingSection.vue'
 </template>
 ```
 
-You can also override any field on top of the SaaS preset:
+Set `billing-mode="none"` to hide the switcher and prioritize `price`. Subscription-only plans keep their billing unit. For a quote, omit the price and provide a contact button.
 
 ```vue
+<script setup lang="ts">
+import { PricingSection, type BrutalistPricingPlan } from 'brutx-ui-vue'
+
+const plans: BrutalistPricingPlan[] = [
+    {
+        name: 'Lifetime',
+        price: '$99',
+        description: 'One purchase for ongoing access',
+        features: ['Individual license'],
+        buttonText: 'Buy lifetime access',
+    },
+    {
+        name: 'Custom',
+        description: 'Priced per project',
+        features: ['Team license'],
+        buttonText: 'Contact sales',
+        buttonVariant: 'outline',
+    },
+]
+</script>
+
 <template>
-    <PricingSection
-        preset="saas"
-        title="Custom Title"
-        subtitle="Override the default subtitle"
-        :plans="customPlans"
-    />
+    <PricingSection title="One-time and custom plans" billing-mode="none" :plans="plans" />
 </template>
 ```
 
@@ -136,6 +120,7 @@ interface BrutalistPricingPlan {
     ctaText?: string
     buttonText?: string
     popular?: boolean
+    badge?: string
     variant?: 'primary' | 'secondary' | 'default' | 'interactive' | 'elevated' | 'flat'
     buttonVariant?: 'default' | 'primary' | 'secondary' | 'accent' | 'danger' | 'success' | 'outline' | 'ghost' | 'link'
 }
@@ -159,9 +144,12 @@ interface BrutalistPricingPlan {
 
 | Event | Parameters | Description |
 |------|------|------|
+| `update:modelValue` | `'monthly'` or `'annually'` | Requests a billing change to `monthly` or `annually`. |
 | `plan-select` | `planName: string` | Emitted when a plan is selected; parameter is the plan name |
 
 ## Accessibility
 
 - Use `Tab` to reach the billing control. Switch periods with the left and right arrows, press `Home` for monthly billing or `End` for annual billing. The selected tab uses `aria-selected`. In controlled mode, selection and pricing update when the parent accepts the change.
 - Each plan has one purchase button. Activate it with `Enter` or `Space` to emit `plan-select`. A plan with `variant="interactive"` uses the static `default` card style. Use `popular` to highlight a plan and `buttonVariant` to emphasize its action.
+- `buttonText` takes precedence over `ctaText`. When both are blank, the default button label includes the plan name. The description references the plan and its current price.
+- A plan’s `badge` overrides `popularText`. The label stays still. The decorative stripe pulses once when motion is allowed.

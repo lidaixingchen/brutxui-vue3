@@ -5,7 +5,7 @@ description: 统一定价区块，支持一次性价格、月付/年付切换、
 
 # Pricing Section 定价区
 
-新粗野主义风格的统一定价区段，包含功能列表、热门方案高亮和可选的月付/年付切换。它既可以展示一次性价格，也可以展示 SaaS 订阅价格；传入 `preset="saas"` 可启用内置的 SaaS 三档默认数据。
+并排比较方案、切换按月或按年计费，也可以展示一次性价格。试着选择一张印刷会员卡，再切换周期查看计费明细。
 
 ## 预览
 
@@ -19,84 +19,52 @@ description: 统一定价区块，支持一次性价格、月付/年付切换、
 
 ## 用法
 
-```vue
-<script setup>
-import PricingSection from '@/components/ui/pricing-section/PricingSection.vue'
+`priceMonthly` 是月付价格，`priceAnnually` 是按年计费时折算的月价。`plan-select` 提供选中的方案名称，`v-model` 同步当前计费周期。
 
-const plans = [
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { PricingSection, type BrutalistPricingPlan } from 'brutx-ui-vue'
+
+const billing = ref<'monthly' | 'annually'>('monthly')
+const selection = ref('')
+const plans: BrutalistPricingPlan[] = [
     {
-        name: 'Starter',
-        priceMonthly: '$0',
-        priceAnnually: '$0',
-        description: 'For individuals getting started',
-        features: [
-            { text: '5 components', included: true },
-            { text: 'Classic theme', included: true },
-            { text: 'Community support', included: true },
-            { text: 'Priority updates', included: false },
-        ],
-        buttonText: 'Get Started',
+        name: '个人版',
+        description: '给独立创作者',
+        priceMonthly: '$9',
+        priceAnnually: '$7',
+        features: ['标准纸张', { text: '专色油墨', included: false }],
         buttonVariant: 'outline',
-        variant: 'default',
     },
     {
-        name: 'Pro',
-        priceMonthly: '$19',
-        priceAnnually: '$15',
-        description: 'For professional developers',
-        features: [
-            { text: 'All components', included: true },
-            { text: 'All themes', included: true },
-            { text: 'Priority support', included: true },
-            { text: 'CLI tool access', included: true },
-        ],
-        buttonText: 'Go Pro',
-        buttonVariant: 'primary',
+        name: '工作室版',
+        description: '给小型创作团队',
+        priceMonthly: '$29',
+        priceAnnually: '$23',
+        features: ['任选纸张', '专色油墨'],
         popular: true,
-        variant: 'primary',
-    },
-    {
-        name: 'Enterprise',
-        priceMonthly: '$49',
-        priceAnnually: '$39',
-        description: 'For teams and organizations',
-        features: [
-            { text: 'All components', included: true },
-            { text: 'All themes', included: true },
-            { text: 'Dedicated support', included: true },
-            { text: 'Custom themes', included: true },
-            { text: 'SLA guarantee', included: true },
-        ],
-        buttonText: 'Contact Sales',
-        buttonVariant: 'secondary',
-        variant: 'secondary',
+        badge: '推荐',
+        buttonVariant: 'primary',
     },
 ]
 </script>
 
 <template>
-    <PricingSection
-        title="Unified Brutalist Pricing"
-        subtitle="One component for lifetime offers or monthly and annual billing."
-        :plans="plans"
-        default-billing="monthly"
-        popular-text="Best Value"
-    />
+    <div class="grid min-w-0 grid-cols-1 gap-4">
+        <PricingSection v-model="billing" :plans="plans" title="印刷会员" @plan-select="selection = $event" />
+        <p role="status">{{ selection || '请选择方案' }}</p>
+    </div>
 </template>
 ```
 
 ## SaaS 预设
 
-传入 `preset="saas"` 即可使用内置的 SaaS 三档默认数据（Starter / Pro / Enterprise），并自动启用月付/年付切换。该模式下：
-
-- 未传 `title` 时回退到 `pricingSection.saasTitle`（"简单，不妥协的定价"）
-- 未传 `popularText` 时回退到 `pricingSection.saasMostPopular`（"最受欢迎"）
-- 未传 `billingMode` 时默认 `'toggle'`
-- 未传 `plans` 时使用内置三档默认数据；传入 `plans` 时优先使用用户数据
+`preset="saas"` 提供本地化标题、三档方案和周期切换。可用 `title`、`popularText` 和非空的 `plans` 覆盖预设。
 
 ```vue
-<script setup>
-import PricingSection from '@/components/ui/pricing-section/PricingSection.vue'
+<script setup lang="ts">
+import { PricingSection } from 'brutx-ui-vue'
 </script>
 
 <template>
@@ -104,16 +72,32 @@ import PricingSection from '@/components/ui/pricing-section/PricingSection.vue'
 </template>
 ```
 
-也可以在 SaaS 预设基础上覆盖任意字段：
+设置 `billing-mode="none"` 隐藏切换器，优先显示 `price`。仅有订阅价格时仍标明真实计费周期。询价方案可省略价格，直接提供联系按钮。
 
 ```vue
+<script setup lang="ts">
+import { PricingSection, type BrutalistPricingPlan } from 'brutx-ui-vue'
+
+const plans: BrutalistPricingPlan[] = [
+    {
+        name: '永久版',
+        price: '$99',
+        description: '一次购买，长期使用',
+        features: ['个人授权'],
+        buttonText: '购买永久版',
+    },
+    {
+        name: '定制版',
+        description: '按项目报价',
+        features: ['团队授权'],
+        buttonText: '联系销售',
+        buttonVariant: 'outline',
+    },
+]
+</script>
+
 <template>
-    <PricingSection
-        preset="saas"
-        title="自定义标题"
-        subtitle="覆盖默认副标题"
-        :plans="customPlans"
-    />
+    <PricingSection title="买断与定制" billing-mode="none" :plans="plans" />
 </template>
 ```
 
@@ -135,6 +119,7 @@ interface BrutalistPricingPlan {
     ctaText?: string
     buttonText?: string
     popular?: boolean
+    badge?: string
     variant?: 'primary' | 'secondary' | 'default' | 'interactive' | 'elevated' | 'flat'
     buttonVariant?: 'default' | 'primary' | 'secondary' | 'accent' | 'danger' | 'success' | 'outline' | 'ghost' | 'link'
 }
@@ -158,9 +143,12 @@ interface BrutalistPricingPlan {
 
 | 事件 | 参数 | 说明 |
 |------|------|------|
+| `update:modelValue` | `'monthly'` 或 `'annually'` | 请求切换计费周期时触发，值为 `monthly` 或 `annually`。 |
 | `plan-select` | `planName: string` | 选择方案时触发，参数为方案名称 |
 
 ## 可访问性
 
 - 用 `Tab` 进入计费周期切换区。左右方向键切换周期，`Home` 选择月付，`End` 选择年付。当前选项通过 `aria-selected` 标记。受控模式下，父组件确认变更后才更新选中项和价格。
 - 每个方案只有购买按钮会触发 `plan-select`。按 `Enter` 或空格键可选购。方案的 `variant="interactive"` 使用 `default` 的静态卡片样式。可用 `popular` 突出推荐方案，用 `buttonVariant` 强调购买操作。
+- `buttonText` 优先于 `ctaText`。两者均为空时，默认按钮文字包含方案名称。按钮说明关联当前方案和实际价格。
+- 单个方案的 `badge` 优先于 `popularText`。推荐文案保持清晰，顶部装饰条在允许动态效果时只闪动一次。

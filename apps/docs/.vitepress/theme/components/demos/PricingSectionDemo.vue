@@ -1,66 +1,65 @@
 <script setup lang="ts">
-import { PricingSection } from 'brutx-ui-vue'
-import type { BrutalistPricingPlan } from 'brutx-ui-vue'
+import { computed, ref } from 'vue'
+import { PricingSection, type BrutalistPricingPlan } from 'brutx-ui-vue'
+import { useI18n } from '@/theme/lib/i18n'
 
-const plans: BrutalistPricingPlan[] = [
+const { text } = useI18n()
+const billing = ref<'monthly' | 'annually'>('monthly')
+const selection = ref<string>()
+const offers = computed<BrutalistPricingPlan[]>(() => [
     {
-        name: '入门版',
-        priceMonthly: '$0',
-        priceAnnually: '$0',
-        description: '适合个人用户入门',
+        name: text('个人版', 'Solo'),
+        description: text('给独立创作者', 'For independent artists'),
+        priceMonthly: '$9',
+        priceAnnually: '$7',
         features: [
-            { text: '5 个组件', included: true },
-            { text: '经典主题', included: true },
-            { text: '社区支持', included: true },
-            { text: '优先更新', included: false },
+            text('每月 5 张海报', '5 prints a month'),
+            text('标准纸张', 'Standard paper'),
+            { text: text('专色油墨', 'Spot colors'), included: false },
         ],
-        buttonText: '立即开始',
         buttonVariant: 'outline',
-        variant: 'default',
     },
     {
-        name: '专业版',
-        priceMonthly: '$19',
-        priceAnnually: '$15',
-        description: '适合专业开发者',
+        name: text('工作室版', 'Studio'),
+        description: text('给小型创作团队', 'For small creative teams'),
+        priceMonthly: '$29',
+        priceAnnually: '$23',
         features: [
-            { text: '全部组件', included: true },
-            { text: '全部主题', included: true },
-            { text: '优先支持', included: true },
-            { text: 'CLI 工具访问', included: true },
+            text('每月 25 张海报', '25 prints a month'),
+            text('任选纸张', 'All paper stocks'),
+            text('专色油墨', 'Spot colors'),
         ],
-        buttonText: '升级专业版',
-        buttonVariant: 'primary',
         popular: true,
-        variant: 'primary',
+        buttonVariant: 'primary',
     },
-    {
-        name: '企业版',
-        priceMonthly: '$49',
-        priceAnnually: '$39',
-        description: '适合团队和组织',
-        features: [
-            { text: '全部组件', included: true },
-            { text: '全部主题', included: true },
-            { text: '专属支持', included: true },
-            { text: '自定义主题', included: true },
-            { text: 'SLA 保障', included: true },
-        ],
-        buttonText: '联系销售',
-        buttonVariant: 'secondary',
-        variant: 'secondary',
-    },
-]
+])
+const plans = computed(() => offers.value.map(plan => selection.value === plan.name
+    ? { ...plan, buttonText: text('取消选择', 'Deselect'), buttonVariant: 'success' as const }
+    : plan))
+function choose(name: string) {
+    selection.value = selection.value === name ? undefined : name
+}
+const summary = computed(() => {
+    const selected = offers.value.find(plan => plan.name === selection.value)
+    if (!selected) return text('选择方案可预览计费明细。', 'Choose a plan to preview billing.')
+    const annual = billing.value === 'annually'
+    const price = annual ? selected.priceAnnually : selected.priceMonthly
+    return text(
+        `已选${selected.name} · 每月 ${price} · ${annual ? '按年计费' : '按月计费'}`,
+        `${selected.name} selected · ${price}/mo · ${annual ? 'Billed annually' : 'Billed monthly'}`,
+    )
+})
 </script>
 
 <template>
-    <div class="w-full overflow-x-auto">
+    <div class="grid w-full min-w-0 grid-cols-1 gap-6 wrap-anywhere">
         <PricingSection
-            title="统一定价方案"
-            subtitle="一个组件，支持终身买断、按月或按年计费。"
-            :plans="plans"
-            default-billing="monthly"
-            popular-text="最具性价比"
+            v-model="billing" :title="text('印刷会员', 'Print club')"
+            :subtitle="text('按月印制海报，年付可享优惠。', 'Get fresh prints each month. Save with annual billing.')"
+            :plans="plans" :popular-text="text('推荐', 'Best value')" @plan-select="choose"
         />
+        <p role="status" class="border-3 border-brutal bg-brutal-accent px-4 py-3 text-center font-bold text-brutal-accent-foreground">
+            {{ summary }}
+        </p>
     </div>
 </template>
