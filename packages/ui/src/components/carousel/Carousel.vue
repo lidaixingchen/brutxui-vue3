@@ -321,7 +321,7 @@ defineExpose({
             </Button>
 
             <div ref="emblaRef" :class="viewportClass">
-                <div class="flex h-full">
+                <div class="flex h-full touch-pan-y touch-pinch-zoom">
                     <slot />
                 </div>
             </div>

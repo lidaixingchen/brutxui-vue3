@@ -111,6 +111,26 @@ describe('useCarousel', () => {
             return { wrapper, api, trackProgress, progressInterval, progress: carousel.autoplayProgress }
         }
 
+        it.each(['pointerUp', 'reInit'])('按住时暂停计时，在 %s 后从新周期开始播放', async (release) => {
+            const { wrapper, api, progress } = mountWithProgress()
+            try {
+                await vi.advanceTimersByTimeAsync(interval)
+                expect(progress.value).toBeGreaterThan(0)
+                api.__emit('pointerDown')
+                await vi.advanceTimersByTimeAsync(delay)
+                expect(progress.value).toBe(0)
+                expect(api.scrollNext).not.toHaveBeenCalled()
+                api.__emit(release)
+                await vi.advanceTimersByTimeAsync(interval)
+                expect(progress.value).toBeGreaterThan(0)
+                expect(api.scrollNext).not.toHaveBeenCalled()
+                await vi.advanceTimersByTimeAsync(delay - interval)
+                expect(api.scrollNext).toHaveBeenCalledOnce()
+            } finally {
+                wrapper.unmount()
+            }
+        })
+
         it('进度按当前播放周期计时，间隔除不尽时逐页归零', async () => {
             const fired = vi.spyOn(globalThis, 'setInterval')
             const stopped = vi.spyOn(globalThis, 'clearInterval')
@@ -516,6 +536,35 @@ describe('useCarousel', () => {
 
     /* ---- autoplay ---- */
     describe('autoplay', () => {
+        it('拖动结束后继续遵守焦点暂停和显式停止', () => {
+            const autoplayDelay = 100
+            const api = createMockEmblaApi({ scrollSnapList: () => [0, 1] })
+            mockEmblaApi.value = api
+            const autoplayPaused = ref(true)
+            const { wrapper, carousel } = mountWithCarousel({ autoplay: true, autoplayDelay, autoplayPaused })
+            try {
+                api.__emit('pointerDown')
+                autoplayPaused.value = false
+                expect(carousel.startAutoplay()).toBe(false)
+                autoplayPaused.value = true
+                api.__emit('pointerUp')
+                vi.advanceTimersByTime(autoplayDelay)
+                expect(api.scrollNext).not.toHaveBeenCalled()
+                autoplayPaused.value = false
+                vi.advanceTimersByTime(autoplayDelay)
+                expect(api.scrollNext).toHaveBeenCalledOnce()
+                api.__emit('pointerDown')
+                carousel.stopAutoplay()
+                api.__emit('pointerUp')
+                vi.advanceTimersByTime(autoplayDelay)
+                expect(api.scrollNext).toHaveBeenCalledOnce()
+            } finally {
+                wrapper.unmount()
+            }
+            expect(api.__listeners.pointerDown).toEqual([])
+            expect(api.__listeners.pointerUp).toEqual([])
+        })
+
         it.each([true, false])('waits for the viewport and Embla instance before starting (requested: %s)', async (requested) => {
             const autoplayDelay = 100
             const api = createMockEmblaApi({ scrollSnapList: vi.fn().mockReturnValue([0, 1]) })

@@ -67,6 +67,7 @@ export function useCarouselPlayback(
     const scrollSnaps = ref<number[]>([])
     let autoplayTimer: ReturnType<typeof setInterval> | null = null
     let isDeactivated = false
+    let pointerDown = false
     const autoplayIntent = ref<'enabled' | 'stopped' | 'completed'>('enabled')
 
     const hasPages = computed(() => scrollSnaps.value.length > 1)
@@ -103,7 +104,20 @@ export function useCarouselPlayback(
         if (api) finishAutoplayAtEnd(api)
     }
 
+    function onPointerDown() {
+        pointerDown = true
+        pauseAutoplay()
+    }
+
+    function onPointerUp() {
+        if (!pointerDown) return
+        pointerDown = false
+        syncAutoplay()
+    }
+
     function onReInit() {
+        // 重建轨道会移除当前手势的松手监听。
+        pointerDown = false
         onInit()
         syncAutoplay()
     }
@@ -159,7 +173,7 @@ export function useCarouselPlayback(
         if (
             !getWindow() || !api || !emblaRef.value || !autoplayAvailable.value
             || atEnd || autoplayIntent.value !== 'enabled'
-            || isDeactivated || isViewportHidden() || toValue(options.autoplayPaused)
+            || pointerDown || isDeactivated || isViewportHidden() || toValue(options.autoplayPaused)
         ) {
             if (stopAutoplayTimer() && notify) options.onAutoplayChange?.(false)
             return false
@@ -192,11 +206,18 @@ export function useCarouselPlayback(
 
     let cachedApi: typeof emblaApi.value
 
+    const listeners = [
+        ['init', onInit],
+        ['select', onSelect],
+        ['reInit', onReInit],
+        ['pointerDown', onPointerDown],
+        ['pointerUp', onPointerUp],
+    ] as const
+
     function removeApiListeners() {
-        cachedApi?.off('init', onInit)
-        cachedApi?.off('select', onSelect)
-        cachedApi?.off('reInit', onReInit)
+        for (const [event, listener] of listeners) cachedApi?.off(event, listener)
         cachedApi = undefined
+        pointerDown = false
     }
 
     function initCarousel(api: typeof emblaApi.value) {
@@ -209,9 +230,7 @@ export function useCarouselPlayback(
         }
 
         cachedApi = api
-        api.on('init', onInit)
-        api.on('select', onSelect)
-        api.on('reInit', onReInit)
+        for (const [event, listener] of listeners) api.on(event, listener)
         resetCompletion()
         onInit()
         syncAutoplay({ restart: true })
@@ -283,6 +302,7 @@ export function useCarouselPlayback(
 
     onDeactivated(() => {
         isDeactivated = true
+        pointerDown = false
         pauseAutoplay()
     })
 
