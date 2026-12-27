@@ -310,7 +310,8 @@ describe('ColorPicker trigger movement', () => {
         const hoveredTrigger = trigger.getBoundingClientRect()
         const hoveredClear = clear.getBoundingClientRect()
 
-        expect(hoveredTrigger.x).toBeLessThan(initialTrigger.x)
+        expect(hoveredTrigger.x).toBeCloseTo(initialTrigger.x)
+        expect(hoveredTrigger.y).toBeLessThan(initialTrigger.y)
         expect(hoveredClear.x - hoveredTrigger.x).toBeCloseTo(initialClear.x - initialTrigger.x)
         expect(hoveredClear.y - hoveredTrigger.y).toBeCloseTo(initialClear.y - initialTrigger.y)
     })
