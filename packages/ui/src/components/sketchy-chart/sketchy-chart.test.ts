@@ -47,7 +47,7 @@ describe('SketchyChart', () => {
         
         const emptyState = wrapper.find('.chart-empty-state')
         expect(emptyState.exists()).toBe(true)
-        expect(emptyState.find('text').exists()).toBe(true)
+        expect(wrapper.get('[data-chart-status]').text()).toBe('暂无数据')
         expect(emptyState.find('circle').exists()).toBe(false)
     })
 

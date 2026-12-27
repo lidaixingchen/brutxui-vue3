@@ -11,6 +11,36 @@ import type { ChartDataItem, ChartType } from './sketchy-chart-data'
 enableAutoUnmount(afterEach)
 
 describe('图表等价读数', (): void => {
+    it('用图形名称填补空白标题，逐项操作说明跟随滑块显示', async (): Promise<void> => {
+        const wrapper = mount(SketchyChart, { props: { title: '  ', data: [] } })
+        const graph = wrapper.get('svg[role="img"]')
+        const title = wrapper.get('#' + graph.attributes('aria-labelledby'))
+        const messages = zhCN.sketchyChart
+        expect(title.text()).toBe(messages.lineAriaLabel)
+        expect(wrapper.get('#' + graph.attributes('aria-describedby')).text()).toBe(messages.emptyText)
+        expect(wrapper.text().split(messages.emptyText)).toHaveLength(2)
+        expect(wrapper.text()).not.toContain(messages.readingInstructions)
+        expect(wrapper.text()).not.toContain(messages.browseData)
+        await wrapper.setProps({ data: [{ label: '甲', value: 1 }] })
+        expect(wrapper.get('[data-chart-status]').text()).toContain('甲')
+        expect(wrapper.text()).not.toContain(messages.readingInstructions)
+        await wrapper.setProps({ data: [{ label: '甲', value: 1 }, { label: '乙', value: 2 }] })
+        const slider = wrapper.get('[role="slider"]')
+        expect(wrapper.get('#' + slider.attributes('aria-describedby')).text()).toBe(messages.readingInstructions)
+    })
+
+    it('错误状态用可换行的正文承载，静态图也保留状态说明', async (): Promise<void> => {
+        const wrapper = mount(SketchyChart, { props: { data: [{ label: '甲', value: NaN }] } })
+        for (const interactive of [true, false]) {
+            await wrapper.setProps({ interactive })
+            expect(wrapper.find('[data-chart-status]').exists()).toBe(interactive)
+            const id = wrapper.get('svg').attributes('aria-describedby')
+            expect(wrapper.get('#' + id).text()).toBe(zhCN.sketchyChart.invalidDataText)
+            expect(wrapper.text().split(zhCN.sketchyChart.invalidDataText)).toHaveLength(2)
+            expect(wrapper.find('svg text').exists()).toBe(false)
+        }
+    })
+
     it('负值柱体从零基线向下绘制，表格保留原始读数', async (): Promise<void> => {
         const wrapper = mount(SketchyChart, { props: { type: 'bar', data: [{ label: '支出', value: -5 }, { label: '收入', value: 10 }] } })
         const baseline: number = Number(wrapper.findAll('.chart-axes line')[1].attributes('y1'))

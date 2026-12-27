@@ -60,7 +60,6 @@ const DEFAULT_SKETCHINESS: number = 2
 const BASE_FREQUENCY_FACTOR: number = 0.015
 const DASH_PATTERN: string = '4 4'
 const BAR_GAP_RATIO: number = 0.25
-const EMPTY_STATE_FONT_SIZE_PX: number = 14
 const NUMBER_SIGNIFICANT_DIGITS: number = 12
 const AXIS_SCIENTIFIC_PRECISIONS: readonly number[] = [3, 2, 1]
 const HATCH_TILE_SIZE: number = 10
@@ -91,7 +90,7 @@ const chartAriaLabel: ComputedRef<string> = computed((): string => {
     if (props.type === 'bar') return t('sketchyChart.barAriaLabel')
     return t('sketchyChart.pieAriaLabel')
 })
-const chartTitle: ComputedRef<string> = computed((): string => props.title ?? chartAriaLabel.value)
+const chartTitle: ComputedRef<string> = computed((): string => props.title?.trim() || chartAriaLabel.value)
 const model: ComputedRef<ChartModel> = computed((): ChartModel => createChartModel(props.data, props.type))
 const stateText: ComputedRef<string> = computed((): string => {
     if (model.value.state === 'invalid') return t('sketchyChart.invalidDataText')
@@ -99,8 +98,11 @@ const stateText: ComputedRef<string> = computed((): string => {
     if (model.value.state === 'zero-total') return t('sketchyChart.zeroTotalText')
     return t('sketchyChart.dataCount', { count: model.value.items.length })
 })
-const chartDescription: ComputedRef<string> = computed((): string =>
-    [props.description, chartAriaLabel.value, stateText.value].filter(Boolean).join(' · '))
+const READING_SEPARATOR = ' · '
+const chartDescription: ComputedRef<string> = computed((): string => {
+    const type = chartTitle.value === chartAriaLabel.value ? undefined : chartAriaLabel.value
+    return [props.description?.trim(), type, stateText.value].filter(Boolean).join(READING_SEPARATOR)
+})
 const numberFormat: ComputedRef<Intl.NumberFormat> = computed((): Intl.NumberFormat =>
     new Intl.NumberFormat(locale.value.code ?? 'zh-CN', { maximumSignificantDigits: NUMBER_SIGNIFICANT_DIGITS }))
 const scientificNumberFormats = computed(() => AXIS_SCIENTIFIC_PRECISIONS.map((maximumSignificantDigits) =>
@@ -137,7 +139,6 @@ const chartHeight: ComputedRef<number> = computed((): number => safeDimension(pr
 const renderedGraphWidth: Ref<number> = ref(0)
 const graphScale: ComputedRef<number> = computed((): number => renderedGraphWidth.value > 0 ? renderedGraphWidth.value / chartWidth.value : 1)
 const axisLabelFontSize: ComputedRef<number> = computed((): number => cartesianLabelFontSize(chartHeight.value, graphScale.value))
-const emptyStateFontSize: ComputedRef<number> = computed((): number => EMPTY_STATE_FONT_SIZE_PX / graphScale.value)
 const layoutInput: ComputedRef<CartesianLayoutInput> = computed((): CartesianLayoutInput => ({
     type: props.type === 'bar' ? 'bar' : 'line',
     width: chartWidth.value,
@@ -174,7 +175,7 @@ const pieSlices: ComputedRef<Array<PieGeometry & { color: string }>> = computed(
     createPieGeometry(model.value, chartWidth.value, chartHeight.value).map((slice: PieGeometry): PieGeometry & { color: string } => ({ ...slice, color: PIE_COLORS[slice.index % PIE_COLORS.length]! })))
 const isEmpty: ComputedRef<boolean> = computed((): boolean => model.value.state !== 'ready')
 const containerClasses: ComputedRef<string> = computed((): string => cn(sketchyChartVariants(), props.class))
-const statusClasses: ComputedRef<string> = computed((): string => cn('rounded-brutal border-2 border-brutal p-3', FOCUS_RING_CLASSES))
+const statusClasses: ComputedRef<string> = computed((): string => cn('rounded-brutal border-2 border-brutal bg-brutal-muted px-3 py-2 text-sm font-bold', FOCUS_RING_CLASSES))
 const root: Ref<HTMLElement | null> = ref(null)
 const explorer: Ref<HTMLElement | null> = ref(null)
 const portalTarget: Ref<HTMLElement | undefined> = ref(undefined)
@@ -194,10 +195,9 @@ const statusAttributes = {
     tabindex: 0,
     role: 'group',
     'data-chart-status': '',
-    'aria-labelledby': `${titleId} ${explorerId}`,
+    'aria-labelledby': titleId,
     'aria-describedby': statusId,
 } satisfies NativeElementAttributes
-const READING_SEPARATOR = ' · '
 const FIRST_INDEX: number = 0
 const INDEX_STEP: number = 1
 const FULL_TURN: number = Math.PI * 2
@@ -265,7 +265,9 @@ function readingParts(index: number): string[] {
 function readingText(index: number): string {
     return readingParts(index).join(READING_SEPARATOR)
 }
-const displayedReading = computed(() => readingParts(hasSlider.value ? explorerIndex.value : FIRST_INDEX))
+const displayedReading = computed(() => validReadings.value
+    ? readingParts(hasSlider.value ? explorerIndex.value : FIRST_INDEX)
+    : [chartDescription.value])
 let labelMeasureFrame: number | null = null
 function scheduleLayoutMeasurement(): void {
     if (!labelProbe.value || labelMeasureFrame !== null) return
@@ -312,8 +314,8 @@ onBeforeUnmount((): void => {
     <div ref="root" :class="containerClasses" v-bind="chartAttributes">
         <TooltipProvider :delay-duration="0">
         <TooltipRoot :open="tooltipOpen">
-        <p :id="titleId" class="font-bold tracking-tight leading-snug">{{ chartTitle }}</p>
-        <p :id="descriptionId" class="text-sm font-medium text-brutal-muted-foreground leading-relaxed">{{ chartDescription }}</p>
+        <p :id="titleId" class="w-fit max-w-full rounded-brutal border-2 border-brutal bg-brutal-primary px-2 py-1 font-black leading-snug tracking-tight text-brutal-primary-foreground">{{ chartTitle }}</p>
+        <p v-if="validReadings" :id="descriptionId" class="mt-2 text-sm font-medium text-brutal-muted-foreground leading-relaxed">{{ chartDescription }}</p>
         <div class="relative">
         <svg
             ref="graph"
@@ -322,7 +324,8 @@ onBeforeUnmount((): void => {
             :aria-labelledby="titleId"
             :aria-describedby="descriptionId"
             :viewBox="`0 0 ${chartWidth} ${chartHeight}`"
-            class="w-full h-auto overflow-visible select-none"
+            class="select-none"
+            :class="isEmpty && type !== 'pie' ? 'sr-only' : 'mt-2 h-auto w-full overflow-visible'"
             @pointerenter="interaction.pointerEnter"
             @pointermove="interaction.pointerMove($event)"
             @pointerdown="interaction.pointerDown($event)"
@@ -374,7 +377,7 @@ onBeforeUnmount((): void => {
             </defs>
 
             <!-- 背景网格线 -->
-            <g v-if="grid && type !== 'pie'" class="chart-grid">
+            <g v-if="!isEmpty && grid && type !== 'pie'" class="chart-grid">
                 <line
                     v-for="tick in layout.ticks"
                     :key="'grid-' + tick.index"
@@ -389,7 +392,7 @@ onBeforeUnmount((): void => {
             </g>
 
             <!-- 坐标轴 -->
-            <g v-if="type !== 'pie'" :filter="`url(#${filterId})`" :clip-path="plotClip" class="chart-axes">
+            <g v-if="!isEmpty && type !== 'pie'" :filter="`url(#${filterId})`" :clip-path="plotClip" class="chart-axes">
                 <!-- Y 轴 -->
                 <line
                     :x1="layout.plot.left"
@@ -478,7 +481,7 @@ onBeforeUnmount((): void => {
             </g>
 
             <!-- 坐标轴文本与刻度标签 -->
-            <g v-if="type !== 'pie'" fill="var(--brutal-fg, #000000)" :font-size="axisLabelFontSize" font-weight="bold">
+            <g v-if="!isEmpty && type !== 'pie'" fill="var(--brutal-fg, #000000)" :font-size="axisLabelFontSize" font-weight="bold">
                 <g class="chart-labels" direction="ltr">
                     <!-- Y 轴刻度标签 -->
                     <text
@@ -509,7 +512,6 @@ onBeforeUnmount((): void => {
                 </g>
             </g>
 
-            <!-- 暂无数据提示 (Empty State) -->
             <g v-if="isEmpty" :filter="`url(#${filterId})`" class="chart-empty-state">
                 <circle
                     v-if="type === 'pie'"
@@ -520,17 +522,6 @@ onBeforeUnmount((): void => {
                     stroke="var(--brutal-border-color, #000000)"
                     :stroke-width="CHART_STROKE_WIDTH"
                 />
-                <text
-                    :x="chartWidth / 2"
-                    :y="chartHeight / 2"
-                    text-anchor="middle"
-                    dominant-baseline="central"
-                    fill="var(--brutal-fg, #000000)"
-                    :font-size="emptyStateFontSize"
-                    font-weight="900"
-                >
-                    {{ stateText }}
-                </text>
             </g>
             <g v-if="activeReading && anchorInGraph" aria-hidden="true" class="pointer-events-none" fill="none" stroke="currentColor" :stroke-width="CHART_STROKE_WIDTH">
                 <circle v-if="type === 'line'" :cx="activePoint.x" :cy="activePoint.y" :r="POINT_RADIUS + CHART_STROKE_WIDTH" />
@@ -544,12 +535,14 @@ onBeforeUnmount((): void => {
         </TooltipTrigger>
         </div>
         <div
-            v-if="interactive" ref="explorer" class="relative mt-4 space-y-3" v-bind="chartMarkers.hit"
+            v-if="interactive || !validReadings" ref="explorer" class="relative mt-3 flex flex-col gap-2" v-bind="chartMarkers.hit"
             @focusin="interaction.explorerFocus" @focusout="interaction.explorerBlur"
             @keydown.capture="interaction.explorerKeydown" @pointerdown.capture="interaction.explorerPointerDown"
         >
-            <p :id="explorerId" class="text-sm font-bold">{{ t('sketchyChart.browseData') }}</p>
-            <p :id="instructionsId" class="text-sm text-brutal-muted-foreground">{{ t('sketchyChart.readingInstructions') }}</p>
+            <template v-if="hasSlider">
+                <p :id="explorerId" class="text-sm font-bold">{{ t('sketchyChart.browseData') }}</p>
+                <p :id="instructionsId" class="text-sm text-brutal-muted-foreground pointer-coarse:sr-only">{{ t('sketchyChart.readingInstructions') }}</p>
+            </template>
             <Slider
                 v-if="hasSlider"
                 :dir="type === 'pie' ? undefined : 'ltr'"
@@ -557,7 +550,11 @@ onBeforeUnmount((): void => {
                 :aria-labelledby="`${titleId} ${explorerId}`" :aria-describedby="instructionsId" :get-value-text="readingText"
                 @update:model-value="interaction.explorerUpdate"
             />
-            <div v-bind="hasSlider ? undefined : statusAttributes" :class="hasSlider ? 'text-sm font-mono' : statusClasses">
+            <div
+                :id="validReadings ? undefined : descriptionId"
+                v-bind="interactive && !hasSlider ? statusAttributes : undefined"
+                :class="hasSlider ? 'font-mono text-sm' : statusClasses"
+            >
                 <span :id="statusId">
                     <template v-for="(part, index) in displayedReading" :key="index">
                         <template v-if="index">{{ READING_SEPARATOR }}</template>
@@ -565,7 +562,7 @@ onBeforeUnmount((): void => {
                     </template>
                 </span>
             </div>
-            <TooltipTrigger v-if="!anchorInGraph" as-child>
+            <TooltipTrigger v-if="interactive && !anchorInGraph" as-child>
                 <span aria-hidden="true" tabindex="-1" class="absolute left-1/2 top-0 pointer-events-none" />
             </TooltipTrigger>
         </div>
@@ -654,7 +651,7 @@ onBeforeUnmount((): void => {
     .chart-axes line {
         stroke: CanvasText;
     }
-    .chart-labels, .chart-empty-state text {
+    .chart-labels {
         fill: CanvasText;
     }
     .chart-grid line {

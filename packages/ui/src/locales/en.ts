@@ -267,7 +267,7 @@ export const en: Locale = {
         invalidValueText: 'Invalid value',
         zeroTotalText: 'Total is zero',
         unavailablePercentage: 'Percentage unavailable',
-        dataCount: '{count} data items',
+        dataCount: 'Items: {count}',
         roundingText: 'Percentages are rounded independently and may not add up to 100%.',
         showTable: 'View data table',
         hideTable: 'Hide data table',
@@ -276,7 +276,7 @@ export const en: Locale = {
         valueHeader: 'Value',
         percentageHeader: 'Percentage',
         browseData: 'Browse data items',
-        readingInstructions: 'Use arrow keys to read items, Home and End to reach the first and last, Tab to leave, and Escape to dismiss the tooltip.',
+        readingInstructions: 'Arrow keys browse items. Home and End jump to either end. Tab exits. Esc hides the tooltip.',
         positionText: 'Item {position} of {count}',
     },
     card: {
