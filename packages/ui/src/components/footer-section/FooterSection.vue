@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { cn, isSafeNavigationHref } from '@/lib/utils'
+import { cn, FOCUS_RING_CLASSES, isSafeNavigationHref } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import Button from '../button/Button.vue'
 import Separator from '../separator/Separator.vue'
@@ -39,6 +39,12 @@ const resolvedDescription = computed(() => props.description ?? t('footerSection
 // 年份在 computed 首次求值时缓存：组件跨年保持挂载时不自动更新（页面长开至跨年的边界，业界普遍接受）
 const resolvedCopyright = computed(() => props.copyright ?? t('footerSection.defaultCopyright', { year: String(new Date().getFullYear()) }))
 
+const linkClasses = computed(() => cn(
+    'inline-flex min-h-6 min-w-6 items-center cursor-pointer wrap-anywhere text-sm font-medium text-brutal-muted-foreground',
+    'transition-colors motion-reduce:transition-none hover:text-brutal-fg hover:underline underline-offset-4 active:translate-y-[2px]',
+    FOCUS_RING_CLASSES,
+))
+
 const rootClasses = computed(() =>
     cn(
         'grid w-full min-w-0 grid-cols-1',
@@ -70,13 +76,13 @@ const rootClasses = computed(() =>
                             <h3 class="mb-3 wrap-anywhere text-sm font-black tracking-wide text-brutal-fg">
                                 {{ group.title }}
                             </h3>
-                            <ul class="space-y-2 list-none">
+                            <ul class="space-y-1 list-none">
                                 <li v-for="(link, linkIndex) in group.links" :key="`${link.href ?? link.label}-${linkIndex}`" class="flex items-start gap-2">
                                     <span class="mt-2 size-1.5 shrink-0 bg-brutal-fg" />
                                     <a
                                         v-if="isSafeNavigationHref(link.href)"
                                         :href="link.href"
-                                        class="min-w-0 cursor-pointer wrap-anywhere text-sm font-medium text-brutal-muted-foreground transition-all motion-reduce:transition-none hover:text-brutal-fg active:translate-y-[2px] active:shadow-none"
+                                        :class="linkClasses"
                                         @click="(event) => emit('link-click', { groupIndex, linkIndex, event })"
                                     >
                                         {{ link.label }}
@@ -85,7 +91,7 @@ const rootClasses = computed(() =>
                                         v-else
                                         variant="ghost"
                                         size="sm"
-                                        class="h-auto min-w-0 justify-start p-0 text-left whitespace-normal wrap-anywhere text-brutal-muted-foreground hover:text-brutal-fg"
+                                        class="h-auto min-h-6 min-w-6 justify-start p-0 text-left whitespace-normal wrap-anywhere text-brutal-muted-foreground hover:text-brutal-fg"
                                         @click="(event: MouseEvent) => emit('link-click', { groupIndex, linkIndex, event })"
                                     >
                                         {{ link.label }}

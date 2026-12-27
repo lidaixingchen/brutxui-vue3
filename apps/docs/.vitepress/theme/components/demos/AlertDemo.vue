@@ -44,10 +44,8 @@ async function showNotice(value: boolean) {
             <AlertTitle>{{ text('存储空间不足', 'Low storage') }}</AlertTitle>
             <AlertDescription>{{ text('存储空间已使用 90%。', 'You have used 90% of your space.') }}</AlertDescription>
             <template #actions>
-                <div class="flex min-w-0 flex-wrap gap-2">
-                    <Button variant="primary" size="sm" @click="response = 'plans'">{{ text('查看方案', 'Plans') }}</Button>
-                    <Button variant="outline" size="sm" @click="response = 'later'">{{ text('稍后提醒', 'Later') }}</Button>
-                </div>
+                <Button variant="primary" size="sm" @click="response = 'plans'">{{ text('查看方案', 'Plans') }}</Button>
+                <Button variant="outline" size="sm" @click="response = 'later'">{{ text('稍后提醒', 'Later') }}</Button>
             </template>
         </Alert>
         <p role="status" class="text-sm font-bold">

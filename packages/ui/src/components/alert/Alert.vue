@@ -54,7 +54,7 @@ const closeIconClasses = computed(() =>
 <template>
     <div role="alert" :class="classes" :aria-describedby="describedBy">
         <slot />
-        <div v-if="slots.actions" class="mt-3 flex items-center gap-2">
+        <div v-if="slots.actions" class="mt-3 flex min-w-0 flex-wrap items-center gap-2">
             <slot name="actions" />
         </div>
         <Button

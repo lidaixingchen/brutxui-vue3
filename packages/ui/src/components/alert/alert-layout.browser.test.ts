@@ -5,6 +5,7 @@ import { computeAccessibleDescription } from 'dom-accessibility-api'
 import { Info } from '@lucide/vue'
 import { mount } from '@/test/browser-mount'
 import { renderToStringChecked, withSsrDiagnostics } from '@/test/ssr-render'
+import Button from '../button/Button.vue'
 import Alert from './Alert.vue'
 import AlertTitle from './AlertTitle.vue'
 import AlertDescription from './AlertDescription.vue'
@@ -43,6 +44,22 @@ afterEach(async () => {
     wrapper = undefined
     if (originalViewport) await page.viewport(originalViewport.width, originalViewport.height)
     originalViewport = undefined
+})
+
+it('窄栏内的多个操作分行排列且保留点击空间', () => {
+    const columnWidth = '14rem'
+    const actions = ['View details', 'Remind me later']
+    wrapper = mount(defineComponent(() => () => h('div', { style: { width: columnWidth } }, [
+        h(Alert, { variant: 'warning' }, {
+            default: () => h(AlertTitle, null, () => 'Low storage'),
+            actions: () => actions.map(label => h(Button, { size: 'sm' }, () => label)),
+        }),
+    ])))
+    const alert = wrapper.element.querySelector<HTMLElement>('[role="alert"]')!
+    const buttons = alert.querySelectorAll('button')
+    expect(buttons).toHaveLength(actions.length)
+    expect(buttons[1].getBoundingClientRect().top).toBeGreaterThanOrEqual(buttons[0].getBoundingClientRect().bottom)
+    expect(alert.scrollWidth).toBeLessThanOrEqual(alert.clientWidth + TOLERANCE_PX)
 })
 
 it('随描述 ID 更新和卸载同步关联并保留其他描述', async () => {

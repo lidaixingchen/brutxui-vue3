@@ -54,7 +54,7 @@ function selectLink({ groupIndex, linkIndex }: { groupIndex: number, linkIndex: 
 ```ts
 interface FooterLinkGroup {
     title: string
-    links: FooterLink[]
+    links: [FooterLink, ...FooterLink[]]
 }
 
 interface FooterLink {
