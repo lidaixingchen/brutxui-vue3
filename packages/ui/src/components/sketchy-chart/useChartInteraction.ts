@@ -2,6 +2,7 @@ import { computed, nextTick, onBeforeUnmount, readonly, ref, watch, type Compute
 import { prepareFocusRestore } from '@/lib/control-focus'
 import type { ChartDataItem, ChartType } from './sketchy-chart-data'
 
+type ReadingOrigin = 'graph' | 'legend' | 'explorer'
 type InputSource = 'mouse' | 'keyboard' | 'touch' | null
 interface Point { x: number; y: number }
 interface TouchGesture { id: number; start: Point; index: number; moved: boolean }
@@ -19,6 +20,7 @@ interface ChartInteraction {
     activeIndex: DeepReadonly<Ref<number | null>>
     explorerIndex: DeepReadonly<Ref<number>>
     source: DeepReadonly<Ref<InputSource>>
+    origin: Readonly<Ref<ReadingOrigin>>
     open: ComputedRef<boolean>
     select: (index: number, input: InputSource) => void
     dismiss: () => void
@@ -65,6 +67,7 @@ export function useChartInteraction(options: ChartInteractionOptions): ChartInte
     const activeIndex: Ref<number | null> = ref(null)
     const explorerIndex: Ref<number> = ref(0)
     const source: Ref<InputSource> = ref(null)
+    const origin: Ref<ReadingOrigin> = ref('graph')
     const open: ComputedRef<boolean> = computed((): boolean => activeIndex.value !== null && options.enabled() && options.valid())
     let suppressedIndex: number | null = null
     let lastPointer: Point | null = null
@@ -78,12 +81,13 @@ export function useChartInteraction(options: ChartInteractionOptions): ChartInte
         source.value = null
         corridorOrigin = null
     }
-    function select(index: number, input: InputSource): void {
+    function select(index: number, input: InputSource, position: ReadingOrigin = 'graph'): void {
         if (!options.enabled() || !options.valid() || index < 0 || index >= options.data().length) return
         if (input === 'mouse' && index === suppressedIndex) return
         suppressedIndex = null
         activeIndex.value = index
         source.value = input
+        origin.value = position
     }
     function escape(event: KeyboardEvent): void {
         event.preventDefault()
@@ -118,7 +122,7 @@ export function useChartInteraction(options: ChartInteractionOptions): ChartInte
             if (source.value === 'mouse') dismiss()
             return
         }
-        select(nextIndex, 'mouse')
+        select(nextIndex, 'mouse', index === undefined ? 'graph' : 'legend')
         if (source.value === 'mouse') corridorOrigin = point
     }
     function trackPointer(event: PointerEvent): void {
@@ -142,13 +146,13 @@ export function useChartInteraction(options: ChartInteractionOptions): ChartInte
         const hit: number | null = index ?? options.hit(event)
         if (hit !== pending.index) return
         if (activeIndex.value === hit && source.value === 'touch') dismiss()
-        else select(hit, 'touch')
+        else select(hit, 'touch', index === undefined ? 'graph' : 'legend')
     }
     function explorerFocus(event: FocusEvent): void {
         if (restoringFocus) return
         if (event.target instanceof Element && event.target.matches(':focus-visible')) {
             explorerSource = 'keyboard'
-            select(explorerIndex.value, 'keyboard')
+            select(explorerIndex.value, 'keyboard', 'explorer')
         }
     }
     function explorerBlur(event: FocusEvent): void {
@@ -158,14 +162,14 @@ export function useChartInteraction(options: ChartInteractionOptions): ChartInte
     function explorerKeydown(event: KeyboardEvent): void {
         if (!READ_KEYS.includes(event.key)) return
         explorerSource = 'keyboard'
-        select(explorerIndex.value, 'keyboard')
+        select(explorerIndex.value, 'keyboard', 'explorer')
     }
     function explorerPointerDown(event: PointerEvent): void {
         explorerSource = event.pointerType === 'touch' ? 'touch' : 'mouse'
     }
     function explorerUpdate(values: number[]): void {
         explorerIndex.value = values[0] ?? 0
-        select(explorerIndex.value, explorerSource)
+        select(explorerIndex.value, explorerSource, 'explorer')
     }
     watch(
         (): [readonly ChartDataItem[], ChartType, boolean, [string, number][]] => {
@@ -202,7 +206,7 @@ export function useChartInteraction(options: ChartInteractionOptions): ChartInte
     })
     onBeforeUnmount(pointerCancel)
     return {
-        activeIndex: readonly(activeIndex), explorerIndex: readonly(explorerIndex), source: readonly(source), open,
+        activeIndex: readonly(activeIndex), explorerIndex: readonly(explorerIndex), source: readonly(source), origin: readonly(origin), open,
         select, dismiss, escape, outside, pointerMove, pointerEnter, pointerDown, pointerUp, pointerCancel,
         explorerFocus, explorerBlur, explorerKeydown, explorerPointerDown, explorerUpdate,
     }

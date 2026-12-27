@@ -96,6 +96,27 @@ describe('图表浏览器读数', (): void => {
         await expect.poll((): string | null => mounted!.element.getAttribute('data-active-index')).toBe('2')
     })
 
+    it('横屏滚动到读数控件时，长提示保持可见并避开滑块', async (): Promise<void> => {
+        viewportBefore = { width: window.innerWidth, height: window.innerHeight }
+        const landscape = { width: 640, height: 320 }
+        await page.viewport(landscape.width, landscape.height)
+        mounted = mount(SketchyChart, { props: { type: 'bar', data: [
+            { label: '甲', value: 1 }, { label: '长读数'.repeat(250), value: 2 },
+        ] } })
+        await nextTick()
+        const slider = mounted.element.querySelector<HTMLElement>('[role="slider"]')!
+        slider.scrollIntoView({ block: 'center' })
+        slider.focus()
+        expect(document.activeElement).toBe(slider)
+        await userEvent.keyboard('{End}')
+        await expect.poll(() => {
+            const tip = document.querySelector('[id^="chart-reading-"]')?.getBoundingClientRect()
+            const thumb = slider.getBoundingClientRect()
+            return !!tip && tip.height > 0 && tip.top >= 0 && tip.bottom <= window.innerHeight
+                && (tip.bottom <= thumb.top || tip.top >= thumb.bottom)
+        }).toBe(true)
+    })
+
     it('极小饼图项保留键盘读数，圆顶鼠标命中可见扇区', async (): Promise<void> => {
         mounted = mount(SketchyChart, { props: { type: 'pie', valueFormatter: (value: number): string => value.toExponential(), data: [
             { label: '极小项', value: 1e-15 }, { label: '可见项', value: Number.MAX_VALUE },

@@ -232,6 +232,15 @@ const interaction: ReturnType<typeof useChartInteraction> = useChartInteraction(
     root, explorer, hit, tooltip: (): HTMLElement | null => root.value?.ownerDocument.getElementById(tooltipId) ?? null,
 })
 const { activeIndex, explorerIndex, open: tooltipOpen } = interaction
+const legend = ref<HTMLUListElement | null>(null)
+const readingReference = computed(() => {
+    if (activeIndex.value === null) return undefined
+    if (interaction.origin.value === 'legend') return legend.value?.children[activeIndex.value]
+    if (interaction.origin.value === 'explorer') {
+        return explorer.value?.querySelector<HTMLElement>('[role="slider"], [data-chart-status]') ?? undefined
+    }
+    return undefined
+})
 const chartAttributes = computed(() => ({
     'data-chart-state': model.value.state,
     'data-active-index': activeIndex.value,
@@ -530,7 +539,7 @@ onBeforeUnmount((): void => {
                 <line v-if="type === 'bar' && activeReading.value === 0" :x1="getBarX(activeReading.index)" :x2="getBarX(activeReading.index) + barWidth" :y1="zeroY" :y2="zeroY" />
             </g>
         </svg>
-        <TooltipTrigger v-if="anchorInGraph" as-child>
+        <TooltipTrigger v-if="interactive" :reference="readingReference" as-child>
             <span aria-hidden="true" tabindex="-1" class="absolute pointer-events-none" :style="anchorStyle" />
         </TooltipTrigger>
         </div>
@@ -562,13 +571,10 @@ onBeforeUnmount((): void => {
                     </template>
                 </span>
             </div>
-            <TooltipTrigger v-if="interactive && !anchorInGraph" as-child>
-                <span aria-hidden="true" tabindex="-1" class="absolute left-1/2 top-0 pointer-events-none" />
-            </TooltipTrigger>
         </div>
         <TooltipContent
             v-if="tooltipOpen && tooltipReading" :id="tooltipId" :to="portalTarget" aria-hidden="true"
-            update-position-strategy="always" class="max-w-[min(24rem,calc(100vw-2rem))] break-words motion-reduce:animate-none motion-reduce:transition-none"
+            hide-when-detached update-position-strategy="always" class="max-w-[min(24rem,calc(100vw-2rem))] break-words motion-reduce:animate-none motion-reduce:transition-none"
             @escape-key-down="interaction.escape" @pointer-down-outside="interaction.outside"
         >
             <slot name="tooltip" v-bind="tooltipReading">
@@ -578,7 +584,7 @@ onBeforeUnmount((): void => {
         </TooltipContent>
         <ul
             v-if="type === 'pie' && readings.length > 0"
-            v-bind="chartMarkers.legend"
+            ref="legend" v-bind="chartMarkers.legend"
             class="@container/chart-legend mt-4 grid grid-cols-2 gap-2"
         >
             <li
