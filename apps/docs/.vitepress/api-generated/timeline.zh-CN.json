@@ -32,7 +32,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/timeline/Timeline.vue",
-            "line": 11
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -63,11 +63,11 @@
             ],
             "references": []
           },
-          "description": "垂直方向下将相邻节点内容交替排列在轴线两侧。",
+          "description": "垂直时间线在宽栏中将内容交替排列在轴线两侧，窄栏中改为单列。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/timeline/Timeline.vue",
-            "line": 12
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -99,7 +99,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/timeline/Timeline.vue",
-            "line": 13
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -117,6 +117,162 @@
               "text": "undefined"
             }
           }
+        },
+        {
+          "id": "api-component_3Atimeline_2FTimeline-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "根元素的 DOM ID，用于标签关联、选择器和页面定位。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/timeline/Timeline.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atimeline_2FTimeline-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用为根元素提供补充描述的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/timeline/Timeline.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atimeline_2FTimeline-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/timeline/Timeline.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atimeline_2FTimeline-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用提供根元素无障碍名称的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/timeline/Timeline.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atimeline_2FTimeline-props-dir",
+          "name": "dir",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "设置根元素及其文本的书写方向，例如 ltr、rtl 或 auto。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/timeline/Timeline.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atimeline_2FTimeline-props-lang",
+          "name": "lang",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "标记根元素内容的语言，供读屏发音和浏览器文本处理使用。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/timeline/Timeline.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atimeline_2FTimeline-slots-default",
+          "name": "default",
+          "kind": "slots",
+          "type": {
+            "text": "any",
+            "literals": [],
+            "references": []
+          },
+          "description": "按阅读顺序放置时间节点，支持分组和循环。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/timeline/Timeline.vue",
+            "line": 30
+          },
+          "origin": "declared",
+          "nullable": false
         }
       ]
     },
@@ -405,11 +561,11 @@
             "literals": [],
             "references": []
           },
-          "description": "时间线中的节点索引；作为 Timeline 直接子项时会自动按顺序注入，可显式传入覆盖。",
+          "description": "直接子节点从零开始依次编号，指定索引后，后续节点从该值继续递增。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/timeline/TimelineItem.vue",
-            "line": 7
+            "line": 8
           },
           "origin": "declared",
           "required": false,
@@ -441,7 +597,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/timeline/TimelineItem.vue",
-            "line": 8
+            "line": 9
           },
           "origin": "declared",
           "required": false,
@@ -457,6 +613,62 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atimeline_2FTimelineItem-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "根元素的 DOM ID，用于标签关联、选择器和页面定位。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/timeline/TimelineItem.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atimeline_2FTimelineItem-props-aria_2Dcurrent",
+          "name": "aria-current",
+          "kind": "props",
+          "type": {
+            "text": "Booleanish | \"page\" | \"step\" | \"location\" | \"date\" | \"time\" | undefined",
+            "literals": [
+              "\"date\"",
+              "\"false\"",
+              "\"location\"",
+              "\"page\"",
+              "\"step\"",
+              "\"time\"",
+              "\"true\"",
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "标记关联项目中的当前项，并可说明当前页、步骤、位置、日期或时间。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/timeline/TimelineItem.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },

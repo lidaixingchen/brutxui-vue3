@@ -26,3 +26,23 @@ export const timelineDotVariants = cva(
         },
     }
 )
+
+export const timelineItemVariants = cva('relative flex min-w-0 gap-4 wrap-anywhere', {
+    variants: {
+        orientation: {
+            vertical: 'flex-row items-stretch last:[&>[data-timeline-separator]>[data-timeline-connector]]:mb-0',
+            horizontal: 'flex-col items-center min-w-[min(100%,--spacing(48))] flex-1 last:[&>[data-timeline-separator]>[data-timeline-connector]]:end-0',
+        },
+        alternate: {
+            true: [
+                '@lg/timeline:has-[>[data-timeline-separator]]:grid @lg/timeline:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]',
+                '@lg/timeline:[&>[data-timeline-separator]]:col-start-2 @lg/timeline:[&>[data-timeline-separator]]:row-start-1',
+                '@lg/timeline:[&>[data-timeline-content]]:row-start-1',
+            ],
+        },
+        side: {
+            start: '@lg/timeline:[&>[data-timeline-content]]:col-start-1 @lg/timeline:[&>[data-timeline-content]]:text-end',
+            end: '@lg/timeline:[&>[data-timeline-content]]:col-start-3',
+        },
+    },
+})

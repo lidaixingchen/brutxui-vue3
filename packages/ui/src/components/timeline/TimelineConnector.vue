@@ -26,5 +26,5 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <div :class="classes" aria-hidden="true" data-timeline-connector />
+    <div :class="classes" aria-hidden="true" v-bind="{ 'data-timeline-connector': '' }" />
 </template>

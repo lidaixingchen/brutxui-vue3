@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { computed, Fragment, h } from 'vue'
+import { computed, Fragment, h, nextTick, ref } from 'vue'
 import Timeline from './Timeline.vue'
 import TimelineItem from './TimelineItem.vue'
 import TimelineSeparator from './TimelineSeparator.vue'
@@ -51,35 +51,19 @@ describe('Timeline alternate', () => {
         },
     })
 
-    it('passes index to TimelineItem children', () => {
-        const wrapper = mountWithItems({ alternate: true })
-        const items = wrapper.findAllComponents(TimelineItem)
-        expect(items).toHaveLength(2)
-        expect((items[0].props as any)('index')).toBe(0)
-        expect((items[1].props as any)('index')).toBe(1)
+    it('自动编号并仅在宽栏启用交替侧对齐', () => {
+        const items = mountWithItems({ alternate: true }).findAllComponents(TimelineItem)
+        expect(items.map(item => item.props('index'))).toEqual([0, 1])
+        expect(items[0].classes()).toContain('@lg/timeline:[&>[data-timeline-content]]:col-start-1')
+        expect(items[1].classes()).toContain('@lg/timeline:[&>[data-timeline-content]]:col-start-3')
     })
 
-    it('applies flex-row-reverse for even index in alternate mode', () => {
-        const wrapper = mountWithItems({ alternate: true })
-        const items = wrapper.findAllComponents(TimelineItem)
-        expect(items[0].classes()).toContain('flex-row-reverse')
-    })
-
-    it('applies flex-row for odd index in alternate mode', () => {
-        const wrapper = mountWithItems({ alternate: true })
-        const items = wrapper.findAllComponents(TimelineItem)
-        expect(items[0].classes()).toContain('flex-row-reverse')
-        expect(items[1].classes()).toContain('flex-row')
-        expect(items[1].classes()).not.toContain('flex-row-reverse')
-    })
-
-    it('does not apply alternate when alternate is false', () => {
-        const wrapper = mountWithItems()
-        const items = wrapper.findAllComponents(TimelineItem)
-        expect(items[0].classes()).toContain('flex-row')
-        expect(items[0].classes()).not.toContain('flex-row-reverse')
-        expect(items[1].classes()).toContain('flex-row')
-        expect(items[1].classes()).not.toContain('flex-row-reverse')
+    it('默认布局将所有节点排列为单列', () => {
+        const items = mountWithItems().findAllComponents(TimelineItem)
+        for (const item of items) {
+            expect(item.classes()).toContain('flex-row')
+            expect(item.classes().some(name => name.startsWith('@lg/timeline:'))).toBe(false)
+        }
     })
 
     it('does not apply alternate when orientation is horizontal', () => {
@@ -87,6 +71,41 @@ describe('Timeline alternate', () => {
         const items = wrapper.findAllComponents(TimelineItem)
         expect(items[0].classes()).toContain('flex-col')
         expect(items[1].classes()).toContain('flex-col')
+    })
+
+    it('在显式索引之后继续编号并保留条件分组', () => {
+        const wrapper = mount(Timeline, {
+            props: { alternate: true },
+            slots: {
+                default: () => [
+                    h(Fragment, { key: 'proof' }, [
+                        h(TimelineItem, { index: 4 }, () => '校版'),
+                        null,
+                        [h(TimelineItem, () => '制版')],
+                    ]),
+                    h(TimelineItem, () => '印制'),
+                ],
+            },
+        })
+        expect(wrapper.findAllComponents(TimelineItem).map(item => item.props('index'))).toEqual([4, 5, 6])
+    })
+
+    it('同名节点随分组重排时保留各自实例', async () => {
+        const groups = ref(['晨间', '晚间'])
+        const wrapper = mount(Timeline, {
+            slots: {
+                default: () => groups.value.map(group => h(Fragment, { key: group }, [
+                    h(TimelineItem, { key: 'proof' }, () => group),
+                ])),
+            },
+        })
+        const [first, second] = wrapper.findAllComponents(TimelineItem)
+        groups.value.reverse()
+        await nextTick()
+        const items = wrapper.findAllComponents(TimelineItem)
+        expect(items[0].element).toBe(second.element)
+        expect(items[1].element).toBe(first.element)
+        expect(items.map(item => item.props('index'))).toEqual([0, 1])
     })
 
     it('correctly handles Fragment children and preserves explicit index', () => {
@@ -105,9 +124,7 @@ describe('Timeline alternate', () => {
         expect(items).toHaveLength(2)
         expect(items[0].props('index')).toBe(1)
         expect(items[0].classes()).toContain('flex-row')
-        expect(items[0].classes()).not.toContain('flex-row-reverse')
-        expect(items[1].props('index')).toBe(0)
-        expect(items[1].classes()).toContain('flex-row-reverse')
+        expect(items[1].props('index')).toBe(2)
     })
 })
 

@@ -11,12 +11,12 @@ const props = withDefaults(defineProps<TimelineContentProps>(), {
 })
 
 const classes = computed(() =>
-    cn('flex-1 min-w-0 pb-4 text-sm font-bold text-brutal-fg wrap-anywhere', props.class)
+    cn('flex-1 min-w-0 max-w-full pb-4 text-sm font-bold text-brutal-fg wrap-anywhere', props.class)
 )
 </script>
 
 <template>
-    <div :class="classes" data-timeline-content>
+    <div :class="classes" v-bind="{ 'data-timeline-content': '' }">
         <slot />
     </div>
 </template>

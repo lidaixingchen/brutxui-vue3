@@ -1454,6 +1454,8 @@
     ],
     "directives": [],
     "lib": [
+      "container-classes.ts",
+      "field-attributes.ts",
       "focus-visibility.ts",
       "horizontal-overflow.ts"
     ]

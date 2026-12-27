@@ -1,3 +1,4 @@
+import { elementAttributes, elementLabelAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,10 +6,14 @@ const content = {
     members: {
         Timeline: {
             props: {
+                ...elementLabelAttributes,
+                dir: elementAttributes.dir,
+                lang: elementAttributes.lang,
                 orientation: { zh: '设置时间线为垂直或水平排列；水平布局可横向滚动。', en: 'Sets the timeline to vertical or horizontal layout; horizontal timelines can scroll horizontally.' },
-                alternate: { zh: '垂直方向下将相邻节点内容交替排列在轴线两侧。', en: 'Alternates adjacent item content on opposite sides of the axis in vertical orientation.' },
+                alternate: { zh: '垂直时间线在宽栏中将内容交替排列在轴线两侧，窄栏中改为单列。', en: 'Alternates vertical items across the axis in wide containers and uses one column in narrow containers.' },
                 class: { zh: '追加到时间线外层列表容器的自定义 CSS 类。', en: 'Custom CSS classes added to the outer timeline list container.' },
             },
+            slots: { default: { zh: '按阅读顺序放置时间节点，支持分组和循环。', en: 'Provide timeline items in reading order, including groups and loops.' } },
         },
         TimelineConnector: {
             props: { class: { zh: '追加到时间线连接线元素的自定义 CSS 类。', en: 'Custom CSS classes added to the timeline connector element.' } },
@@ -28,7 +33,9 @@ const content = {
         },
         TimelineItem: {
             props: {
-                index: { zh: '时间线中的节点索引；作为 Timeline 直接子项时会自动按顺序注入，可显式传入覆盖。', en: 'The item index. Timeline injects it in order for direct children, and an explicit value overrides the injected index.' },
+                id: elementAttributes.id,
+                'aria-current': elementAttributes['aria-current'],
+                index: { zh: '直接子节点从零开始依次编号，指定索引后，后续节点从该值继续递增。', en: 'Direct items count from zero. An explicit index sets the starting point for the items that follow.' },
                 class: { zh: '追加到单个时间线节点容器的自定义 CSS 类。', en: 'Custom CSS classes added to the individual timeline item container.' },
             },
             slots: { default: { zh: '组合放置 TimelineSeparator 与 TimelineContent。', en: 'Composes the TimelineSeparator and TimelineContent for this item.' } },
