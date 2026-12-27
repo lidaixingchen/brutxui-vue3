@@ -1,7 +1,7 @@
 import type { CalendarRange } from './calendar-range-preview'
 
 // v-calendar 的年份构造会把 0–99 映射到 1900–1999。平移一个公历周期可保留月长、星期和日期顺序。
-const GREGORIAN_CYCLE_YEARS = 400
+export const GREGORIAN_CYCLE_YEARS = 400
 
 export function toCalendarYear(year: number): number {
     return year + GREGORIAN_CYCLE_YEARS

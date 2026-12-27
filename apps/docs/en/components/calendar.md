@@ -61,8 +61,12 @@ const dateRange = ref(null)
 `disabled` turns off month navigation and date selection. Card mode keeps event titles readable and supports horizontal scrolling on narrow screens. Enabling the calendar restores the custom event renderer.
 
 ```vue
+<script setup>
+import { Calendar } from 'brutx-ui-vue/calendar'
+</script>
+
 <template>
-    <Calendar :disabled="true" />
+    <Calendar disabled />
 </template>
 ```
 
@@ -71,25 +75,22 @@ const dateRange = ref(null)
 Calendar reads the `code` from the locale pack provided through `provideLocale`. If the pack has no code, it uses `zh-CN`. Set `locale` to a v-calendar locale code to override the language for one calendar:
 
 ```vue
-<Calendar locale="en-US" />
+<script setup>
+import { Calendar } from 'brutx-ui-vue/calendar'
+</script>
+
+<template>
+    <Calendar locale="en-US" />
+</template>
 ```
 
-`locale` controls date formatting and month titles. Chinese and English include built-in names for month navigation. For other languages, supply matching `calendar.previousMonth` and `calendar.nextMonth` translations through `provideLocale` to keep button names and headings in the same language.
+`locale` controls date formatting and month titles. Chinese and English include built-in names for month navigation. For other languages, supply matching `calendar.previousMonth` and `calendar.nextMonth` translations along with `datePicker.previousYear` and `datePicker.nextYear` through `provideLocale` to keep button names and headings in the same language.
 
 ## API Reference
 
 <ComponentApi name="calendar" />
 
-## Slots
-
-These slots are supported by the underlying v-calendar DatePicker and forwarded by Calendar for customizing the header and date cells:
-
-| Slot | Scope | Description |
-|------|--------|------|
-| `header-prev-button` | — | Custom previous month navigation button (defaults to ChevronLeft icon) |
-| `header-title` | `{ title: string }` | Custom header title (defaults to bold uppercase display) |
-| `header-next-button` | — | Custom next month navigation button (defaults to ChevronRight icon) |
-| `day-content` | `{ day: object, dayProps: object, dayEvents: object }` | Custom date cell content |
+<span id="slots"></span>
 
 ## Event Markers
 
@@ -115,10 +116,11 @@ Dot indicators with Tooltip, ideal for calendars with fewer events:
 <script setup>
 import { Calendar } from 'brutx-ui-vue/calendar'
 
+const today = new Date()
 const events = [
-    { date: '2025-07-15', title: 'Team Meeting' },
-    { date: '2025-07-20', title: 'Product Launch' },
-    { date: '2025-07-20', title: 'Code Review' },
+    { date: today, title: 'Team Meeting' },
+    { date: today, title: 'Product Launch' },
+    { date: today, title: 'Code Review' },
 ]
 </script>
 
@@ -135,10 +137,11 @@ Adaptive-height cards with capsule badges, ideal for calendars with many events:
 <script setup>
 import { Calendar } from 'brutx-ui-vue/calendar'
 
+const today = new Date()
 const events = [
-    { date: '2025-07-15', title: 'Team Meeting' },
-    { date: '2025-07-20', title: 'Product Launch' },
-    { date: '2025-07-20', title: 'Code Review' },
+    { date: today, title: 'Team Meeting' },
+    { date: today, title: 'Product Launch' },
+    { date: today, title: 'Code Review' },
 ]
 </script>
 
@@ -149,30 +152,31 @@ const events = [
 
 ### Custom Event Rendering
 
-Use `eventRenderer` to customize how events are rendered:
+In card mode, `eventRenderer` provides the content of each event. Keep the event title available when using a custom design.
 
 ```vue
 <script setup>
 import { Calendar } from 'brutx-ui-vue/calendar'
 import { h } from 'vue'
 
+const today = new Date()
 const events = [
-    { date: '2025-07-15', title: 'Team Meeting', color: 'red' },
-    { date: '2025-07-20', title: 'Product Launch', color: 'blue' },
+    { date: today, title: 'Team Meeting' },
+    { date: today, title: 'Product Launch' },
 ]
 
 function renderEvent(event) {
-    return h('span', { style: { color: event.color } }, event.title)
+    return h('strong', { class: 'wrap-anywhere' }, event.title)
 }
 </script>
 
 <template>
-    <Calendar :events="events" :event-renderer="renderEvent" />
+    <Calendar mode="card" :events="events" :event-renderer="renderEvent" />
 </template>
 ```
 
 ## Accessibility
 
-- **Keyboard Interaction**: Supported via v-calendar's built-in support; use arrow keys to navigate between dates, `Enter` / `Space` to select a date, `Escape` to close the popup panel (if applicable)
-- **ARIA Attributes**: v-calendar automatically manages semantic attributes such as `role="grid"` and `role="gridcell"` for the date grid
-- **Focus Management**: Navigation buttons can be focused via `Tab` key, and date cells support arrow key navigation
+- Press `Tab` to reach the month controls and the active date. Use the arrow keys to move between dates. Press `Enter` or `Space` to select.
+- Open the month title to choose a month. Select the year above the grid to switch years. The arrow keys move within the grid. Press `Escape` to return to the month title without changing the date.
+- A date button exposes its full date and selected state. Today is underlined. For touch screens, use card mode when event titles need to stay visible.

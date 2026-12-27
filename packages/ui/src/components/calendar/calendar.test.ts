@@ -28,9 +28,13 @@ const { dayRef } = vi.hoisted(() => ({
 }))
 
 vi.mock('v-calendar', () => ({
+    useCalendar: () => ({
+        pages: { value: [{ year: 2026, month: 6, title: 'June 2026' }] },
+        locale: { value: { monthNames: [], monthNamesShort: [] } },
+    }),
     DatePicker: {
         name: 'VDatePicker',
-        props: ['modelValue', 'mode', 'isRange', 'disabled', 'class', 'selectAttribute', 'dragAttribute', 'trimWeeks', 'firstDayOfWeek', 'popover', 'locale'],
+        props: ['modelValue', 'mode', 'modelModifiers', 'disabled', 'class', 'selectAttribute', 'dragAttribute', 'trimWeeks', 'firstDayOfWeek', 'popover', 'locale'],
         emits: ['update:model-value', 'drag'],
         data() {
             return { day: { ...dayRef }, dayPropsClass: dayRef.propsClass }
@@ -38,7 +42,7 @@ vi.mock('v-calendar', () => ({
         template: `
             <div class="v-date-picker-stub">
                 <slot name="header-prev-button"></slot>
-                <slot name="header-title" :title="'June 2026'"></slot>
+                <slot name="header-title-wrapper"></slot>
                 <slot name="header-next-button"></slot>
                 <slot name="day-content" :day="day" :day-props="{ class: dayPropsClass }" :day-events="{}"></slot>
             </div>
@@ -196,9 +200,9 @@ describe('Calendar', () => {
             expect(wrapper.find('.v-date-picker-stub').exists()).toBe(true)
         })
 
-        it('renders header-title slot with title text', async () => {
+        it('使用当前月份作为年月导航按钮名称', async () => {
             const wrapper = await mountCalendar()
-            expect(wrapper.text()).toContain('June 2026')
+            await vi.waitFor(() => expect(wrapper.find('.vc-title').text()).toBe('June 2026'))
         })
 
         it('renders day-content slot with day label', async () => {
@@ -230,16 +234,16 @@ describe('Calendar', () => {
             expect(stub.props('mode')).toBe('date')
         })
 
-        it('passes isRange prop to VDatePicker', async () => {
+        it('将范围选择传递给日期原语', async () => {
             const wrapper = await mountCalendar({ isRange: true })
             const stub = await findVDatePicker(wrapper)
-            expect(stub.props('isRange')).toBe(true)
+            expect(stub.props('modelModifiers')).toEqual({ range: true })
         })
 
-        it('passes isRange=false by default', async () => {
+        it('默认启用单日选择', async () => {
             const wrapper = await mountCalendar()
             const stub = await findVDatePicker(wrapper)
-            expect(stub.props('isRange')).toBe(false)
+            expect(stub.props('modelModifiers')).toEqual({ range: false })
         })
 
         it('uses the default locale code for VDatePicker', async () => {

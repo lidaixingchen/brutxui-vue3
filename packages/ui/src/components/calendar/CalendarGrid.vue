@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { FOCUS_RING_CLASSES } from '@/lib/utils'
+import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
+import { calendarGridCellVariants } from './calendar-grid-variants'
 
 interface GridOption {
     value: number
     label: string | number
     selected: boolean
     disabled: boolean
-    class: string
+    ariaLabel?: string
 }
 
 const props = defineProps<{
     label: string
+    month?: boolean
     options: GridOption[]
 }>()
 
@@ -22,9 +24,17 @@ const emit = defineEmits<{
 const COLUMNS = 4
 const grid = useTemplateRef<HTMLDivElement>('grid')
 const focusedValue = ref<number>()
+const cells = computed(() => props.options.map(option => ({
+    ...option,
+    class: cn(calendarGridCellVariants({
+        month: props.month,
+        selected: option.selected,
+        disabled: option.disabled,
+    }), FOCUS_RING_CLASSES),
+})))
 const rows = computed(() =>
     Array.from({ length: Math.ceil(props.options.length / COLUMNS) }, (_, index) =>
-        props.options.slice(index * COLUMNS, (index + 1) * COLUMNS),
+        cells.value.slice(index * COLUMNS, (index + 1) * COLUMNS),
     ),
 )
 const tabStop = computed(() => {
@@ -109,9 +119,10 @@ function handleKeydown(event: KeyboardEvent, index: number) {
                 type="button"
                 role="gridcell"
                 :aria-selected="option.selected"
+                :aria-label="option.ariaLabel"
                 :disabled="option.disabled"
                 :tabindex="option.value === tabStop ? 0 : -1"
-                :class="[option.class, FOCUS_RING_CLASSES]"
+                :class="option.class"
                 @focus="focusedValue = option.value"
                 @keydown="handleKeydown($event, rowIndex * COLUMNS + columnIndex)"
                 @click="emit('select', option.value)"

@@ -5,9 +5,9 @@ import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import { useYearPage } from './calendar-page'
 import { clampDateToBounds } from './date-picker-utils'
-import { datePickerGridCellVariants, datePickerPanelVariants } from './date-picker-variants'
+import { datePickerPanelVariants } from './date-picker-variants'
 import Button from '../button/Button.vue'
-import DatePickerGrid from './DatePickerGrid.vue'
+import CalendarGrid from '../calendar/CalendarGrid.vue'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
 
 interface MonthPickerPanelProps {
@@ -97,7 +97,6 @@ const monthOptions = computed(() => months.value.map((label, value) => {
         label,
         selected,
         disabled,
-        class: cn(datePickerGridCellVariants({ selected, disabled, month: true })),
     }
 }))
 </script>
@@ -131,7 +130,7 @@ const monthOptions = computed(() => months.value.map((label, value) => {
                 </Button>
             </div>
 
-            <DatePickerGrid :label="resolvedAriaLabel" :options="monthOptions" @select="handleMonthSelect" />
+            <CalendarGrid month :label="resolvedAriaLabel" :options="monthOptions" @select="handleMonthSelect" />
 
             <DatePickerPanelFooter
                 v-if="clearable"

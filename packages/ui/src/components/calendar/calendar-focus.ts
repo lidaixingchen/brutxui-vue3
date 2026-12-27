@@ -43,3 +43,14 @@ export function focusAvailableDate(panel: HTMLElement) {
     panel.addEventListener('blur', () => observer.disconnect(), { once: true })
     observer.observe(panel, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-state'] })
 }
+
+export const GRID_ENTRY = '[role="gridcell"][tabindex="0"]:enabled'
+
+export function focusCalendarGrid(event: Event) {
+    if (!(event.target instanceof HTMLElement)) return
+    const entry = event.target.querySelector<HTMLElement>(GRID_ENTRY)
+    if (!entry) return
+    event.preventDefault()
+    entry.focus({ preventScroll: true })
+    revealCalendarFocus(entry)
+}

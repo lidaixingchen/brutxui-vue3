@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
+import { computed, defineAsyncComponent, useTemplateRef } from 'vue'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { defineAsyncCalendar } from './calendar-component'
 import { cn } from '@/lib/utils'
@@ -19,6 +19,7 @@ import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
 import { useCalendarDayEvents } from './calendar-day-events'
 import './panel-styles.css'
 
+const CalendarNavigation = defineAsyncComponent(() => import('../calendar/CalendarNavigation.vue'))
 const DatePicker = defineAsyncCalendar(async () => {
     const [calendar] = await Promise.all([import('v-calendar'), import('v-calendar/style.css')])
     return calendar.DatePicker
@@ -143,10 +144,8 @@ function handleClear() {
                         <ChevronLeft aria-hidden="true" class="w-4 h-4" />
                         <span class="sr-only">{{ headerLabels.previousMonth }}</span>
                     </template>
-                    <template #header-title="{ title }">
-                        <span class="font-black text-xs sm:text-sm tracking-tight uppercase text-brutal-fg">
-                            {{ title }}
-                        </span>
+                    <template #header-title-wrapper>
+                        <CalendarNavigation />
                     </template>
                     <template #header-next-button>
                         <ChevronRight aria-hidden="true" class="w-4 h-4" />

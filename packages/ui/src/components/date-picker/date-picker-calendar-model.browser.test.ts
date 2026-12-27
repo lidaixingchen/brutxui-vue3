@@ -15,6 +15,7 @@ import DateTimePicker from './DateTimePicker.vue'
 import DateTimePickerPanel from './DateTimePickerPanel.vue'
 import WeekPickerPanel from './WeekPickerPanel.vue'
 import type { DateRange } from './types'
+import '../../../dist/styles.css'
 
 let wrapper: ReturnType<typeof mount> | undefined
 
@@ -150,7 +151,7 @@ it('moves one configured page of months when a range calendar shows two columns'
     wrapper = mount(defineComponent({
         setup() {
             provideLocale(en)
-            return () => h(CalendarComponent, { modelValue: range, isRange: true, columns: 2 }, {
+            return () => h(CalendarComponent, { modelValue: range, modelModifiers: { range: true }, columns: 2 }, {
                 'day-content': ({ day }: { day: { date: Date } }) => h('span', {
                     'data-month': `${day.date.getFullYear()}-${day.date.getMonth() + 1}`,
                 }),
@@ -162,12 +163,49 @@ it('moves one configured page of months when a range calendar shows two columns'
         pane => pane.querySelector('.vc-day.in-month [data-month]')?.getAttribute('data-month'),
     )
     await expect.poll(visibleMonthStarts).toEqual(['2026-12', '2027-1'])
+    const visibleTitles = () => Array.from(
+        document.querySelectorAll('.vc-pane-layout:not([inert]) .vc-title'),
+        element => element.textContent?.trim(),
+    )
+    await expect.poll(visibleTitles).toEqual(['December 2026', 'January 2027'])
     const next = page.getByRole('button', { name: 'Next month' })
     const arrow = next.element() as HTMLElement
     arrow.focus()
     await userEvent.keyboard('{Enter}')
     await expect.poll(visibleMonthStarts).toEqual(['2027-2', '2027-3'])
+    await expect.poll(visibleTitles).toEqual(['February 2027', 'March 2027'])
     await expect.element(next).toHaveFocus()
+
+    const second = page.getByRole('button', { name: 'March 2027', exact: true })
+    await second.click()
+    await expect.element(page.getByRole('gridcell', { name: 'March' })).toHaveFocus()
+    await userEvent.keyboard('[ArrowRight]{Enter}')
+    await expect.poll(visibleTitles).toEqual(['March 2027', 'April 2027'])
+    await expect.element(page.getByRole('button', { name: 'April 2027', exact: true })).toHaveFocus()
+})
+
+it('日期浮层中的年月导航逐层关闭，受限年份只开放有效月份', async () => {
+    const start = new Date(2026, 10, 1)
+    const end = new Date(2027, 1, 17)
+    const { updates } = mountCalendar(DatePicker, start, { minDate: start, maxDate: end })
+    const trigger = page.getByRole('combobox')
+    await trigger.click()
+    const month = page.getByRole('button', { name: 'November 2026', exact: true })
+    await expect.element(month).toBeVisible()
+    await month.click()
+    const grid = page.getByRole('grid')
+    await expect.element(grid.getByRole('gridcell', { name: 'November' })).toHaveFocus()
+    await page.getByRole('button', { name: '2026', exact: true }).click()
+    await expect.element(grid.getByRole('gridcell', { name: '2025' })).toBeDisabled()
+    await grid.getByRole('gridcell', { name: '2027' }).click()
+    await expect.element(grid.getByRole('gridcell', { name: 'January' })).toHaveFocus()
+    await expect.element(grid.getByRole('gridcell', { name: 'March' })).toBeDisabled()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(month).toHaveFocus()
+    await expect.element(trigger).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.keyboard('{Escape}')
+    await expect.element(trigger).toHaveFocus()
+    expect(updates).toEqual([])
 })
 
 it.each([

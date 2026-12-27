@@ -6,6 +6,7 @@ import TooltipProvider from '../tooltip/TooltipProvider.vue'
 import { useLocale } from '@/composables/useLocale'
 import { zhCN } from '@/locales/zh-CN'
 
+const CalendarNavigation = defineAsyncComponent(() => import('./CalendarNavigation.vue'))
 const DatePicker = defineAsyncComponent(async () => {
     try {
         const mod = await import('v-calendar')
@@ -219,7 +220,7 @@ function getDayEvents(day: { date?: Date; startDate?: Date; inMonth?: boolean })
         <DatePicker
             :model-value="vCalendarModelValue"
             mode="date"
-            :is-range="isRange"
+            :model-modifiers="{ range: isRange }"
             :locale="datePickerLocale"
             :class="rootClasses"
             :select-attribute="selectAttribute"
@@ -235,10 +236,8 @@ function getDayEvents(day: { date?: Date; startDate?: Date; inMonth?: boolean })
             <ChevronLeft aria-hidden="true" class="w-4 h-4" />
             <span class="sr-only">{{ headerLabels.previousMonth }}</span>
         </template>
-        <template #header-title="{ title }">
-            <span class="font-black text-xs sm:text-sm tracking-tight uppercase text-brutal-fg">
-                {{ title }}
-            </span>
+        <template #header-title-wrapper>
+            <CalendarNavigation :locale="locale" :disabled="disabled" />
         </template>
         <template #header-next-button>
             <ChevronRight aria-hidden="true" class="w-4 h-4" />

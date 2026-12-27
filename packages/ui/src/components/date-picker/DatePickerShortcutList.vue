@@ -3,7 +3,7 @@ import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { formatDate } from '@/lib/date'
 import Button from '../button/Button.vue'
 import { useLocale } from '@/composables/useLocale'
-import { focusAvailableDate } from './calendar-focus'
+import { focusAvailableDate } from '../calendar/calendar-focus'
 import { datePickerShortcutListVariants, datePickerShortcutSidebarVariants, datePickerShortcutVariants } from './date-picker-variants'
 
 interface ShortcutOption {

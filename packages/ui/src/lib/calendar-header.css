@@ -13,7 +13,7 @@
 /* 翻月按钮和标题在两层独立网格中。标题为按钮及其阴影预留空间，月份长度不参与面板宽度计算。 */
 .brutx-calendar .vc-pane .vc-header {
     padding-inline: calc(var(--brutx-calendar-arrow-size) + 2 * var(--brutx-calendar-header-gap) + var(--brutal-shadow-offset-x, 4px));
-    contain: inline-size;
+    container: calendar-header / inline-size;
     contain-intrinsic-inline-size: 6rem;
 }
 
@@ -24,6 +24,7 @@
 
 .brutx-calendar .vc-header .vc-title {
     justify-content: center;
+    min-height: var(--brutx-calendar-arrow-size);
     max-width: 100%;
     padding: 0;
     border: none;
@@ -36,6 +37,18 @@
     text-transform: uppercase;
     white-space: normal;
     overflow-wrap: anywhere;
+}
+
+/* 扣除两侧翻月按钮后，使用本地化的月份缩写，完整标题保留为按钮名称。 */
+@container calendar-header (width < 6rem) {
+    .brutx-calendar .vc-title[data-compact-title] > span {
+        display: none;
+    }
+
+    .brutx-calendar .vc-title[data-compact-title]::after {
+        content: attr(data-compact-title);
+        line-height: 1.25;
+    }
 }
 
 .brutx-calendar .vc-header .vc-title:enabled:hover {

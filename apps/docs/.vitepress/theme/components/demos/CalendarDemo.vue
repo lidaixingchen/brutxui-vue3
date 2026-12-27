@@ -1,46 +1,46 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useData } from 'vitepress'
+import { computed, ref } from 'vue'
 import { Calendar } from 'brutx-ui-vue/calendar'
+import { useI18n } from '@/theme/lib/i18n'
 
-const { lang } = useData()
-
+const { lang, text } = useI18n()
 const selectedDate = ref<Date | null>(null)
 const rangeDate = ref<Date[] | null>(null)
+const events = computed(() => [
+    { date: new Date(), title: text('设计评审', 'Design review') },
+])
 </script>
 
 <template>
-    <div class="w-full min-w-0 space-y-8">
-        <div>
-            <h3 class="text-sm font-black mb-3">基础用法</h3>
-            <div class="flex w-full min-w-0 justify-center">
-                <Calendar :locale="lang" />
-            </div>
-        </div>
+    <div class="w-full min-w-0 space-y-8 wrap-anywhere">
+        <section class="grid min-w-0 grid-cols-1 justify-items-center gap-2">
+            <h3 class="w-full text-sm font-black">{{ text('日程标记', 'Event markers') }}</h3>
+            <Calendar :locale="lang" :events="events" />
+            <p class="text-xs font-bold">{{ text('今天的日程', 'Today') }} · {{ events[0].title }}</p>
+        </section>
 
-        <div>
-            <h3 class="text-sm font-black mb-3">v-model 绑定（选中日期：{{ selectedDate ? selectedDate.toLocaleDateString() : '未选择' }}）</h3>
-            <div class="flex w-full min-w-0 justify-center">
-                <Calendar v-model="selectedDate" :locale="lang" />
-            </div>
-        </div>
+        <section class="grid min-w-0 grid-cols-1 justify-items-center gap-2">
+            <h3 class="w-full text-sm font-black">{{ text('选择日期', 'Single date') }}</h3>
+            <Calendar v-model="selectedDate" :locale="lang" />
+            <p role="status" class="text-xs font-bold">
+                {{ selectedDate ? selectedDate.toLocaleDateString(lang) : text('未选择日期', 'No date selected') }}
+            </p>
+        </section>
 
-        <div>
-            <h3 class="text-sm font-black mb-3">日期范围选择（isRange）</h3>
-            <div class="flex w-full min-w-0 flex-col items-center gap-2">
-                <span v-if="rangeDate && rangeDate.length === 2" class="text-xs font-bold">
-                    {{ rangeDate[0].toLocaleDateString() }} — {{ rangeDate[1].toLocaleDateString() }}
-                </span>
-                <span v-else class="text-xs font-bold text-brutal-muted-foreground">点击选择起始日期，再点击选择结束日期</span>
-                <Calendar v-model="rangeDate" :locale="lang" :is-range="true" />
-            </div>
-        </div>
+        <section class="grid min-w-0 grid-cols-1 justify-items-center gap-2">
+            <h3 class="w-full text-sm font-black">{{ text('选择日期范围', 'Date range') }}</h3>
+            <Calendar v-model="rangeDate" :locale="lang" is-range />
+            <p role="status" class="text-xs font-bold">
+                <template v-if="rangeDate?.length === 2">
+                    {{ rangeDate[0].toLocaleDateString(lang) }} — {{ rangeDate[1].toLocaleDateString(lang) }}
+                </template>
+                <template v-else>{{ text('先选择开始日期，再选择结束日期。', 'Choose a start date, then an end date.') }}</template>
+            </p>
+        </section>
 
-        <div>
-            <h3 class="text-sm font-black mb-3">禁用状态</h3>
-            <div class="flex w-full min-w-0 justify-center">
-                <Calendar :locale="lang" :disabled="true" />
-            </div>
-        </div>
+        <section class="grid min-w-0 grid-cols-1 justify-items-center gap-2">
+            <h3 class="w-full text-sm font-black">{{ text('禁用状态', 'Disabled') }}</h3>
+            <Calendar :locale="lang" disabled />
+        </section>
     </div>
 </template>

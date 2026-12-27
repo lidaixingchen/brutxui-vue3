@@ -228,7 +228,7 @@ const dragAttribute = computed(() => ({
                     ref="calendar"
                     :model-value="calendarModelValue"
                     mode="date"
-                    is-range
+                    :model-modifiers="{ range: true }"
                     :min-date="minDate"
                     :max-date="maxDate"
                     :select-attribute="selectAttribute"

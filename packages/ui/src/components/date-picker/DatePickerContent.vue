@@ -4,8 +4,7 @@ import { injectPopoverRootContext } from 'reka-ui'
 import { getResizeObserverCtor, observeViewportResize } from '@/lib/env'
 import { useSelectionPanelName } from '@/lib/selection-panel-name'
 import PopoverContent from '../popover/PopoverContent.vue'
-import { focusCalendarPanel, revealCalendarFocus } from './calendar-focus'
-import { focusCalendarGrid } from './calendar-page'
+import { focusCalendarGrid, focusCalendarPanel, revealCalendarFocus } from '../calendar/calendar-focus'
 import { datePickerContentVariants } from './date-picker-variants'
 
 // 日期需要表头和多行日期，时间面板还需要时间栏和操作区。

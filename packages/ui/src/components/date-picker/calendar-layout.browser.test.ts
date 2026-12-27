@@ -14,6 +14,7 @@ import '../../../dist/styles.css'
 
 const PHONE = { width: 320, height: 824 }
 const LARGE_FONT = '24px'
+const MIN_TARGET_SIZE = 24
 const PANEL_WIDTH = '272px'
 const INITIAL_FONT = document.documentElement.style.fontSize
 const SEPTEMBER = new Date(2031, 8, 13)
@@ -69,6 +70,45 @@ describe('日历标题与翻月按钮', () => {
         expect(Math.max(previous.bottom, next.bottom, label.bottom)).toBeLessThanOrEqual(weekdays.top)
         expect(title()!.scrollWidth).toBeLessThanOrEqual(title()!.clientWidth)
         expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth)
+    })
+
+    it('月份标题在窄栏显示缩写，按钮始终使用完整月份名称', async () => {
+        const root = show(Calendar, { modelValue: SEPTEMBER })
+        const trigger = page.getByRole('button', { name: 'September 2031', exact: true })
+        await expect.element(trigger).toBeVisible()
+        const title = trigger.element()
+        expect(getComputedStyle(title, '::after').content).toBe('"Sep 2031"')
+        expect(title.querySelector('span')!.getClientRects()).toHaveLength(0)
+
+        document.documentElement.style.fontSize = INITIAL_FONT
+        root.style.width = 'max-content'
+        await expect.element(trigger).toBeVisible()
+        expect(getComputedStyle(title, '::after').content).toBe('none')
+        expect(title.querySelector('span')!.getClientRects()).toHaveLength(1)
+    })
+
+    it.each(CALENDARS)('$name 打开年月网格时定位当前月份，关闭时回到标题', async ({ component, props }) => {
+        const root = show(component, { modelValue: SEPTEMBER, ...props })
+        const title = () => root.querySelector<HTMLButtonElement>('.vc-pane-layout:not([class*="-leave-active"]) .vc-title')!
+        await expect.poll(() => title()?.textContent?.trim()).toBe('September 2031')
+        document.documentElement.style.fontSize = INITIAL_FONT
+        expect(title().getBoundingClientRect().height).toBeGreaterThanOrEqual(MIN_TARGET_SIZE)
+        title().focus()
+        await userEvent.keyboard('{Enter}')
+        const grid = page.getByRole('grid', { name: '2031' })
+        await expect.element(grid.getByRole('gridcell', { name: 'September' })).toHaveFocus()
+        await expect.element(page.getByRole('button', { name: 'Previous year' })).toBeVisible()
+        await expect.element(page.getByRole('button', { name: 'Next year' })).toBeVisible()
+        await userEvent.keyboard('[ArrowRight]')
+        await expect.element(grid.getByRole('gridcell', { name: 'October' })).toHaveFocus()
+        await userEvent.keyboard('{Escape}')
+        await expect.element(grid).not.toBeInTheDocument()
+        await expect.poll(() => document.activeElement).toBe(title())
+        await userEvent.keyboard('[Space]')
+        await expect.element(grid.getByRole('gridcell', { name: 'September' })).toHaveFocus()
+        await userEvent.keyboard('[ArrowRight]{Enter}')
+        await expect.poll(() => title()?.textContent?.trim()).toBe('October 2031')
+        await expect.poll(() => document.activeElement).toBe(title())
     })
 
     it.each(CALENDARS)('$name 只暴露当月日期，方向键跨月时焦点跟随日期', async ({ component, props }) => {

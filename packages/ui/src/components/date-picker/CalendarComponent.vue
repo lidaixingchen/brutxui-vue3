@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { computed, defineComponent, h, nextTick, useTemplateRef, watch } from 'vue'
-import { DatePicker, useCalendar, type createDatePicker } from 'v-calendar'
+import { computed, nextTick, useTemplateRef, watch } from 'vue'
+import { DatePicker, type createDatePicker } from 'v-calendar'
 import 'v-calendar/style.css'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { useLocale } from '@/composables/useLocale'
 import { zhCN } from '@/locales/zh-CN'
 import { handleCalendarHeaderKeydown, hideDepartingCalendarPages, useCalendarHeaderLabels } from '@/lib/calendar-header'
-import CalendarNavigation from './CalendarNavigation.vue'
+import CalendarNavigation from '../calendar/CalendarNavigation.vue'
 import { isSameCalendarRange, type CalendarRange } from './calendar-range-preview'
-import { fromCalendarDate, mapCalendarValue, toCalendarDate } from './calendar-year'
+import { GREGORIAN_CYCLE_YEARS, fromCalendarDate, mapCalendarValue, toCalendarDate } from './calendar-year'
 
 const props = defineProps<{
     modelValue: Date | CalendarRange | null
@@ -123,21 +123,6 @@ function daySlotProps<T extends { date: Date; isToday: boolean }, TProps extends
     }
 }
 
-const MIDDLE_OF_MONTH = 15
-const CalendarTitle = defineComponent({
-    setup() {
-        const { firstPage, locale } = useCalendar()
-        return () => {
-            const page = firstPage.value
-            if (!page) return null
-            const date = fromCalendarDate(page.monthComps.firstDayOfMonth)
-            date.setDate(MIDDLE_OF_MONTH)
-            return h('span', { class: 'font-black text-xs sm:text-sm tracking-tight uppercase text-brutal-fg' },
-                locale.value.formatDate(date, locale.value.masks.title))
-        }
-    },
-})
-
 function handleUpdate(value: Date | CalendarRange | null) {
     completedRange = value && !(value instanceof Date) ? value : undefined
     emit('update:modelValue', mapCalendarValue(value, fromCalendarDate))
@@ -179,15 +164,12 @@ defineExpose({ isDragging, selectedRange, finishDrag })
             <ChevronLeft aria-hidden="true" class="w-4 h-4" />
             <span class="sr-only">{{ headerLabels.previousMonth }}</span>
         </template>
-        <template #header-title>
-            <CalendarTitle />
+        <template #header-title-wrapper>
+            <CalendarNavigation :year-offset="GREGORIAN_CYCLE_YEARS" />
         </template>
         <template #header-next-button>
             <ChevronRight aria-hidden="true" class="w-4 h-4" />
             <span class="sr-only">{{ headerLabels.nextMonth }}</span>
-        </template>
-        <template #nav>
-            <CalendarNavigation />
         </template>
         <template #day-content="{ day, dayProps, dayEvents }">
             <slot name="day-content" v-bind="daySlotProps(day, dayProps)" :day-events="dayEvents" />

@@ -5,9 +5,9 @@ import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import { useYearPage } from './calendar-page'
 import { clampDateToBounds } from './date-picker-utils'
-import { datePickerGridCellVariants, datePickerPanelVariants } from './date-picker-variants'
+import { datePickerPanelVariants } from './date-picker-variants'
 import Button from '../button/Button.vue'
-import DatePickerGrid from './DatePickerGrid.vue'
+import CalendarGrid from '../calendar/CalendarGrid.vue'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
 
 const DEFAULT_YEAR_RANGE = 12
@@ -143,7 +143,6 @@ const yearOptions = computed(() => years.value.map(value => {
         label: value,
         selected,
         disabled,
-        class: cn(datePickerGridCellVariants({ selected, disabled })),
     }
 }))
 </script>
@@ -177,7 +176,7 @@ const yearOptions = computed(() => years.value.map(value => {
                 </Button>
             </div>
 
-            <DatePickerGrid :label="resolvedAriaLabel" :options="yearOptions" @select="handleYearSelect" />
+            <CalendarGrid :label="resolvedAriaLabel" :options="yearOptions" @select="handleYearSelect" />
 
             <DatePickerPanelFooter
                 v-if="clearable"

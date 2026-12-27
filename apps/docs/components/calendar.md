@@ -60,8 +60,12 @@ const dateRange = ref(null)
 `disabled` 会停用翻月和日期选择。卡片模式保留可读的日程标题，窄屏仍可横向滚动。启用后会恢复自定义日程渲染器。
 
 ```vue
+<script setup>
+import { Calendar } from 'brutx-ui-vue/calendar'
+</script>
+
 <template>
-    <Calendar :disabled="true" />
+    <Calendar disabled />
 </template>
 ```
 
@@ -70,10 +74,16 @@ const dateRange = ref(null)
 日历默认读取 `provideLocale` 注入语言包的 `code`；语言包未提供代码时使用 `zh-CN`。可通过 `locale` 为单个日历指定 v-calendar 支持的语言代码：
 
 ```vue
-<Calendar locale="en-US" />
+<script setup>
+import { Calendar } from 'brutx-ui-vue/calendar'
+</script>
+
+<template>
+    <Calendar locale="en-US" />
+</template>
 ```
 
-`locale` 控制日期格式与月份标题。中文和英文内置翻月按钮名称。使用其他语言时，通过 `provideLocale` 提供同一语言的 `calendar.previousMonth` 和 `calendar.nextMonth`，让读屏时的按钮名称与标题一致。
+`locale` 控制日期格式与月份标题。中文和英文内置翻月按钮名称。使用其他语言时，通过 `provideLocale` 提供同一语言的 `calendar.previousMonth`、`calendar.nextMonth`、`datePicker.previousYear` 和 `datePicker.nextYear`，让读屏时的按钮名称与标题一致。
 
 ## API 参考
 
@@ -81,16 +91,7 @@ const dateRange = ref(null)
 
 <ComponentApi name="calendar" />
 
-## 插槽
-
-以下插槽由底层 v-calendar DatePicker 支持，并经 Calendar 透传，可用于自定义头部和日期单元格：
-
-| 插槽 | 作用域 | 说明 |
-|------|--------|------|
-| `header-prev-button` | — | 自定义上一月导航按钮（默认显示 ChevronLeft 图标） |
-| `header-title` | `{ title: string }` | 自定义头部标题（默认加粗大写显示） |
-| `header-next-button` | — | 自定义下一月导航按钮（默认显示 ChevronRight 图标） |
-| `day-content` | `{ day: object, dayProps: object, dayEvents: object }` | 自定义日期单元格内容 |
+<span id="插槽"></span>
 
 ## 事件标记
 
@@ -116,10 +117,11 @@ interface CalendarEvent {
 <script setup>
 import { Calendar } from 'brutx-ui-vue/calendar'
 
+const today = new Date()
 const events = [
-    { date: '2025-07-15', title: '团队会议' },
-    { date: '2025-07-20', title: '产品发布' },
-    { date: '2025-07-20', title: '代码审查' },
+    { date: today, title: '团队会议' },
+    { date: today, title: '产品发布' },
+    { date: today, title: '代码审查' },
 ]
 </script>
 
@@ -136,10 +138,11 @@ const events = [
 <script setup>
 import { Calendar } from 'brutx-ui-vue/calendar'
 
+const today = new Date()
 const events = [
-    { date: '2025-07-15', title: '团队会议' },
-    { date: '2025-07-20', title: '产品发布' },
-    { date: '2025-07-20', title: '代码审查' },
+    { date: today, title: '团队会议' },
+    { date: today, title: '产品发布' },
+    { date: today, title: '代码审查' },
 ]
 </script>
 
@@ -150,30 +153,31 @@ const events = [
 
 ### 自定义事件渲染
 
-通过 `eventRenderer` 自定义事件的渲染内容：
+卡片模式下，`eventRenderer` 控制每条日程的显示内容。自定义样式时请保留日程标题。
 
 ```vue
 <script setup>
 import { Calendar } from 'brutx-ui-vue/calendar'
 import { h } from 'vue'
 
+const today = new Date()
 const events = [
-    { date: '2025-07-15', title: '团队会议', color: 'red' },
-    { date: '2025-07-20', title: '产品发布', color: 'blue' },
+    { date: today, title: '团队会议' },
+    { date: today, title: '产品发布' },
 ]
 
 function renderEvent(event) {
-    return h('span', { style: { color: event.color } }, event.title)
+    return h('strong', { class: 'wrap-anywhere' }, event.title)
 }
 </script>
 
 <template>
-    <Calendar :events="events" :event-renderer="renderEvent" />
+    <Calendar mode="card" :events="events" :event-renderer="renderEvent" />
 </template>
 ```
 
 ## 可访问性
 
-- **键盘操作**：通过 v-calendar 内置支持，可使用方向键在日期间导航，`Enter` / `Space` 选择日期，`Escape` 关闭弹出面板（如有）
-- **ARIA 属性**：v-calendar 自动为日期网格管理 `role="grid"`、`role="gridcell"` 等语义化属性
-- **焦点管理**：导航按钮可通过 `Tab` 键聚焦，日期单元格支持方向键导航
+- 用 `Tab` 访问翻月按钮、月份标题和当前日期。用方向键移动日期焦点，按 `Enter` 或空格键选择。
+- 打开月份标题即可选择月份，点击网格上方的年份可切换年份。用方向键在网格中移动，按 `Escape` 返回月份标题并保留原来的日期。
+- 日期按钮提供完整日期和选中状态，今天带下划线。触屏上需要常驻展示日程标题时，可使用卡片模式。

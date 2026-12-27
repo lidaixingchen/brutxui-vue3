@@ -1,5 +1,5 @@
 import { cva } from 'class-variance-authority'
-import { brutalControlMovement, brutalHoverLiftNoX, brutalFieldPress, brutalFieldPressTarget, brutalSelectionContrast, brutalSurfacePress } from '@/lib/brutal-interaction-variants'
+import { brutalControlMovement, brutalHoverLiftNoX, brutalFieldPress, brutalFieldPressTarget, brutalSelectionContrast } from '@/lib/brutal-interaction-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 import { clearableIconControlClasses, clearableTriggerClasses } from '@/lib/clearable-trigger-variants'
 import { brutalDestructiveHoverTextClasses } from '@/lib/semantic-text-variants'
@@ -134,27 +134,6 @@ export const datePickerCalendarPanelVariants = cva([
     datePickerPanelVariants(),
     'max-h-[calc(var(--reka-popover-content-available-height)-var(--brutx-calendar-popper-gutter,0px))] min-h-0 overflow-y-auto',
 ])
-
-export const datePickerGridCellVariants = cva([
-    'flex h-10 w-full items-center justify-center border-3 text-xs font-bold tracking-tight',
-    'transition-[transform,box-shadow,background-color,color] duration-100 motion-reduce:transition-none',
-    brutalSelectionContrast,
-], {
-    variants: {
-        selected: {
-            true: 'border-brutal bg-brutal-primary text-brutal-primary-foreground shadow-brutal-sm font-black',
-            false: 'border-brutal-fg/20',
-        },
-        disabled: {
-            true: 'cursor-not-allowed opacity-40',
-            false: [
-                'cursor-pointer hover:bg-brutal-secondary hover:text-brutal-secondary-foreground hover:font-black hover:shadow-brutal-sm hover:border-brutal',
-                brutalSurfacePress,
-            ],
-        },
-        month: { true: 'uppercase' },
-    },
-})
 
 export const datePickerShortcutVariants = cva(
     [

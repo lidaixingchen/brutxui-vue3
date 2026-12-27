@@ -11,12 +11,14 @@ export function useCalendarHeaderLabels(getLocale?: () => string | undefined) {
         const language = getLocale?.()?.split('-')[0]?.toLowerCase()
         const activeLanguage = locale.value.code?.split('-')[0]?.toLowerCase()
         if (language && language !== activeLanguage) {
-            if (language === 'en') return en.calendar
-            if (language === 'zh') return zhCN.calendar
+            if (language === 'en') return { ...en.calendar, previousYear: en.datePicker.previousYear, nextYear: en.datePicker.nextYear }
+            if (language === 'zh') return { ...zhCN.calendar, previousYear: zhCN.datePicker.previousYear, nextYear: zhCN.datePicker.nextYear }
         }
         return {
             previousMonth: t('calendar.previousMonth'),
             nextMonth: t('calendar.nextMonth'),
+            previousYear: t('datePicker.previousYear'),
+            nextYear: t('datePicker.nextYear'),
         }
     })
 }
