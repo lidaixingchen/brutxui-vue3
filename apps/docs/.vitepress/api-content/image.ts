@@ -5,7 +5,7 @@ const content = {
     members: {
         Image: {
             props: {
-                src: { zh: '必填的主图片 URL；预览列表为空时也作为预览器的唯一图片。', en: 'The required primary image URL. It is also the preview viewer’s only image when previewSrcList is empty.' },
+                src: { zh: '主图地址。传入空白地址时直接使用备用图，两者均为空时显示错误插槽。预览列表为空时仅预览当前图片。', en: 'The primary URL. A blank value uses the fallback, or shows the error slot if both are blank. An empty preview list displays only the current image.' },
                 alt: { zh: '传递给原生 img 的替代文本；应说明图片内容以供辅助技术读取。', en: 'Alternative text passed to the native img element; describe the image for assistive technology.' },
                 fit: { zh: '设置图片的 CSS object-fit 填充模式。', en: 'Sets the image’s CSS object-fit mode.' },
                 previewSrcList: { zh: '设置预览器可切换的图片 URL 列表。列表缩短时保留仍有效的位置，超出范围时显示末项。列表为空时显示 src，并将位置重置为首项。', en: 'Provides the image URLs for preview navigation. A shorter list keeps the current position if it still exists, or moves to the last item. An empty list shows src and resets the position to the first item.' },

@@ -19,11 +19,11 @@
             "literals": [],
             "references": []
           },
-          "description": "The required primary image URL. It is also the preview viewer’s only image when previewSrcList is empty.",
+          "description": "The primary URL. A blank value uses the fallback, or shows the error slot if both are blank. An empty preview list displays only the current image.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": true,
@@ -47,7 +47,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -85,7 +85,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -117,7 +117,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 23
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -149,7 +149,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 24
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -184,7 +184,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 25
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -216,7 +216,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -251,7 +251,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 27
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -283,7 +283,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 28
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -318,7 +318,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 29
+            "line": 30
           },
           "origin": "declared",
           "required": false,

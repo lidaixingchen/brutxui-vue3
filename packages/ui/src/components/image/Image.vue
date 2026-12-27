@@ -4,6 +4,7 @@ import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } f
 import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCw, RotateCcw, FlipHorizontal, TriangleAlert } from '@lucide/vue'
 import { Button } from '@/components/button'
 import { cn } from '@/lib/utils'
+import { useImageRequest } from '@/lib/image-request'
 import { createPointerGesture } from '@/lib/pointer-gesture'
 import { Z_INDEX } from '@/lib/z-index'
 import { getIntersectionObserverCtor, getResizeObserverCtor } from '@/lib/env'
@@ -49,35 +50,11 @@ const emit = defineEmits<{
     (e: 'switch', index: number): void
 }>()
 
-type ImageSourceKind = 'primary' | 'fallback'
-
-interface ImageSource {
-    src: string
-    url: string
-}
-
-interface ImageRequest {
-    source: ImageSource
-    kind: ImageSourceKind
-    key: symbol
-    status: 'loading' | 'loaded' | 'error'
-    reportLoad: boolean
-}
-
-const request = ref<ImageRequest>({
-    source: { src: props.src, url: props.src },
-    kind: 'primary',
-    key: Symbol(),
-    status: 'loading',
-    reportLoad: true,
-})
-let primaryUrl: string | undefined
 const isInView = ref(props.loading !== 'lazy')
 
 // 懒加载 observer
 const containerRef = ref<HTMLElement | null>(null)
 const imageRef = ref<HTMLImageElement | null>(null)
-let attachedRequest: { image: HTMLImageElement; key: symbol } | undefined
 let observer: IntersectionObserver | null = null
 
 // 大图预览状态
@@ -103,10 +80,13 @@ const offset = ref({ x: 0, y: 0 })
 const isDragging = ref(false)
 const { start: beginDrag, stop: endDrag } = createPointerGesture()
 
-const canLoad = computed(() => props.loading !== 'lazy' || isInView.value)
-const hasError = computed(() => request.value.status === 'error')
-const isLoading = computed(() => !hasError.value && (!canLoad.value || request.value.status === 'loading'))
-const hasThumbnail = computed(() => canLoad.value && !hasError.value && Boolean(request.value.source.src))
+const { imageAttrs, hasError, isLoading, currentSrc } = useImageRequest(imageRef, () => props.src, {
+    fallback: () => props.fallback,
+    enabled: () => props.loading !== 'lazy' || isInView.value,
+    owner: () => containerRef.value?.ownerDocument,
+    onLoad: event => emit('load', event),
+    onError: event => emit('error', event),
+})
 const previewTriggerLabel = computed(() => props.alt.trim()
     ? t('image.previewWithAlt', { alt: props.alt })
     : t('image.preview'))
@@ -151,7 +131,7 @@ const previewImageClasses = computed(() =>
 
 const currentPreviewSrc = computed(() => {
     const src = props.previewSrcList[currentIndex.value] ?? props.src
-    return src === props.src && request.value.kind === 'fallback' ? request.value.source.src : src
+    return src === props.src ? currentSrc.value : src
 })
 
 watch([showViewer, currentPreviewSrc], () => {
@@ -166,99 +146,12 @@ const resetTransform = () => {
     offset.value = { x: 0, y: 0 }
 }
 
-const resolveSource = (src: string, owner = imageRef.value?.ownerDocument ?? containerRef.value?.ownerDocument): ImageSource => {
-    if (!owner || !src) return { src, url: src }
-    try {
-        return { src, url: new URL(src, owner.baseURI).href }
-    } catch {
-        return { src, url: src }
-    }
-}
-
-const selectSource = (source: ImageSource, kind: ImageSourceKind, remount = false) => {
-    const current = request.value
-    const sameSource = current.source.url === source.url
-    if (sameSource && !remount) {
-        current.kind = kind
-        return
-    }
-    request.value = {
-        source,
-        kind,
-        key: Symbol(),
-        status: 'loading',
-        // 原地址重新挂载时继续处理新元素的结果，同一资源成功时沿用已发出的 load。
-        reportLoad: !sameSource || current.status !== 'loaded',
-    }
-}
-
-const getFallbackSource = (): ImageSource | undefined => {
-    if (!props.fallback) return
-    const fallback = resolveSource(props.fallback)
-    return fallback.url !== primaryUrl ? fallback : undefined
-}
-
-const updateSource = (srcChanged: boolean, remount = false) => {
-    if (srcChanged || remount) {
-        const primary = resolveSource(props.src)
-        if (primary.url !== primaryUrl || (remount && request.value.kind === 'primary')) {
-            primaryUrl = primary.url
-            selectSource(primary, 'primary', remount)
-        }
-    }
-
-    if (request.value.kind === 'fallback' || hasError.value) {
-        const fallback = getFallbackSource()
-        if (fallback) {
-            selectSource(fallback, 'fallback', remount)
-        } else if (request.value.kind === 'fallback') {
-            const primary = resolveSource(props.src)
-            primaryUrl = primary.url
-            selectSource(primary, 'primary', remount)
-        }
-    }
-}
-
-watch(
-    [() => props.src, () => props.fallback],
-    ([src], [previousSrc]) => updateSource(src !== previousSrc)
-)
-
-watch(canLoad, (available) => {
-    if (available && !hasError.value) updateSource(false, true)
-})
-
 watch(
     [() => props.initialIndex, previewCount],
     ([index], [previousIndex]) => {
         currentIndex.value = boundPreviewIndex(Object.is(index, previousIndex) ? currentIndex.value : index)
     }
 )
-
-const isPendingRequestEvent = (event: Event) =>
-    attachedRequest?.key === request.value.key && event.currentTarget === attachedRequest.image
-    && request.value.status === 'loading'
-
-const handleLoad = (e: Event) => {
-    if (!isPendingRequestEvent(e)) return
-    request.value.status = 'loaded'
-    if (request.value.reportLoad) emit('load', e)
-}
-
-const handleError = (e: Event) => {
-    if (!isPendingRequestEvent(e)) return
-
-    if (request.value.kind === 'primary') {
-        const fallback = getFallbackSource()
-        if (fallback) {
-            selectSource(fallback, 'fallback')
-            return
-        }
-    }
-
-    request.value.status = 'error'
-    emit('error', e)
-}
 
 function handlePreviewError() {
     endDrag()
@@ -431,28 +324,7 @@ const initObserver = () => {
     observer.observe(containerRef.value)
 }
 
-// <base> 可以在请求发出后变化，保留该元素开始加载时的地址用于后续比较。
-const recordRequestSource = (image: HTMLImageElement) => {
-    const current = request.value
-    if (attachedRequest?.image === image || image.getAttribute('src') !== current.source.src) return
-    attachedRequest = { image, key: current.key }
-    current.source.url = image.currentSrc || resolveSource(current.source.src, image.ownerDocument).url
-    if (current.kind === 'primary') primaryUrl = current.source.url
-}
-
-watch(imageRef, (image) => {
-    if (image) recordRequestSource(image)
-    else attachedRequest = undefined
-}, { flush: 'post' })
-
 onMounted(() => {
-    const image = imageRef.value
-    if (image) {
-        recordRequestSource(image)
-        if (image.complete && request.value.status === 'loading') {
-            image.dispatchEvent(new Event(image.naturalWidth > 0 ? 'load' : 'error'))
-        }
-    }
     if (props.loading === 'lazy') {
         initObserver()
     }
@@ -499,19 +371,16 @@ const rootClasses = computed(() =>
         tabindex="-1"
     >
         <img
-            v-if="hasThumbnail"
-            :key="request.key"
+            v-if="imageAttrs"
             ref="imageRef"
-            :src="request.source.src"
+            v-bind="imageAttrs"
             :alt="alt"
             class="w-full h-full select-none transition-opacity duration-300"
             :style="imageStyle"
-            @load="handleLoad"
-            @error="handleError"
         >
 
         <Button
-            v-if="preview && hasThumbnail"
+            v-if="preview && imageAttrs"
             type="button"
             variant="ghost"
             size="icon"

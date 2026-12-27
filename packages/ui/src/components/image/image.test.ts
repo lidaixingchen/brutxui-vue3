@@ -100,6 +100,45 @@ describe('Image Component', () => {
         expect(wrapper.find('.test-placeholder').exists()).toBe(false)
     })
 
+    it('空地址显示错误插槽，配置备用图后正常加载，清空后恢复提示', async () => {
+        const fallback = '/images/backup.jpg'
+        wrapper = mount(Image, {
+            props: { src: '' },
+            slots: {
+                placeholder: '<span>请稍候</span>',
+                error: '<span>图片待补充</span>',
+            },
+        })
+        expect(wrapper.find('img').exists()).toBe(false)
+        expect(wrapper.text()).toBe('图片待补充')
+        expect(wrapper.emitted('error')).toBeUndefined()
+
+        await wrapper.setProps({ fallback })
+        expect(wrapper.get('img').attributes('src')).toBe(fallback)
+        await wrapper.get('img').trigger('load')
+        expect(wrapper.text()).toBe('')
+        expect(wrapper.emitted('load')).toHaveLength(1)
+        await wrapper.setProps({ fallback: undefined, src: '   ' })
+        expect(wrapper.find('img').exists()).toBe(false)
+        expect(wrapper.text()).toBe('图片待补充')
+    })
+
+    it('切换地址后丢弃旧元素的加载结果，并仅处理一次当前结果', async () => {
+        wrapper = mount(Image, { props: { src: '/images/old.jpg' } })
+        const old = wrapper.get('img')
+        await wrapper.setProps({ src: '/images/current.jpg' })
+        await old.trigger('load')
+        await old.trigger('error')
+        expect(wrapper.emitted('load')).toBeUndefined()
+        expect(wrapper.emitted('error')).toBeUndefined()
+        const current = wrapper.get('img')
+        expect(current.attributes('src')).toBe('/images/current.jpg')
+        await current.trigger('load')
+        await current.trigger('error')
+        expect(wrapper.emitted('load')).toHaveLength(1)
+        expect(wrapper.emitted('error')).toBeUndefined()
+    })
+
     it('keeps an already loaded request when only the unused fallback or URL spelling changes', async () => {
         const src = '/images/primary.jpg'
         wrapper = mount(Image, { props: { src, fallback: '/images/backup.jpg' } })
