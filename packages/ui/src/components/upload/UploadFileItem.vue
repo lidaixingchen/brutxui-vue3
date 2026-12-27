@@ -150,7 +150,7 @@ const successStampClasses = computed(() => cn(
 
 
 <template>
-    <div :class="containerClasses" :data-upload-file-id="file.id">
+    <div :class="containerClasses" v-bind="{ 'data-upload-file-id': file.id }">
         <div :class="contentClasses">
             <div :class="previewClasses" aria-hidden="true">
                 <img
@@ -223,7 +223,7 @@ const successStampClasses = computed(() => cn(
                     class="size-9 p-0"
                     :aria-label="t('upload.deleteFile')"
                     :aria-labelledby="`${removeActionId} ${fileNameId}`"
-                    :data-upload-file-remove="file.id"
+                    v-bind="{ 'data-upload-file-remove': file.id }"
                     @click.stop="emit('remove')"
                 >
                     <X class="size-4" aria-hidden="true" />

@@ -613,7 +613,7 @@ defineExpose({
 </script>
 
 <template>
-    <div ref="containerRef" data-brutx-upload :class="containerClasses" @click.capture="recordTriggerClick">
+    <div ref="containerRef" v-bind="{ 'data-brutx-upload': '' }" :class="containerClasses" @click.capture="recordTriggerClick">
         <slot
             name="trigger"
             :select-files="selectFromTrigger"
