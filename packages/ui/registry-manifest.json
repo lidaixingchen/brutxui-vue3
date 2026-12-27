@@ -1252,7 +1252,8 @@
     "lib": [
       "defaults.ts",
       "env.ts",
-      "graphemes.ts"
+      "graphemes.ts",
+      "native-element-attributes.ts"
     ]
   },
   "slider": {

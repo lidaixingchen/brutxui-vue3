@@ -1,3 +1,5 @@
+import { elementAttributes } from '../api-native-attributes'
+import { panelAttributes } from '../api-panel-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,10 +7,15 @@ const content = {
     members: {
         TooltipContent: {
             props: {
+                ...elementAttributes,
+                id: { zh: '可见面板的 DOM ID。触发器的 aria-describedby 关联原语生成的独立描述。', en: 'The DOM ID of the visible panel. The trigger uses aria-describedby to reference a separate description created by the primitive.' },
+                'aria-label': { zh: '与 ariaLabel 对应，为触发器提供专用的朗读描述。', en: 'Equivalent to ariaLabel. Supplies a custom spoken description for the trigger.' },
+                onEscapeKeyDown: panelAttributes.onEscapeKeyDown,
+                onPointerDownOutside: panelAttributes.onPointerDownOutside,
                 class: { zh: '追加到 Portal 中工具提示内容面板的 CSS 类。', en: 'Additional CSS classes applied to the tooltip content panel rendered through the portal.' },
                 to: { zh: '指定 Portal 挂载目标，可以是 CSS 选择器字符串或 HTMLElement；未指定时挂载到 body。', en: 'Selects the portal target using a CSS selector or HTMLElement. When omitted, the content is portaled to body.' },
                 forceMount: { zh: '即使工具提示关闭也强制挂载内容，便于由 Vue 动画库等控制显示过渡。', en: 'Keeps the content mounted while the tooltip is closed so a Vue animation library can control its transition.' },
-                ariaLabel: { zh: '为内容面板提供无障碍名称；当面板内容不足以说明其用途时可设置。', en: 'Provides an accessible name for the content panel when its contents do not adequately describe it.' },
+                ariaLabel: { zh: '指定触发器的朗读描述，省略时随面板中的可见文字更新。', en: 'Sets the spoken description for the trigger. By default, the description follows the visible panel text.' },
                 asChild: { zh: '将内容面板属性与交互行为合并到唯一子元素，并由子元素替代默认面板元素。', en: 'Merges the content panel props and behavior into its single child, which replaces the default panel element.' },
                 as: { zh: '指定内容面板使用的 HTML 标签或 Vue 组件；与 asChild 同时设置时由 asChild 决定渲染元素。', en: 'Selects the HTML tag or Vue component for the content panel; asChild takes precedence when both are set.' },
                 sideOffset: { zh: '设置内容面板与触发器之间的距离。省略时沿用最近的 Provider 配置，回退值为 6 像素。', en: 'Sets the distance between the content panel and its trigger. When omitted, uses the nearest provider’s setting and falls back to 6 pixels.' },

@@ -1,5 +1,4 @@
 import { computed, nextTick, onBeforeUnmount, readonly, ref, watch, type ComputedRef, type DeepReadonly, type Ref } from 'vue'
-import type { PointerDownOutsideEvent } from 'reka-ui'
 import type { ChartDataItem, ChartType } from './sketchy-chart-data'
 
 type InputSource = 'mouse' | 'keyboard' | 'touch' | null
@@ -23,7 +22,7 @@ interface ChartInteraction {
     select: (index: number, input: InputSource) => void
     dismiss: () => void
     escape: (event: KeyboardEvent) => void
-    outside: (event: PointerDownOutsideEvent) => void
+    outside: (event: Event) => void
     pointerMove: (event: PointerEvent, index?: number) => void
     pointerEnter: () => void
     pointerDown: (event: PointerEvent, index?: number) => void
@@ -96,7 +95,7 @@ export function useChartInteraction(options: ChartInteractionOptions): ChartInte
     function isMouseTrigger(target: EventTarget | null): boolean {
         return isTrigger(target) && !(target instanceof Element && options.explorer.value?.contains(target))
     }
-    function outside(event: PointerDownOutsideEvent): void {
+    function outside(event: Event): void {
         if (isTrigger(event.target)) event.preventDefault()
         else dismiss()
     }

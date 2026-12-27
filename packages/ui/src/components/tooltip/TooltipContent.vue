@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef, watch } from 'vue'
+import { computed, shallowRef, watch, type HTMLAttributes } from 'vue'
 import type { TooltipContentProps as RekaTooltipContentProps } from 'reka-ui'
 import { TooltipPortal, TooltipContent as TooltipContentPrimitive, useForwardProps, injectTooltipProviderContext, injectTooltipRootContext } from 'reka-ui'
 import { cn } from '@/lib/utils'
@@ -10,7 +10,10 @@ import { useFloatingOverlay } from '@/lib/overlay-layer'
 
 defineOptions({ inheritAttrs: false })
 
-interface TooltipContentProps extends RekaTooltipContentProps {
+type ContentAttributes = Omit<HTMLAttributes, 'class'> &
+    Pick<InstanceType<typeof TooltipContentPrimitive>['$props'], 'onEscapeKeyDown' | 'onPointerDownOutside'>
+
+interface TooltipContentProps extends RekaTooltipContentProps, /* @vue-ignore */ ContentAttributes {
     class?: string
     to?: string | HTMLElement
 }
@@ -78,8 +81,7 @@ const classes = computed(() =>
     <TooltipPortal :to="to">
         <TooltipContentPrimitive
             :ref="floatingLayerRef"
-            v-bind="{ ...forwarded, ...positioningProps, ...$attrs }"
-            :aria-label="props.ariaLabel || description"
+            v-bind="{ ...forwarded, ...positioningProps, ...$attrs, ariaLabel: props.ariaLabel || description }"
             :side="resolvedSide"
             :class="classes"
             :style="[overlayLayerStyle, $attrs.style]"

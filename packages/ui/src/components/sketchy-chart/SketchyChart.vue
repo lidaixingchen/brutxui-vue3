@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch, type ComputedRef, type Ref, type CSSProperties, type VNode } from 'vue'
 import { CollapsibleRoot, CollapsibleTrigger, CollapsibleContent, TooltipRoot, TooltipProvider, TooltipTrigger } from 'reka-ui'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { cancelAnimationFrame, getResizeObserverCtor, requestAnimationFrame } from '@/lib/env'
 import { useLocale } from '@/composables/useLocale'
@@ -181,13 +182,21 @@ const explorerId: string = `chart-explorer-${uid}`
 const instructionsId: string = `chart-instructions-${uid}`
 const tooltipId: string = `chart-reading-${uid}`
 const statusId: string = `chart-status-${uid}`
+const chartMarkers = {
+    hit: { 'data-chart-hit': '' },
+    yTick: { 'data-chart-y-tick': '' },
+    legend: { 'data-slot': 'pie-legend' },
+    swatch: { 'data-slot': 'pie-legend-swatch' },
+    tableTrigger: { 'data-chart-table-trigger': '' },
+    active: { 'data-active': '' },
+} satisfies Record<string, NativeElementAttributes>
 const statusAttributes = {
     tabindex: 0,
     role: 'group',
     'data-chart-status': '',
     'aria-labelledby': `${titleId} ${explorerId}`,
     'aria-describedby': statusId,
-} as const
+} satisfies NativeElementAttributes
 const READING_SEPARATOR = ' · '
 const FIRST_INDEX: number = 0
 const INDEX_STEP: number = 1
@@ -223,6 +232,11 @@ const interaction: ReturnType<typeof useChartInteraction> = useChartInteraction(
     root, explorer, hit, tooltip: (): HTMLElement | null => root.value?.ownerDocument.getElementById(tooltipId) ?? null,
 })
 const { activeIndex, explorerIndex, open: tooltipOpen } = interaction
+const chartAttributes = computed(() => ({
+    'data-chart-state': model.value.state,
+    'data-active-index': activeIndex.value,
+}) satisfies NativeElementAttributes)
+const activeAttributes = (index: number) => activeIndex.value === index ? chartMarkers.active : undefined
 const activeReading: ComputedRef<ChartReading | undefined> = computed((): ChartReading | undefined => activeIndex.value === null ? undefined : readings.value[activeIndex.value])
 const tooltipReading: ComputedRef<TooltipReading | undefined> = computed((): TooltipReading | undefined => {
     const item: ChartReading | undefined = activeReading.value
@@ -295,7 +309,7 @@ onBeforeUnmount((): void => {
 </script>
 
 <template>
-    <div ref="root" :class="containerClasses" :data-chart-state="model.state" :data-active-index="activeIndex">
+    <div ref="root" :class="containerClasses" v-bind="chartAttributes">
         <TooltipProvider :delay-duration="0">
         <TooltipRoot :open="tooltipOpen">
         <p :id="titleId" class="font-bold tracking-tight leading-snug">{{ chartTitle }}</p>
@@ -303,7 +317,7 @@ onBeforeUnmount((): void => {
         <div class="relative">
         <svg
             ref="graph"
-            data-chart-hit
+            v-bind="chartMarkers.hit"
             role="img"
             :aria-labelledby="titleId"
             :aria-describedby="descriptionId"
@@ -470,7 +484,7 @@ onBeforeUnmount((): void => {
                     <text
                         v-for="tick in layout.ticks"
                         :key="'lbl-y-' + tick.index"
-                        data-chart-y-tick
+                        v-bind="chartMarkers.yTick"
                         :x="layout.axisLabelX"
                         :y="tick.y + layout.tickLabelOffset"
                         :visibility="tick.text ? undefined : 'hidden'"
@@ -485,7 +499,7 @@ onBeforeUnmount((): void => {
                         :key="'lbl-x-' + label.index"
                         :x="label.x"
                         :y="layout.categoryLabelY"
-                        :data-chart-category="label.index"
+                        v-bind="{ 'data-chart-category': label.index }"
                         :visibility="label.visible ? undefined : 'hidden'"
                         :text-anchor="label.anchor"
                     >
@@ -530,7 +544,7 @@ onBeforeUnmount((): void => {
         </TooltipTrigger>
         </div>
         <div
-            v-if="interactive" ref="explorer" class="relative mt-4 space-y-3" data-chart-hit
+            v-if="interactive" ref="explorer" class="relative mt-4 space-y-3" v-bind="chartMarkers.hit"
             @focusin="interaction.explorerFocus" @focusout="interaction.explorerBlur"
             @keydown.capture="interaction.explorerKeydown" @pointerdown.capture="interaction.explorerPointerDown"
         >
@@ -556,10 +570,10 @@ onBeforeUnmount((): void => {
             </TooltipTrigger>
         </div>
         <TooltipContent
-v-if="tooltipOpen && tooltipReading" :id="tooltipId" :to="portalTarget" aria-hidden="true"
+            v-if="tooltipOpen && tooltipReading" :id="tooltipId" :to="portalTarget" aria-hidden="true"
             update-position-strategy="always" class="max-w-[min(24rem,calc(100vw-2rem))] break-words motion-reduce:animate-none motion-reduce:transition-none"
             @escape-key-down="interaction.escape" @pointer-down-outside="interaction.outside"
->
+        >
             <slot name="tooltip" v-bind="tooltipReading">
                 <p class="font-bold">{{ tooltipReading.label }}</p>
                 <p dir="ltr">{{ tooltipReading.formattedValue }}<template v-if="type === 'pie'"> · {{ activeReading?.formattedPercentage }}</template></p>
@@ -567,14 +581,13 @@ v-if="tooltipOpen && tooltipReading" :id="tooltipId" :to="portalTarget" aria-hid
         </TooltipContent>
         <ul
             v-if="type === 'pie' && readings.length > 0"
-            data-slot="pie-legend"
+            v-bind="chartMarkers.legend"
             class="@container/chart-legend mt-4 grid grid-cols-2 gap-2"
         >
             <li
                 v-for="slice in readings"
                 :key="`pie-legend-${slice.index}`"
-                data-chart-hit
-                :data-active="activeIndex === slice.index ? '' : undefined"
+                v-bind="{ ...chartMarkers.hit, ...activeAttributes(slice.index) }"
                 class="col-span-full flex min-w-0 items-center gap-2 text-sm font-bold @2xl/chart-legend:col-span-1 data-active:underline data-active:decoration-2"
                 @pointerenter="interaction.pointerEnter"
                 @pointermove="interaction.pointerMove($event, slice.index)"
@@ -583,7 +596,7 @@ v-if="tooltipOpen && tooltipReading" :id="tooltipId" :to="portalTarget" aria-hid
                 @pointercancel="interaction.pointerCancel"
             >
                 <span
-                    data-slot="pie-legend-swatch"
+                    v-bind="chartMarkers.swatch"
                     aria-hidden="true"
                     class="h-3 w-3 flex-none rounded-brutal border-2 border-brutal"
                     :style="{ backgroundColor: slice.color }"
@@ -597,7 +610,7 @@ v-if="tooltipOpen && tooltipReading" :id="tooltipId" :to="portalTarget" aria-hid
         <p v-if="hasRoundingDifference" class="mt-2 text-sm text-brutal-muted-foreground">{{ t('sketchyChart.roundingText') }}</p>
         <CollapsibleRoot v-slot="{ open }" class="mt-4">
             <CollapsibleTrigger as-child>
-                <Button data-chart-table-trigger variant="outline" type="button">{{ open ? t('sketchyChart.hideTable') : t('sketchyChart.showTable') }}</Button>
+                <Button v-bind="chartMarkers.tableTrigger" variant="outline" type="button">{{ open ? t('sketchyChart.hideTable') : t('sketchyChart.showTable') }}</Button>
             </CollapsibleTrigger>
             <CollapsibleContent class="mt-4">
                 <Table>
@@ -608,7 +621,7 @@ v-if="tooltipOpen && tooltipReading" :id="tooltipId" :to="portalTarget" aria-hid
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        <TableRow v-for="item in readings" :key="item.index" :data-active="activeIndex === item.index ? '' : undefined" class="data-active:underline data-active:decoration-2">
+                        <TableRow v-for="item in readings" :key="item.index" v-bind="activeAttributes(item.index)" class="data-active:underline data-active:decoration-2">
                             <TableCell v-for="column in tableColumns" :key="column.field">
                                 <bdi :dir="column.field === 'label' ? 'auto' : 'ltr'">{{ item[column.field] }}</bdi>
                             </TableCell>

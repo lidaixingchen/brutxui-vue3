@@ -64,3 +64,42 @@ it('打开期间设置专用说明，移除后恢复当前提示文字', async (
     label.value = undefined
     await expect.poll(description).toBe('已同步')
 })
+
+it('区分可见面板和朗读描述的标识，单次转发可取消的关闭事件', async () => {
+    const panelId = 'format-hint'
+    const escape: KeyboardEvent[] = []
+    const outside: Event[] = []
+    const open = ref(true)
+    mounted = mount({
+        render: () => h(TooltipProvider, {}, () => h(TooltipRoot, {
+            open: open.value,
+            'onUpdate:open': value => { open.value = value },
+        }, () => [
+            h(TooltipTrigger, {}, () => '日期格式'),
+            h(TooltipContent, {
+                id: panelId,
+                ariaLabel: '年、月、日',
+                onEscapeKeyDown(event: KeyboardEvent) {
+                    event.preventDefault()
+                    escape.push(event)
+                },
+                onPointerDownOutside(event: Event) {
+                    event.preventDefault()
+                    outside.push(event)
+                },
+            }, () => 'YYYY-MM-DD'),
+        ])),
+    })
+
+    const trigger = page.getByRole('button', { name: '日期格式' })
+    await expect.poll(() => computeAccessibleDescription(trigger.element())).toBe('年、月、日')
+    expect(trigger.element().getAttribute('aria-describedby')).not.toBe(panelId)
+    expect(document.getElementById(panelId)?.textContent).toContain('YYYY-MM-DD')
+    await userEvent.keyboard('{Escape}')
+    expect(escape).toHaveLength(1)
+    expect(escape[0]?.key).toBe('Escape')
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }))
+    await expect.poll(() => outside.length).toBe(1)
+    expect(outside[0]?.defaultPrevented).toBe(true)
+    expect(open.value).toBe(true)
+})
