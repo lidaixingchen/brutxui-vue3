@@ -5301,7 +5301,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/button/Button.vue",
-            "line": 229
+            "line": 179
           },
           "origin": "declared",
           "nullable": false,
@@ -5320,7 +5320,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/button/Button.vue",
-            "line": 230
+            "line": 180
           },
           "origin": "declared",
           "nullable": false,

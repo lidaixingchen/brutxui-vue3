@@ -194,7 +194,7 @@
       "brutal-interaction-variants.ts",
       "clearable-trigger-variants.ts",
       "defaults.ts",
-      "env.ts",
+      "glitch-content.ts",
       "icon-size-variants.ts",
       "native-element-attributes.ts"
     ]
@@ -772,7 +772,10 @@
     "directives": [],
     "lib": [
       "brutal-interaction-variants.ts",
-      "defaults.ts"
+      "defaults.ts",
+      "field-attributes.ts",
+      "glitch-content.ts",
+      "selection-keyboard.ts"
     ]
   },
   "hardcore-input": {

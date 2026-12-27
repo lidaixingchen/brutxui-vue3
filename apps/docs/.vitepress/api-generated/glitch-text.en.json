@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue",
-            "line": 12
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -60,7 +60,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue",
-            "line": 13
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -92,7 +92,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue",
-            "line": 14
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -129,7 +129,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue",
-            "line": 15
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -166,7 +166,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue",
-            "line": 16
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -198,7 +198,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue",
-            "line": 17
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -218,6 +218,213 @@
           }
         },
         {
+          "id": "api-component_3Aglitch_2Dtext_2FGlitchText-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "The root element’s DOM ID, used by label references, selectors, and fragment links.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/glitch-text/GlitchText.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aglitch_2Dtext_2FGlitchText-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that provide a supplementary description for the root.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/glitch-text/GlitchText.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aglitch_2Dtext_2FGlitchText-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Supplies the accessible name of the root, such as the action of an icon-only button.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/glitch-text/GlitchText.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aglitch_2Dtext_2FGlitchText-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that supply the root’s accessible name.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/glitch-text/GlitchText.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aglitch_2Dtext_2FGlitchText-props-dir",
+          "name": "dir",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Sets the text direction of the root element, such as ltr, rtl, or auto.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/glitch-text/GlitchText.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aglitch_2Dtext_2FGlitchText-props-lang",
+          "name": "lang",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Identifies the language of the root content for screen-reader pronunciation and browser text processing.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/glitch-text/GlitchText.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aglitch_2Dtext_2FGlitchText-props-onMouseenter",
+          "name": "onMouseenter",
+          "kind": "props",
+          "type": {
+            "text": "((payload: MouseEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Handles the mouse entering the element’s boundary; unlike mouseover, it does not bubble.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/glitch-text/GlitchText.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aglitch_2Dtext_2FGlitchText-props-onMouseleave",
+          "name": "onMouseleave",
+          "kind": "props",
+          "type": {
+            "text": "((payload: MouseEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Handles the mouse leaving the element and its descendants; this event does not bubble.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/glitch-text/GlitchText.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aglitch_2Dtext_2FGlitchText-props-onClick",
+          "name": "onClick",
+          "kind": "props",
+          "type": {
+            "text": "((payload: PointerEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Handles a native click triggered by a pointer, touch, or keyboard activation.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/glitch-text/GlitchText.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Aglitch_2Dtext_2FGlitchText-slots-default",
           "name": "default",
           "kind": "slots",
@@ -226,7 +433,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Renders text content and supports inline styling. The visible content prefers this slot and falls back to text; the glitch pseudo-elements prefer non-empty text and otherwise extract text from the slot.",
+          "description": "Renders text content and supports inline styling. The visible content prefers this slot and falls back to text; the glitch pseudo-elements prefer non-empty text and otherwise follow the rendered slot text, including updates inside child components.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue"
@@ -247,7 +454,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue",
-            "line": 92
+            "line": 58
           },
           "origin": "declared",
           "nullable": false,
@@ -266,7 +473,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue",
-            "line": 93
+            "line": 59
           },
           "origin": "declared",
           "nullable": false,
@@ -319,7 +526,7 @@
           },
           "description": "The root span’s native click event is available to consumers through Vue attribute fallthrough; the component does not declare a custom event with this name.",
           "notes": [
-            "A click toggles the glitch state only in click mode; clicks do not change internal state in other trigger modes."
+            "In click mode, clicking or pressing Enter or Space toggles the effect with a single native click. Other modes preserve keyboard input for nested controls."
           ],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue"

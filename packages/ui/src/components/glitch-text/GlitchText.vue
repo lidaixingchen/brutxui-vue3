@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, useSlots, type VNodeChild } from 'vue'
+import { computed, ref, type HTMLAttributes } from 'vue'
+import type { LabelledContentAttributes } from '@/lib/field-attributes'
+import { canHandleSelectionKey } from '@/lib/selection-keyboard'
+import { useGlitchContent } from '@/lib/glitch-content'
 import { type VariantProps } from 'class-variance-authority'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { DEFAULT_AUTOPLAY_INTERVAL_MS } from '@/lib/defaults'
@@ -8,7 +11,9 @@ import { glitchTextVariants } from './glitch-text-variants'
 
 type GlitchTextVariantProps = VariantProps<typeof glitchTextVariants>
 
-interface GlitchTextProps {
+type GlitchTextAttributes = LabelledContentAttributes & Pick<HTMLAttributes, 'onClick' | 'onMouseenter' | 'onMouseleave'>
+
+interface GlitchTextProps extends /* @vue-ignore */ GlitchTextAttributes {
     text?: string
     trigger?: 'hover' | 'click' | 'autoplay' | 'none'
     interval?: number
@@ -26,59 +31,20 @@ const props = withDefaults(defineProps<GlitchTextProps>(), {
     class: undefined,
 })
 
-const slots = useSlots()
+const rootEl = ref<HTMLElement | null>(null)
+useGlitchContent(() => rootEl.value, { text: () => props.text })
 
-// 复用 useGlitchEffect（autoplay 调度统一实现）：
-// - interval 动态变化会重建定时器（无需额外 watcher）
-// - interval 自动钳制到激活时长，避免 interval 过短时毛刺退化为持续动画
-// - 切出 autoplay 时复位激活态，避免 isActive 卡死在 true
-// - prefers-reduced-motion 变化时启停定时器，避免空转
 const { isActive, isGlitching, onMouseEnter, onMouseLeave, onClick, play, stop } = useGlitchEffect({
     trigger: () => props.trigger,
     interval: () => props.interval,
 })
 
-// 毛刺由伪元素 content: attr(data-text) 渲染：优先 text prop，
-// 缺失时取插槽文本，保证效果与页面实际展示内容一致。
-// 注意：useSlots() 本身非响应式，插槽文本需来自响应式数据源（与 CodeBlock 同约束）
-const dataText = computed(() => {
-    if (props.text) return props.text
-    return (slots.default?.() ?? []).map(extractText).join('')
-})
-
-function extractText(node: VNodeChild): string {
-    if (typeof node === 'string' || typeof node === 'number') return String(node)
-    if (Array.isArray(node)) return node.map(extractText).join('')
-    if (node && typeof node === 'object' && 'children' in node) {
-        const children = node.children
-        if (typeof children === 'string') return children
-        if (Array.isArray(children)) return children.map(extractText).join('')
-        // 组件型 VNode：Vue normalizeChildren 会把函数 children 归一化为插槽对象
-        // { default: fn, _ctx }，两个形态都需处理
-        if (typeof children === 'function') {
-            try {
-                return extractText((children as () => VNodeChild)())
-            } catch {
-                return ''
-            }
-        }
-        if (children && typeof children === 'object') {
-            const defaultSlot = (children as { default?: () => VNodeChild }).default
-            if (typeof defaultSlot === 'function') {
-                // 作用域插槽无参调用会解构 props 抛错，兜底避免文本提取破坏整体渲染
-                try {
-                    return extractText(defaultSlot())
-                } catch {
-                    return ''
-                }
-            }
-        }
-    }
-    return ''
+function handleKeydown(event: KeyboardEvent) {
+    if (props.trigger !== 'click' || event.target !== event.currentTarget || !canHandleSelectionKey(event)) return
+    event.preventDefault()
+    if (!event.repeat) rootEl.value?.click()
 }
 
-// play/stop 为无条件编程接口（与 useGlitchEffect 契约一致）：autoplay 模式下不联动定时器，
-// 停止自动播放请将 trigger 切换为非 autoplay
 const classes = computed(() =>
     cn(
         glitchTextVariants({ speed: props.speed, direction: props.direction }),
@@ -96,16 +62,15 @@ defineExpose({
 
 <template>
     <span
+        ref="rootEl"
         :class="classes"
-        :data-text="dataText"
         :role="trigger === 'click' ? 'button' : undefined"
         :tabindex="trigger === 'click' ? '0' : undefined"
         :aria-pressed="trigger === 'click' ? (isActive ? 'true' : 'false') : undefined"
         @mouseenter="onMouseEnter"
         @mouseleave="onMouseLeave"
         @click="onClick"
-        @keydown.enter.prevent="onClick"
-        @keydown.space.prevent="onClick"
+        @keydown.enter.space="handleKeydown"
     >
         <slot>{{ text }}</slot>
     </span>

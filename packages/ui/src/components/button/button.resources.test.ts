@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { defineComponent, nextTick, ref } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Button from './Button.vue'
 
@@ -166,6 +166,26 @@ describe('Button effect resources', () => {
         wrapper.unmount()
         expect(vi.getTimerCount()).toBe(timerCountBeforeMount)
         expect(query.removeEventListener).toHaveBeenCalledTimes(2)
+    })
+
+    it('根元素切换后观察新节点中的子组件文字', async () => {
+        const label = ref('甲')
+        const Child = defineComponent({ setup: () => () => h('span', label.value) })
+        const wrapper = mount(Button, {
+            props: { asChild: true, effect: 'glitch' },
+            slots: { default: () => h('span', [h(Child)]) },
+        })
+        expect(wrapper.attributes('data-text')).toBe('甲')
+        await wrapper.setProps({ asChild: false })
+        expect(wrapper.element.tagName).toBe('BUTTON')
+        label.value = '乙'
+        await nextTick()
+        await Promise.resolve()
+        expect(wrapper.attributes('data-text')).toBe('乙')
+        await wrapper.setProps({ asChild: true })
+        expect(wrapper.element.tagName).toBe('SPAN')
+        expect(wrapper.attributes('data-text')).toBe('乙')
+        wrapper.unmount()
     })
 
     it('keeps data-text synchronized for enabled reactive slot content', async () => {

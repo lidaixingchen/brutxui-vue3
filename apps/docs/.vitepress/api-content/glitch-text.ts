@@ -1,3 +1,4 @@
+import { elementAttributes, labelledContentAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,6 +6,10 @@ const content = {
     "members": {
         "GlitchText": {
             "props": {
+                ...labelledContentAttributes,
+                onClick: elementAttributes.onClick,
+                onMouseenter: elementAttributes.onMouseenter,
+                onMouseleave: elementAttributes.onMouseleave,
                 "text": {
                     "zh": "用于毛刺伪元素的数据文本；非空时优先于插槽文本用于动画图层。",
                     "en": "Text data for the glitch pseudo-elements. A non-empty value takes precedence over slot text for the animation layers."
@@ -32,8 +37,8 @@ const content = {
             },
             "slots": {
                 "default": {
-                    "zh": "呈现文本内容并支持内联样式。实际渲染文本优先采用插槽；未提供插槽时显示 text。毛刺伪元素则优先采用非空 text，否则从插槽节点提取文本。",
-                    "en": "Renders text content and supports inline styling. The visible content prefers this slot and falls back to text; the glitch pseudo-elements prefer non-empty text and otherwise extract text from the slot."
+                    "zh": "呈现文本内容并支持内联样式。实际渲染文本优先采用插槽；未提供插槽时显示 text。毛刺伪元素则优先采用非空 text，否则使用插槽渲染出的文字并跟随子组件更新。",
+                    "en": "Renders text content and supports inline styling. The visible content prefers this slot and falls back to text; the glitch pseudo-elements prefer non-empty text and otherwise follow the rendered slot text, including updates inside child components."
                 }
             },
             "exposes": {
@@ -106,10 +111,10 @@ const content = {
                 },
                 "notes": {
                     "zh-CN": [
-                        "仅 click 模式下点击会切换毛刺激活状态；其他触发模式不因点击改变内部状态。"
+                        "click 模式下，点击、回车或空格会切换效果并触发一次原生点击。其他模式保留子控件的键盘操作。"
                     ],
                     "en": [
-                        "A click toggles the glitch state only in click mode; clicks do not change internal state in other trigger modes."
+                        "In click mode, clicking or pressing Enter or Space toggles the effect with a single native click. Other modes preserve keyboard input for nested controls."
                     ]
                 }
             }

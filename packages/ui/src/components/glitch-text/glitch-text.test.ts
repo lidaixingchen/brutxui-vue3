@@ -150,6 +150,37 @@ describe('GlitchText', () => {
         expect(wrapper.classes()).not.toContain('is-glitching')
     })
 
+    it('点击模式下键盘激活一次触发一次原生点击，长按保持当前选择', async () => {
+        const clicked = vi.fn()
+        const wrapper = mount(GlitchText, { props: { trigger: 'click', text: '开始' }, attrs: { onClick: clicked } })
+        await wrapper.trigger('keydown', { key: ' ' })
+        await wrapper.trigger('keydown', { key: ' ', repeat: true })
+        expect(clicked).toHaveBeenCalledOnce()
+        expect(wrapper.attributes('aria-pressed')).toBe('true')
+        await wrapper.trigger('keydown', { key: 'Enter' })
+        expect(clicked).toHaveBeenCalledTimes(2)
+        expect(wrapper.attributes('aria-pressed')).toBe('false')
+        wrapper.unmount()
+    })
+
+    it('保留子控件、组合键、输入法及静态文字的默认按键', async () => {
+        const wrapper = mount(GlitchText, { props: { trigger: 'none' }, slots: { default: '<a href="#track">详情</a>' } })
+        function press(target: Element, options: KeyboardEventInit = {}) {
+            const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...options })
+            target.dispatchEvent(event)
+            expect(event.defaultPrevented).toBe(false)
+        }
+        press(wrapper.get('a').element)
+        press(wrapper.element, { key: ' ' })
+        await wrapper.setProps({ trigger: 'click' })
+        for (const options of [{ metaKey: true }, { ctrlKey: true }, { altKey: true }, { isComposing: true }]) {
+            press(wrapper.element, options)
+        }
+        await nextTick()
+        expect(wrapper.attributes('aria-pressed')).toBe('false')
+        wrapper.unmount()
+    })
+
     it('uses slot text for data-text when text prop is empty', () => {
         const wrapper = mount(GlitchText, {
             props: { text: '' },
@@ -172,6 +203,24 @@ describe('GlitchText', () => {
         })
         await nextTick()
         expect(wrapper.attributes('data-text')).toBe('Inner Text')
+    })
+
+    it('按已渲染文字同步子组件内部更新，插槽只参与正常渲染', async () => {
+        const label = ref('海报')
+        const Child = defineComponent({ setup: () => () => h('strong', label.value) })
+        const slot = vi.fn(() => h(Child))
+        const wrapper = mount(GlitchText, { slots: { default: slot } })
+        expect(slot).toHaveBeenCalledTimes(1)
+        expect(wrapper.attributes('data-text')).toBe('海报')
+        label.value = '唱片'
+        await nextTick()
+        await Promise.resolve()
+        expect(wrapper.attributes('data-text')).toBe('唱片')
+        await wrapper.setProps({ text: '独立重影' })
+        expect(wrapper.attributes('data-text')).toBe('独立重影')
+        await wrapper.setProps({ text: '' })
+        expect(wrapper.attributes('data-text')).toBe('唱片')
+        wrapper.unmount()
     })
 
     it('keeps data-text intact when scoped slot cannot be invoked without props', async () => {

@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue",
-            "line": 12
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -60,7 +60,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue",
-            "line": 13
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -92,7 +92,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue",
-            "line": 14
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -129,7 +129,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue",
-            "line": 15
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -166,7 +166,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue",
-            "line": 16
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -198,7 +198,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue",
-            "line": 17
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -218,6 +218,213 @@
           }
         },
         {
+          "id": "api-component_3Aglitch_2Dtext_2FGlitchText-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "根元素的 DOM ID，用于标签关联、选择器和页面定位。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/glitch-text/GlitchText.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aglitch_2Dtext_2FGlitchText-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用为根元素提供补充描述的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/glitch-text/GlitchText.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aglitch_2Dtext_2FGlitchText-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/glitch-text/GlitchText.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aglitch_2Dtext_2FGlitchText-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用提供根元素无障碍名称的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/glitch-text/GlitchText.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aglitch_2Dtext_2FGlitchText-props-dir",
+          "name": "dir",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "设置根元素及其文本的书写方向，例如 ltr、rtl 或 auto。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/glitch-text/GlitchText.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aglitch_2Dtext_2FGlitchText-props-lang",
+          "name": "lang",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "标记根元素内容的语言，供读屏发音和浏览器文本处理使用。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/glitch-text/GlitchText.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aglitch_2Dtext_2FGlitchText-props-onMouseenter",
+          "name": "onMouseenter",
+          "kind": "props",
+          "type": {
+            "text": "((payload: MouseEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "监听鼠标进入元素边界；与 mouseover 不同，此事件不冒泡。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/glitch-text/GlitchText.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aglitch_2Dtext_2FGlitchText-props-onMouseleave",
+          "name": "onMouseleave",
+          "kind": "props",
+          "type": {
+            "text": "((payload: MouseEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "监听鼠标离开元素及其后代边界；此事件不冒泡。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/glitch-text/GlitchText.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aglitch_2Dtext_2FGlitchText-props-onClick",
+          "name": "onClick",
+          "kind": "props",
+          "type": {
+            "text": "((payload: PointerEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "监听由鼠标、触摸或键盘等输入触发的原生点击事件。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/glitch-text/GlitchText.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Aglitch_2Dtext_2FGlitchText-slots-default",
           "name": "default",
           "kind": "slots",
@@ -226,7 +433,7 @@
             "literals": [],
             "references": []
           },
-          "description": "呈现文本内容并支持内联样式。实际渲染文本优先采用插槽；未提供插槽时显示 text。毛刺伪元素则优先采用非空 text，否则从插槽节点提取文本。",
+          "description": "呈现文本内容并支持内联样式。实际渲染文本优先采用插槽；未提供插槽时显示 text。毛刺伪元素则优先采用非空 text，否则使用插槽渲染出的文字并跟随子组件更新。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue"
@@ -247,7 +454,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue",
-            "line": 92
+            "line": 58
           },
           "origin": "declared",
           "nullable": false,
@@ -266,7 +473,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue",
-            "line": 93
+            "line": 59
           },
           "origin": "declared",
           "nullable": false,
@@ -319,7 +526,7 @@
           },
           "description": "根 span 的原生点击事件通过 Vue 属性透传给使用方监听；组件不声明同名自定义事件。",
           "notes": [
-            "仅 click 模式下点击会切换毛刺激活状态；其他触发模式不因点击改变内部状态。"
+            "click 模式下，点击、回车或空格会切换效果并触发一次原生点击。其他模式保留子控件的键盘操作。"
           ],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue"

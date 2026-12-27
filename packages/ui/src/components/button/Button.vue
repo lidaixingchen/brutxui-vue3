@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { NativeElementAttributes } from '@/lib/native-element-attributes'
-import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, onUpdated, ref, watch, type ButtonHTMLAttributes } from 'vue'
+import { computed, ref, type ButtonHTMLAttributes } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 import { Loader2 } from '@lucide/vue'
@@ -11,7 +11,7 @@ import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
 import { DEFAULT_AUTOPLAY_INTERVAL_MS } from '@/lib/defaults'
 import { useGlitchEffect, type GlitchTrigger } from '@/composables/useGlitchEffect'
-import { getMutationObserverCtor } from '@/lib/env'
+import { useGlitchContent } from '@/lib/glitch-content'
 
 type ButtonVariantProps = VariantProps<typeof buttonVariants>
 type ButtonGlitchSpeed = NonNullable<ButtonVariantProps['glitchSpeed']>
@@ -163,57 +163,7 @@ const nativeAttrs = computed(() => ({
 }) satisfies NativeElementAttributes<ButtonHTMLAttributes>)
 
 const rootEl = ref<{ $el: HTMLElement | null } | null>(null)
-let textObserver: MutationObserver | null = null
-
-function syncButtonText() {
-    const el = rootEl.value?.$el
-    if (!(el instanceof HTMLElement)) return
-    if (!effectEnabled.value) {
-        el.removeAttribute('data-text')
-        return
-    }
-    const text = el.textContent?.trim() ?? ''
-    if (el.getAttribute('data-text') !== text) el.setAttribute('data-text', text)
-}
-
-function releaseTextObserver() {
-    textObserver?.disconnect()
-    textObserver = null
-}
-
-function connectTextObserver() {
-    const MutationObserverCtor = getMutationObserverCtor()
-    if (!effectEnabled.value || textObserver || !MutationObserverCtor) return
-    const el = rootEl.value?.$el
-    if (!(el instanceof HTMLElement)) return
-    textObserver = new MutationObserverCtor(syncButtonText)
-    textObserver.observe(el, { characterData: true, childList: true, subtree: true })
-}
-
-onMounted(() => {
-    syncButtonText()
-    connectTextObserver()
-})
-onUpdated(() => {
-    syncButtonText()
-    connectTextObserver()
-})
-onActivated(() => {
-    syncButtonText()
-    connectTextObserver()
-})
-onDeactivated(releaseTextObserver)
-onBeforeUnmount(releaseTextObserver)
-
-watch(effectEnabled, enabled => {
-    if (enabled) {
-        syncButtonText()
-        connectTextObserver()
-    } else {
-        releaseTextObserver()
-        syncButtonText()
-    }
-})
+useGlitchContent(() => rootEl.value?.$el, { enabled: effectEnabled })
 
 /** 手动激活故障动画；仅在 `effect="glitch"` 时调用效果控制方法。 */
 function playButtonEffect() {
@@ -232,14 +182,11 @@ defineExpose({
 </script>
 
 <template>
-    <Primitive
-        ref="rootEl"
-        :as="asChild ? undefined : 'button'"
-        :as-child="asChild"
-        :class="classes"
-        v-bind="nativeAttrs"
-    >
-        <Loader2 v-if="loading && !asChild" v-bind="{ 'data-slot': 'button-loader' }" :class="loaderClasses" aria-hidden="true" />
+    <Primitive v-if="asChild" ref="rootEl" as-child :class="classes" v-bind="nativeAttrs">
+        <slot />
+    </Primitive>
+    <Primitive v-else ref="rootEl" as="button" :class="classes" v-bind="nativeAttrs">
+        <Loader2 v-if="loading" v-bind="{ 'data-slot': 'button-loader' }" :class="loaderClasses" aria-hidden="true" />
         <slot>
             <template v-if="showPendingText">{{ resolvedPendingText }}</template>
         </slot>
