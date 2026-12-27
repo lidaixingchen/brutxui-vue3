@@ -403,6 +403,24 @@ describe('Carousel autoplay interaction pause', () => {
         return wrapper
     }
 
+    it('仅进度条需要采样，指示器切换保留本轮翻页时间', async () => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] })
+        const wrapper = await mountAutoplayCarousel({ type: 'fraction' })
+        try {
+            expect(vi.getTimerCount()).toBe(1)
+            await vi.advanceTimersByTimeAsync(AUTOPLAY_DELAY / 2)
+            await wrapper.setProps({ autoplayIndicator: { type: 'progress' } })
+            expect(wrapper.get('.h-full.bg-brutal-primary').attributes('style')).toContain('width: 50%')
+            expect(vi.getTimerCount()).toBe(2)
+            await wrapper.setProps({ autoplayIndicator: { type: 'dots' } })
+            expect(vi.getTimerCount()).toBe(1)
+            await vi.advanceTimersByTimeAsync(AUTOPLAY_DELAY / 2)
+            expect(mockCarouselState.scrollNext).toHaveBeenCalledOnce()
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('clears autoplay and progress timers when the delay exceeds the browser limit', async () => {
         vi.useFakeTimers()
         const overflowDelay = 2 ** 31

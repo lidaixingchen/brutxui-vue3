@@ -7,6 +7,10 @@ import { useReducedMotion } from './useReducedMotion'
 
 const MAX_AUTOPLAY_INTERVAL_MS = 2 ** 31 - 1
 
+export function isCarouselInterval(interval: number) {
+    return Number.isFinite(interval) && interval > 0 && interval <= MAX_AUTOPLAY_INTERVAL_MS
+}
+
 export interface UseCarouselOptions {
     loop?: MaybeRefOrGetter<boolean | undefined>
     autoplay?: MaybeRefOrGetter<boolean | undefined>
@@ -43,7 +47,7 @@ export function useCarousel(options: UseCarouselOptions = {}): UseCarouselReturn
 
 export function useCarouselPlayback(
     options: UseCarouselOptions,
-    onPlaybackChange?: (running: boolean) => void,
+    onCycle?: (duration: number | null) => void,
 ): { controls: UseCarouselReturn, rtl: Readonly<Ref<boolean>> } {
     const prefersReducedMotion = options.prefersReducedMotion ?? useReducedMotion()
 
@@ -117,7 +121,7 @@ export function useCarouselPlayback(
 
     function stopAutoplayTimer() {
         if (!clearAutoplayTimer()) return false
-        onPlaybackChange?.(false)
+        onCycle?.(null)
         return true
     }
 
@@ -145,7 +149,7 @@ export function useCarouselPlayback(
             || !hasPages.value || atEnd || hasCompletedAutoplay
             || isManuallyStopped || isDeactivated || isViewportHidden()
             || toValue(options.autoplayPaused) || prefersReducedMotion.value
-            || !Number.isFinite(delay) || delay <= 0 || delay > MAX_AUTOPLAY_INTERVAL_MS
+            || !isCarouselInterval(delay)
         ) {
             if (stopAutoplayTimer() && notify) options.onAutoplayChange?.(false)
             return false
@@ -156,11 +160,12 @@ export function useCarouselPlayback(
         autoplayTimer = setInterval(() => {
             const currentApi = emblaApi.value
             if (!syncAutoplay() || !currentApi) return
+            onCycle?.(delay)
             currentApi.scrollNext()
             // Embla 的滚动目标可能早于选中索引更新。
             finishAutoplayAtEnd(currentApi)
         }, delay)
-        onPlaybackChange?.(true)
+        onCycle?.(delay)
         if (notify) options.onAutoplayChange?.(true)
         return autoplayTimer !== null
     }

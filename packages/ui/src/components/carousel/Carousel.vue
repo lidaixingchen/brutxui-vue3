@@ -56,7 +56,7 @@ const { controls, rtl } = useCarouselState({
     autoplay: () => props.autoplay,
     autoplayDelay: () => props.autoplayDelay,
     autoplayPaused: shouldPauseForInteraction,
-    trackProgress: () => !!props.autoplayIndicator,
+    trackProgress: () => props.autoplayIndicator?.type === 'progress',
     prefersReducedMotion,
 });
 const {
@@ -257,7 +257,7 @@ defineExpose({
             >
                 <div class="h-1 bg-brutal-fg/20 forced-colors:bg-[Canvas]">
                     <div
-                        class="h-full bg-brutal-primary transition-all duration-100 motion-reduce:transition-none forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight]"
+                        class="h-full bg-brutal-primary forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight]"
                         :style="{ width: `${autoplayProgress}%` }"
                     />
                 </div>

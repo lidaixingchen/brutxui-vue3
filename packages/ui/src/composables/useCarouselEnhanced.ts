@@ -1,6 +1,5 @@
-import { readonly, ref, toValue, type MaybeRefOrGetter } from 'vue'
-import { DEFAULT_AUTOPLAY_INTERVAL_MS } from '../lib/defaults'
-import { useCarouselPlayback, type UseCarouselOptions } from './useCarousel'
+import { readonly, ref, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { isCarouselInterval, useCarouselPlayback, type UseCarouselOptions } from './useCarousel'
 
 const DEFAULT_PROGRESS_INTERVAL = 50
 
@@ -17,50 +16,31 @@ export function useCarouselEnhanced(options: UseCarouselEnhancedOptions = {}) {
 
 export function useCarouselState(options: UseCarouselEnhancedOptions) {
     const autoplayProgress = ref(0)
-    let progressTimer: ReturnType<typeof setInterval> | null = null
+    const cycle = shallowRef<{ start: number, duration: number } | null>(null)
 
-    function startProgressTimer() {
-        stopProgressTimer()
-        if (!toValue(options.trackProgress)) return
-
-        const delay = toValue(options.autoplayDelay) ?? DEFAULT_AUTOPLAY_INTERVAL_MS
-        const interval = toValue(options.progressInterval) ?? DEFAULT_PROGRESS_INTERVAL
-        // delay/interval 非法（<= 0）时提前返回，避免除零与 Infinity/NaN
-        if (interval <= 0 || delay <= 0) return
-        const steps = Math.max(1, Math.round(delay / interval))
-
-        // 基于 tick 计数计算进度：避免 delay/interval 非整数时浮点累加（100/steps 反复相加）
-        // 长期停在 99.99… 不满足 >= 100 而无法复位，或提前越过 100；
-        // 同时保证进度复位与实际轮播切换同步
-        let tick = 0
-        progressTimer = setInterval(() => {
-            tick += 1
-            if (tick >= steps) {
-                // 本 tick 完成一个进度循环：显示满格（轮播切换瞬间），下一 tick 重新爬升。
-                // 覆盖 steps=1 退化（delay≈interval 时取模恒 0 导致进度不显示）
-                tick = 0
-                autoplayProgress.value = 100
-            } else {
-                autoplayProgress.value = (tick / steps) * 100
-            }
-        }, interval)
-    }
-
-    function stopProgressTimer() {
-        if (progressTimer) {
-            clearInterval(progressTimer)
-            progressTimer = null
-        }
-        autoplayProgress.value = 0
-    }
-
-    const { controls, rtl } = useCarouselPlayback(options, (running) => {
-        if (running) {
-            startProgressTimer()
-        } else {
-            stopProgressTimer()
-        }
+    const { controls, rtl } = useCarouselPlayback(options, (duration) => {
+        cycle.value = duration === null ? null : { start: performance.now(), duration }
     })
+
+    watch([
+        cycle,
+        () => toValue(options.trackProgress),
+        () => toValue(options.progressInterval) ?? DEFAULT_PROGRESS_INTERVAL,
+    ], ([current, enabled, interval], [previous], onCleanup) => {
+        if (!current || !enabled || !isCarouselInterval(interval)) return
+
+        // 播放确定每一页的起点。采样频率和浏览器调度仅影响刷新次数。
+        const sample = () => {
+            const elapsed = performance.now() - current.start
+            autoplayProgress.value = Math.min(100, elapsed * 100 / current.duration)
+        }
+        if (current === previous) sample()
+        const timer = setInterval(sample, interval)
+        onCleanup(() => {
+            clearInterval(timer)
+            autoplayProgress.value = 0
+        })
+    }, { flush: 'sync' })
 
     return {
         rtl,

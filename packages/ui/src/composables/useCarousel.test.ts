@@ -63,6 +63,7 @@ vi.mock('./useReducedMotion', () => ({
 /* ---------- imports after mock ---------- */
 import { DEFAULT_AUTOPLAY_INTERVAL_MS } from '../lib/defaults'
 import { useCarousel } from './useCarousel'
+import { useCarouselEnhanced } from './useCarouselEnhanced'
 
 /* ---------- helpers ---------- */
 function mountWithCarousel(options: Parameters<typeof useCarousel>[0] = {}) {
@@ -89,6 +90,84 @@ describe('useCarousel', () => {
     afterEach(() => {
         vi.useRealTimers()
         vi.restoreAllMocks()
+    })
+
+    describe('自动播放进度', () => {
+        const delay = 125
+        const interval = 50
+
+        function mountWithProgress() {
+            const api = createMockEmblaApi({ scrollSnapList: () => [0, 1, 2] })
+            mockEmblaApi.value = api
+            const trackProgress = ref(true)
+            const progressInterval = ref(interval)
+            let carousel!: ReturnType<typeof useCarouselEnhanced>
+            const wrapper = mount(defineComponent({
+                setup() {
+                    carousel = useCarouselEnhanced({ autoplay: true, autoplayDelay: delay, trackProgress, progressInterval })
+                    return () => h('div')
+                },
+            }))
+            return { wrapper, api, trackProgress, progressInterval, progress: carousel.autoplayProgress }
+        }
+
+        it('进度按当前播放周期计时，间隔除不尽时逐页归零', async () => {
+            const fired = vi.spyOn(globalThis, 'setInterval')
+            const stopped = vi.spyOn(globalThis, 'clearInterval')
+            const { wrapper, api, progress } = mountWithProgress()
+            try {
+                for (const page of [1, 2, 3]) {
+                    await vi.advanceTimersByTimeAsync(interval)
+                    expect(progress.value).toBe(40)
+                    await vi.advanceTimersByTimeAsync(delay - interval)
+                    expect(api.scrollNext).toHaveBeenCalledTimes(page)
+                    expect(progress.value).toBe(0)
+                }
+                await vi.advanceTimersByTimeAsync(interval)
+                expect(progress.value).toBe(40)
+            } finally {
+                wrapper.unmount()
+            }
+            await nextTick()
+            expect(progress.value).toBe(0)
+            for (const timer of fired.mock.results) {
+                expect(stopped).toHaveBeenCalledWith(timer.value)
+            }
+        })
+
+        it('动态更换采样频率或开关追踪时保留本页的实际进度和翻页时间', async () => {
+            const started = vi.spyOn(globalThis, 'setInterval')
+            const cleared = vi.spyOn(globalThis, 'clearInterval')
+            const { wrapper, api, trackProgress, progressInterval, progress } = mountWithProgress()
+            try {
+                trackProgress.value = false
+                await nextTick()
+                expect(started.mock.calls.length - cleared.mock.calls.length).toBe(1)
+                vi.advanceTimersByTime(interval)
+                expect(progress.value).toBe(0)
+                trackProgress.value = true
+                await nextTick()
+                expect(progress.value).toBe(40)
+                progressInterval.value = interval / 2
+                await nextTick()
+                vi.advanceTimersByTime(interval / 2)
+                expect(progress.value).toBe(60)
+                for (const invalid of [0, -1, Number.NaN, Infinity, 2 ** 31]) {
+                    progressInterval.value = invalid
+                    await nextTick()
+                    expect(started.mock.calls.length - cleared.mock.calls.length).toBe(1)
+                    expect(progress.value).toBe(0)
+                }
+                progressInterval.value = interval
+                await nextTick()
+                expect(progress.value).toBe(60)
+                vi.advanceTimersByTime(interval)
+                expect(api.scrollNext).toHaveBeenCalledOnce()
+                expect(progress.value).toBe(0)
+            } finally {
+                wrapper.unmount()
+            }
+        })
     })
 
     /* ---- return values ---- */
