@@ -1,4 +1,4 @@
-import { elementAttributes, elementLabelAttributes } from '../api-native-attributes'
+import { elementAttributes, labelledContentAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -6,9 +6,7 @@ const content = {
     members: {
         Timeline: {
             props: {
-                ...elementLabelAttributes,
-                dir: elementAttributes.dir,
-                lang: elementAttributes.lang,
+                ...labelledContentAttributes,
                 orientation: { zh: '设置时间线为垂直或水平排列；水平布局可横向滚动。', en: 'Sets the timeline to vertical or horizontal layout; horizontal timelines can scroll horizontally.' },
                 alternate: { zh: '垂直时间线在宽栏中将内容交替排列在轴线两侧，窄栏中改为单列。', en: 'Alternates vertical items across the axis in wide containers and uses one column in narrow containers.' },
                 class: { zh: '追加到时间线外层列表容器的自定义 CSS 类。', en: 'Custom CSS classes added to the outer timeline list container.' },

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { provide, computed, defineComponent, useTemplateRef, cloneVNode, Fragment, h, isVNode, type VNodeChild, type HTMLAttributes } from 'vue'
+import { provide, computed, defineComponent, useTemplateRef, cloneVNode, Fragment, h, isVNode, type VNodeChild } from 'vue'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
-import type { ElementLabelAttributes } from '@/lib/field-attributes'
+import type { LabelledContentAttributes } from '@/lib/field-attributes'
 import { useReorderFocus } from '@/lib/control-focus'
 import { panelContainerSize } from '@/lib/container-classes'
 import { useHorizontalOverflow } from '@/lib/horizontal-overflow'
@@ -10,7 +10,7 @@ import { timelineOrientationKey, timelineAlternateKey, type TimelineOrientation 
 import { useLocale } from '@/composables/useLocale'
 import TimelineItem from './TimelineItem.vue'
 
-interface TimelineProps extends /* @vue-ignore */ ElementLabelAttributes, /* @vue-ignore */ Pick<HTMLAttributes, 'dir' | 'lang'> {
+interface TimelineProps extends /* @vue-ignore */ LabelledContentAttributes {
     orientation?: TimelineOrientation
     alternate?: boolean
     class?: string

@@ -16,6 +16,8 @@ export interface TextFieldAttributes extends NativeFieldAttributes {
 /** 控件与内容容器通过原生属性关联名称和说明。 */
 export type ElementLabelAttributes = Pick<HTMLAttributes, 'id' | 'aria-label' | 'aria-labelledby' | 'aria-describedby'>
 
+export type LabelledContentAttributes = ElementLabelAttributes & Pick<HTMLAttributes, 'dir' | 'lang'>
+
 export type FormControlAttributes = ElementLabelAttributes & Pick<NativeFieldAttributes, 'form'>
 
 export interface FieldNameSource {

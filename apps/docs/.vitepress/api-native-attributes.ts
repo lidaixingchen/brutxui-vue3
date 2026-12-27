@@ -215,6 +215,12 @@ export const elementLabelAttributes = {
     'aria-describedby': ariaAttributes['aria-describedby'],
 }
 
+export const labelledContentAttributes = {
+    ...elementLabelAttributes,
+    dir: htmlAttributes.dir,
+    lang: htmlAttributes.lang,
+}
+
 export const cardActionAttributes = {
     'aria-label': { zh: '为卡片的主操作提供名称。', en: 'Names the primary card action.' },
     'aria-labelledby': { zh: '通过一个或多个元素的 ID 命名主操作。', en: 'Names the primary action using one or more element IDs.' },
