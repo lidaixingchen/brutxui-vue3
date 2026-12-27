@@ -84,7 +84,8 @@ describe('CodeBlock 源码排版', () => {
         viewport.scrollLeft = viewport.scrollWidth
         expect(gutter.getBoundingClientRect().left).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().left)
         expect(source.getBoundingClientRect().right).toBeLessThanOrEqual(viewport.getBoundingClientRect().right)
-        expect(source.scrollHeight).toBeGreaterThan(source.clientHeight)
+        expect(source.textContent).toBe(SOURCE.split('\n').slice(0, 2).join('\n'))
+        expect(source.scrollHeight).toBe(source.clientHeight)
         await userEvent.tab()
         await userEvent.keyboard('{Enter}')
         const toggle = wrapper.element.querySelector<HTMLButtonElement>('button[aria-expanded]')!

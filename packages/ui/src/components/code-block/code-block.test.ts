@@ -211,6 +211,19 @@ describe('CodeBlock', () => {
         expect(wrapper.find('.slot-content').exists()).toBe(true)
     })
 
+    it('语法模块加载期间即显示当前源码，按需高亮始终保留可见行', async () => {
+        const wrapper = mount(CodeBlock, { props: { code: 'old' } })
+        const code = 'var title = "<Poster>"\nvar next = 2'
+        await wrapper.setProps({ language: 'go', code, maxLines: 1 })
+        const preview = 'var title = "<Poster>"'
+        expect(wrapper.get('code').element.textContent).toBe(preview)
+        expect(wrapper.find('poster').exists()).toBe(false)
+        await vi.waitFor(() => expect(wrapper.find('.token.keyword').exists()).toBe(true))
+        expect(wrapper.get('code').element.textContent).toBe(preview)
+        await wrapper.get('[aria-expanded]').trigger('click')
+        expect(wrapper.get('code').element.textContent).toBe(code)
+    })
+
     it('re-highlights when default slot is removed', async () => {
         const wrapper = mount(SlotToggleWrapper)
         await nextTick()
@@ -226,6 +239,49 @@ describe('CodeBlock', () => {
 
 describe('CodeBlock maxLines', () => {
     const multilineCode = 'line1\nline2\nline3\nline4\nline5'
+
+    it.each(['\n', '\r', '\r\n'])('折叠时按 %j 分行，保留可见空白行和完整复制文本', async separator => {
+        const code = ['alpha', '', 'omega', ''].join(separator)
+        const wrapper = mount(CodeBlock, { props: { code, maxLines: 2, showLineNumbers: true } })
+        const view = wrapper.get('code')
+        expect(view.element.textContent).toBe('alpha\n\n')
+        expect(wrapper.findAll('[aria-hidden="true"] > span')).toHaveLength(2)
+        expect(wrapper.getComponent({ name: 'CopyToClipboard' }).props('text')).toBe(code)
+        await wrapper.get('[aria-expanded]').trigger('click')
+        expect(view.element.textContent).toBe('alpha\n\nomega\n')
+        expect(wrapper.findAll('[aria-hidden="true"] > span')).toHaveLength(3)
+    })
+
+    it.each([0, -1, 1.5, Number.NaN])('行数上限为 %s 时完整显示', maxLines => {
+        const wrapper = mount(CodeBlock, { props: { code: multilineCode, maxLines } })
+        expect(wrapper.find('[aria-expanded]').exists()).toBe(false)
+        expect(wrapper.get('code').element.textContent).toBe(multilineCode)
+    })
+
+    it('同一文件更新保留展开状态，切换文件或恢复可折叠时按行数预览', async () => {
+        const wrapper = mount(CodeBlock, { props: { code: multilineCode, maxLines: 2, filename: 'before.js' } })
+        const button = () => wrapper.get('[aria-expanded]')
+        await button().trigger('click')
+        await wrapper.setProps({ code: multilineCode + '\nline6' })
+        expect(button().attributes('aria-expanded')).toBe('true')
+        await wrapper.setProps({ filename: 'after.js' })
+        expect(button().attributes('aria-expanded')).toBe('false')
+        await button().trigger('click')
+        await wrapper.setProps({ code: 'ready' })
+        expect(wrapper.find('[aria-expanded]').exists()).toBe(false)
+        await wrapper.setProps({ code: multilineCode })
+        expect(button().attributes('aria-expanded')).toBe('false')
+    })
+
+    it('自定义插槽接收当前可见的源码', async () => {
+        const wrapper = mount(CodeBlock, {
+            props: { code: multilineCode, maxLines: 2 },
+            slots: { default: ({ code }: { code: string }) => h('span', code) },
+        })
+        expect(wrapper.get('code span').element.textContent).toBe('line1\nline2')
+        await wrapper.get('[aria-expanded]').trigger('click')
+        expect(wrapper.get('code span').element.textContent).toBe(multilineCode)
+    })
 
     it('does not show toggle button when maxLines is not set', () => {
         const wrapper = mount(CodeBlock, {

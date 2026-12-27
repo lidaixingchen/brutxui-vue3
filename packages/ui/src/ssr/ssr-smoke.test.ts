@@ -134,6 +134,14 @@ describe('SSR diagnostics guard', () => {
 // Layer 1a: Simple component rendering smoke tests
 // ---------------------------------------------------------------------------
 
+it('代码块按需加载语言时首屏直接输出折叠预览', async () => {
+    const html = await renderComponent(BrutxUI.CodeBlock, {
+        code: 'print("<preview>")\nprint("later")', language: 'python', maxLines: 1,
+    })
+    expect(html).toContain('&lt;preview&gt;')
+    expect(html).not.toContain('later')
+})
+
 describe('SSR smoke: simple components', () => {
     const cases: Array<{
         name: string

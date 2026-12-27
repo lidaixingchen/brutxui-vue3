@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUpdate, ref, watch, useSlots, useTemplateRef } from 'vue'
+import { computed, onBeforeUpdate, ref, watch, useTemplateRef, type VNode } from 'vue'
 import CopyToClipboard from '../copy-to-clipboard/CopyToClipboard.vue'
 import Button from '../button/Button.vue'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
@@ -9,9 +9,8 @@ import { useLocale } from '@/composables/useLocale'
 import { CODE_BLOCK_LINE_HEIGHT_REM, codeBlockRootVariants, codeBlockHeaderVariants, codeBlockHeaderMetadataVariants, codeBlockFilenameVariants, codeBlockLanguageVariants, codeBlockBodyVariants, codeBlockLineNumbersVariants, codeBlockCopyButtonVariants } from './code-block-variants'
 import { Prism, resolveLanguage, loadLanguage, isLanguageLoaded, getGrammar } from './prism-languages'
 
-const slots = useSlots()
-// useSlots() 返回随更新原地变化但非响应式的对象：用 ref 在渲染前同步，作为 watch 依赖，
-// 保证插槽状态变化时触发重新高亮（slot 移除后需补算 highlightedHtml，避免 v-html 分支显示空内容）
+const slots = defineSlots<{ default?: (scope: { code: string }) => VNode[] }>()
+// 插槽表原地更新，单独记录插槽是否存在以切换内置高亮。
 const hasDefaultSlot = ref(Boolean(slots.default))
 onBeforeUpdate(() => {
     hasDefaultSlot.value = Boolean(slots.default)
@@ -58,24 +57,29 @@ const lineNumbersClasses = computed(() => cn(codeBlockLineNumbersVariants(), 'sh
 const viewport = useTemplateRef('viewport')
 const hasOverflow = useHorizontalOverflow(viewport)
 
-// 行号以「渲染出的实际行数」为准：丢弃 split 产生的末尾空片段（'a\nb\n' → ['a','b']），
-// 避免末尾换行多出一个无内容的行号；空串（['']）同样被丢弃，退化为无行号
+// DOM 将各类行尾显示为换行。复制始终读取原始 code，预览和行号按同一份显示文本计算。
+const source = computed(() => props.code.replace(/\r\n?/g, '\n'))
 const lines = computed(() => {
-    const arr = props.code.split('\n')
-    if (arr.length > 0 && arr[arr.length - 1] === '') arr.pop()
-    return arr
+    const rows = source.value.split('\n')
+    if (rows.at(-1) === '') rows.pop()
+    return rows
 })
 
 const expanded = ref(false)
-
 const showToggleButton = computed(() =>
-    props.maxLines !== undefined &&
-    lines.value.length > props.maxLines
+    props.maxLines !== undefined && Number.isInteger(props.maxLines)
+    && props.maxLines > 0 && lines.value.length > props.maxLines
 )
+watch([resolvedFilename, showToggleButton], () => { expanded.value = false })
 
-const needsClipping = computed(() =>
-    showToggleButton.value && !expanded.value
-)
+const needsClipping = computed(() => showToggleButton.value && !expanded.value)
+const visibleLines = computed(() => needsClipping.value ? lines.value.slice(0, props.maxLines) : lines.value)
+const visibleCode = computed(() => {
+    if (!needsClipping.value) return source.value
+    // pre 末尾的换行不另起空行，保留预览末行自身的换行才能显示空白行。
+    const rows = visibleLines.value
+    return rows.join('\n') + (rows.at(-1) === '' ? '\n' : '')
+})
 
 const codeLineHeight = computed(() => `${CODE_BLOCK_LINE_HEIGHT_REM}rem`)
 
@@ -108,16 +112,10 @@ const resolvedPrismLang = computed(() => resolveLanguage(resolvedLanguage.value)
 let highlightVersion = 0
 
 watch(
-    [() => props.code, resolvedPrismLang, hasDefaultSlot],
-    async ([code, lang]) => {
-        // 存在默认插槽时不渲染 highlightedHtml（模板走 <slot /> 分支），
-        // 跳过无谓的语言加载与 Prism.highlight 计算；hasDefaultSlot 作为 watch 源，
-        // 插槽移除时经 onBeforeUpdate 同步触发补算。
-        // 限制：若语言此前从未加载，补算需异步 loadLanguage 动态导入，加载完成前
-        // v-html 分支会先渲染约一拍的空内容，加载完成后即补全；已加载语言则同步补算无此窗口
-        if (hasDefaultSlot.value) return
-
+    [visibleCode, resolvedPrismLang, hasDefaultSlot],
+    async ([code, lang, custom]) => {
         const version = ++highlightVersion
+        if (custom) return
 
         try {
             if (lang === 'plaintext') {
@@ -126,6 +124,7 @@ watch(
             }
 
             if (!isLanguageLoaded(lang)) {
+                highlightedHtml.value = escapeHtml(code)
                 const loaded = await loadLanguage(lang)
                 if (version !== highlightVersion) return
                 if (loaded === 'plaintext') {
@@ -200,13 +199,11 @@ function escapeHtml(str: string): string {
                 :class="lineNumbersClasses"
                 :style="clipStyle"
             >
-                <span v-for="(_, i) in lines" :key="i">{{ i + 1 }}</span>
+                <span v-for="(_, i) in visibleLines" :key="i">{{ i + 1 }}</span>
             </div>
 
-            <!-- 使用默认插槽时，复制按钮文本与行号仍基于 code prop（契约见 docs/components/code-block.md）：
-                 若插槽内容与 code 不一致，行号与复制内容会与展示不符 -->
             <!-- Prism 会为缺少 tabindex 的 pre 添加键盘停靠点，横向滚动由外层视口接收。 -->
-            <pre v-if="slots.default" tabindex="-1" class="flex-1 min-w-max m-0" :style="clipStyle"><code class="block whitespace-pre font-bold" :style="lineHeightStyle"><slot /></code></pre>
+            <pre v-if="slots.default" tabindex="-1" class="flex-1 min-w-max m-0" :style="clipStyle"><code class="block whitespace-pre font-bold" :style="lineHeightStyle"><slot :code="visibleCode" /></code></pre>
             <!-- 安全假设依赖已修复 XSS 漏洞的 Prism >= 1.27（lockfile 锁定 1.30.0，CVE-2021-32786/23647 均已修复），升级或替换库前需复核 -->
             <!-- eslint-disable-next-line vue/no-v-html -- prismjs highlight() 已对用户输入进行 HTML 转义 -->
             <pre v-else tabindex="-1" class="flex-1 min-w-max m-0" :style="clipStyle"><code class="block whitespace-pre font-bold" :class="`language-${resolvedPrismLang}`" :style="lineHeightStyle" v-html="highlightedHtml" /></pre>

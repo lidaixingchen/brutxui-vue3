@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/code-block/CodeBlock.vue",
-            "line": 20
+            "line": 19
           },
           "origin": "declared",
           "required": true,
@@ -47,7 +47,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/code-block/CodeBlock.vue",
-            "line": 21
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -79,7 +79,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/code-block/CodeBlock.vue",
-            "line": 22
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -114,7 +114,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/code-block/CodeBlock.vue",
-            "line": 23
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -142,11 +142,11 @@
             "literals": [],
             "references": []
           },
-          "description": "Limits the visible code lines while collapsed. Expand and collapse controls appear when the code exceeds the limit; no limit is applied when omitted.",
+          "description": "The maximum number of lines to preview. Use a positive integer. An omitted or invalid limit shows the full source.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/code-block/CodeBlock.vue",
-            "line": 24
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -178,7 +178,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/code-block/CodeBlock.vue",
-            "line": 25
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -202,14 +202,15 @@
           "name": "default",
           "kind": "slots",
           "type": {
-            "text": "{}",
+            "text": "{ code: string; }",
             "literals": [],
             "references": []
           },
-          "description": "Optional custom code rendering. When provided, built-in Prism highlighting is skipped and the slot is rendered directly; copied text and line numbers still come from the code prop.",
+          "description": "Custom highlighting. The code slot prop contains the visible source. Copy always uses the complete original text.",
           "notes": [],
           "source": {
-            "file": "packages/ui/src/components/code-block/CodeBlock.vue"
+            "file": "packages/ui/src/components/code-block/CodeBlock.vue",
+            "line": 12
           },
           "origin": "declared",
           "nullable": false

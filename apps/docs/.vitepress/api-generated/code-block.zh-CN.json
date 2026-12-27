@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/code-block/CodeBlock.vue",
-            "line": 20
+            "line": 19
           },
           "origin": "declared",
           "required": true,
@@ -47,7 +47,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/code-block/CodeBlock.vue",
-            "line": 21
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -79,7 +79,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/code-block/CodeBlock.vue",
-            "line": 22
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -114,7 +114,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/code-block/CodeBlock.vue",
-            "line": 23
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -142,11 +142,11 @@
             "literals": [],
             "references": []
           },
-          "description": "限制折叠状态下可见的最大代码行数；超出时提供展开和收起操作，未设置时不限制。",
+          "description": "预览的行数上限，取正整数。省略或传入其他值时显示全部代码。超出上限时可展开或收起。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/code-block/CodeBlock.vue",
-            "line": 24
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -178,7 +178,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/code-block/CodeBlock.vue",
-            "line": 25
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -202,14 +202,15 @@
           "name": "default",
           "kind": "slots",
           "type": {
-            "text": "{}",
+            "text": "{ code: string; }",
             "literals": [],
             "references": []
           },
-          "description": "可选的自定义代码渲染内容；提供后跳过内置 Prism 高亮并直接渲染插槽。复制文本和行号仍以 code 属性为准。",
+          "description": "自定义高亮。插槽参数 code 是当前可见源码，复制操作始终使用完整原文。",
           "notes": [],
           "source": {
-            "file": "packages/ui/src/components/code-block/CodeBlock.vue"
+            "file": "packages/ui/src/components/code-block/CodeBlock.vue",
+            "line": 12
           },
           "origin": "declared",
           "nullable": false

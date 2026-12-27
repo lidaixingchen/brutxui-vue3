@@ -42,7 +42,7 @@ app.mount('#app')`
 
 ## Collapse and Expand
 
-The `maxLines` prop limits the maximum visible lines in the code area. When the actual line count **exceeds** `maxLines`, the code area is clipped to the specified number of lines and an "Expand" button appears at the bottom. After expanding, the button switches to "Collapse", and clicking again restores the collapsed state. The expand/collapse button text is internationalized via `useLocale()` `t()`, defaulting to "Expand"/"Collapse".
+Set Omit `maxLines` to display all lines. Zero, negative and fractional values also display the full source. Updates to an expanded file keep it open until `filename` changes or the source fits the preview.
 
 ```vue
 <script setup>
@@ -70,7 +70,7 @@ console.log(sorted)`
 </template>
 ```
 
-`maxLines` defaults to `undefined`, meaning no clipping is applied. The expand/collapse button only appears when the actual line count exceeds this value. Clipping applies to both the line number gutter and the code body. The button uses the `Button` component (`variant="outline"` `size="sm"`).
+Omit `maxLines` to display all lines. Zero, negative and fractional values also display the full source. Updates to an expanded file keep it open until `filename` changes or the source fits the preview.
 
 ## Features
 
@@ -79,7 +79,7 @@ console.log(sorted)`
 - The **copy button** follows the page direction in the header. It copies the full source, including collapsed lines.
 - **Horizontal scrolling** is available when a line is wider than the code area. Press Tab to focus the code area, then use the left and right arrow keys to read the line, even when the block is collapsed. Code always reads from left to right.
 - **Line numbers** stay on the left as you scroll. Set `show-line-numbers` to display them beside a solid divider.
-- **Collapse/Expand**: Use the `maxLines` prop to limit visible lines in the code area. Excess lines are automatically clipped with "Expand"/"Collapse" buttons, ideal for displaying long code in limited space.
+- **Collapse/Expand**: Use the Omit `maxLines` to display all lines. Zero, negative and fractional values also display the full source. Updates to an expanded file keep it open until `filename` changes or the source fits the preview.
 - **Slot Extension**: Use the default slot to bypass built-in highlighting and render custom HTML content directly (e.g., when using other highlighters like Shiki).
 - **Plain Text Fallback**: CodeBlock renders plain text when you omit `language`, choose an unsupported language, or a grammar module fails to load.
 
@@ -144,9 +144,23 @@ The base code text color is controlled by `--brutal-code-foreground` — it foll
 
 ## Slots
 
-::: warning Slot / `code` prop contract
-When using the default slot, **the text copied by the copy button and the line numbers are still derived from the `code` prop** (not the slot's rendered content). If the slot content differs from `code`, line numbers will misalign with what is shown and copying will copy `code`'s text. Keep `code` consistent with the slot content (e.g., pass the same code text), or only use the slot when line numbers / copy are not needed.
-:::
+Use the default slot for custom highlighting. Its `code` prop contains the currently visible source and updates as the block expands or collapses. Pass it to your renderer to keep the output, line numbers and scroll area aligned.
+
+```vue
+<script setup lang="ts">
+import { CodeBlock } from 'brutx-ui-vue/code-block'
+
+const colors = ['Ink', 'Ochre', 'Cobalt'].join('\n')
+</script>
+
+<template>
+    <CodeBlock v-slot="{ code }" :code="colors" filename="palette.txt" :max-lines="2" show-line-numbers>
+        <span class="font-black">{{ code }}</span>
+    </CodeBlock>
+</template>
+```
+
+Line numbers and the copied text come from the original `code` prop. A slot that always renders the full source is clipped by height, so hidden long lines can still widen the scroll area.
 
 ## Accessibility
 
