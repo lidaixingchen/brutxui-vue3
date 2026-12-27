@@ -230,9 +230,9 @@ The hover-to-pause / leave-to-resume interaction logic is preserved in motion de
 
 ## FAQ
 
-**Q: Why doesn't the arrow button state change after enabling `loop`?**
+**How does loop mode affect navigation?**
 
-A: When `loop` is set to `true`, `canScrollPrev` and `canScrollNext` are always `true` because you can always continue scrolling in loop mode. This is expected behavior, and the arrow buttons remain always enabled.
+Looping depends on the slide widths and available space. If the slides fit in one view, the carousel hides navigation and indicators and stops its timer. If there are several scroll positions but too little content to wrap, the arrows stop at the ends. Read `canScrollPrev` and `canScrollNext` to control external buttons.
 
 **Q: Autoplay doesn't work on certain devices. What's the cause?**
 

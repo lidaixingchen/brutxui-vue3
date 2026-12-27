@@ -17,6 +17,7 @@ function createMockEmblaApi(overrides: Partial<EmblaCarouselType> = {}): MockEmb
     const mockApi = {
         scrollSnapList: vi.fn().mockReturnValue([]),
         selectedScrollSnap: vi.fn().mockReturnValue(0),
+        canScrollPrev: vi.fn((): boolean => mockApi.selectedScrollSnap() > 0),
         scrollPrev: vi.fn(),
         scrollNext: vi.fn(),
         scrollTo: vi.fn(),
@@ -127,9 +128,9 @@ describe('useCarousel', () => {
             wrapper.unmount()
         })
 
-        it('canScrollPrev is true when loop is true', () => {
+        it('轨道就绪前循环配置的 canScrollPrev 为 false', () => {
             const { wrapper, carousel } = mountWithCarousel({ loop: () => true })
-            expect(carousel.canScrollPrev.value).toBe(true)
+            expect(carousel.canScrollPrev.value).toBe(false)
             wrapper.unmount()
         })
 
@@ -145,9 +146,9 @@ describe('useCarousel', () => {
             wrapper.unmount()
         })
 
-        it('canScrollNext is true when loop is true', () => {
+        it('轨道就绪前循环配置的 canScrollNext 为 false', () => {
             const { wrapper, carousel } = mountWithCarousel({ loop: () => true })
-            expect(carousel.canScrollNext.value).toBe(true)
+            expect(carousel.canScrollNext.value).toBe(false)
             wrapper.unmount()
         })
 
@@ -316,6 +317,62 @@ describe('useCarousel', () => {
 
     /* ---- canScrollPrev / canScrollNext with scrollSnaps populated ---- */
     describe('canScrollPrev / canScrollNext with slides', () => {
+        it('循环配置跟随实际轨道的前后可用性', async () => {
+            const canScrollPrev = vi.fn().mockReturnValue(false)
+            const canScrollNext = vi.fn().mockReturnValue(true)
+            const api = createMockEmblaApi({
+                scrollSnapList: () => [0, 1],
+                canScrollPrev,
+                canScrollNext,
+            })
+            mockEmblaApi.value = api
+            const { wrapper, carousel } = mountWithCarousel({ loop: true })
+            try {
+                expect(carousel.canScrollPrev.value).toBe(false)
+                expect(carousel.canScrollNext.value).toBe(true)
+                canScrollPrev.mockReturnValue(true)
+                canScrollNext.mockReturnValue(false)
+                api.__emit('select')
+                expect(carousel.canScrollPrev.value).toBe(true)
+                expect(carousel.canScrollNext.value).toBe(false)
+                mockEmblaApi.value = undefined
+                await nextTick()
+                expect(carousel.canScrollPrev.value).toBe(false)
+                expect(carousel.scrollSnaps.value).toEqual([])
+            } finally {
+                wrapper.unmount()
+            }
+        })
+
+        it('只有一页时停止计时，图片增加到可翻页后从头计时', () => {
+            const delay = 400
+            const scrollSnapList = vi.fn().mockReturnValue([0])
+            const api = createMockEmblaApi({ scrollSnapList })
+            mockEmblaApi.value = api
+            const { wrapper, carousel } = mountWithCarousel({ loop: true, autoplay: true, autoplayDelay: delay })
+            try {
+                expect(carousel.startAutoplay()).toBe(false)
+                expect(carousel.canScrollNext.value).toBe(false)
+                vi.advanceTimersByTime(delay)
+                expect(api.scrollNext).not.toHaveBeenCalled()
+                scrollSnapList.mockReturnValue([0, 1])
+                api.__emit('reInit')
+                vi.advanceTimersByTime(delay / 2)
+                scrollSnapList.mockReturnValue([0])
+                api.__emit('reInit')
+                vi.advanceTimersByTime(delay)
+                expect(api.scrollNext).not.toHaveBeenCalled()
+                scrollSnapList.mockReturnValue([0, 1])
+                api.__emit('reInit')
+                vi.advanceTimersByTime(delay / 2)
+                expect(api.scrollNext).not.toHaveBeenCalled()
+                vi.advanceTimersByTime(delay / 2)
+                expect(api.scrollNext).toHaveBeenCalledOnce()
+            } finally {
+                wrapper.unmount()
+            }
+        })
+
         it('canScrollPrev is true when selectedIndex > 0 and loop is false', async () => {
             const api = createMockEmblaApi({
                 scrollSnapList: vi.fn().mockReturnValue([0, 0.5, 1]),
@@ -349,6 +406,7 @@ describe('useCarousel', () => {
         it('canScrollNext is false when selectedIndex is last and loop is false', async () => {
             const api = createMockEmblaApi({
                 scrollSnapList: vi.fn().mockReturnValue([0, 0.5, 1]),
+                canScrollNext: vi.fn().mockReturnValue(false),
                 selectedScrollSnap: vi.fn().mockReturnValue(2),
             })
             mockEmblaApi.value = api
@@ -912,6 +970,7 @@ describe('useCarousel', () => {
             const api = createMockEmblaApi({
                 scrollSnapList: vi.fn().mockReturnValue([0, 0.5, 1]),
                 selectedScrollSnap: vi.fn().mockReturnValue(2),
+                reInit: vi.fn(options => { canScrollNext.mockReturnValue(!!options?.loop) }),
                 canScrollNext,
                 scrollNext: vi.fn(() => { canScrollNext.mockReturnValue(false) }),
             })

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { h } from 'vue'
+import { h, nextTick, ref } from 'vue'
 import { provideLocale } from '@/composables/useLocale'
 import { en } from '@/locales/en'
 import { mount } from '@/test/browser-mount'
@@ -10,6 +10,65 @@ import '../../../dist/styles.css'
 
 const indicatorSlides = 24
 const narrowFrame = 240
+
+it('根据实际可翻页数切换导航，空内容和单页保持静止', async () => {
+    const count = ref(0)
+    const wrapper = mount({
+        setup() {
+            provideLocale(en)
+            return () => h(Carousel, {
+                size: 'sm', loop: true, autoplay: true, autoplayIndicator: { type: 'fraction' },
+            }, {
+                default: () => Array.from({ length: count.value }, (_, index) =>
+                    h(CarouselItem, { key: index, class: 'w-1/2' }, () => String(index + 1))),
+            })
+        },
+    })
+    const previous = page.getByRole('button', { name: 'Previous slide' })
+    const next = page.getByRole('button', { name: 'Next slide' })
+    const navigation = () => wrapper.element.querySelectorAll('button, bdi').length
+    try {
+        await expect.poll(navigation).toBe(0)
+        count.value = 1
+        await nextTick()
+        expect(navigation()).toBe(0)
+        count.value = 4
+        await expect.element(previous).toBeEnabled()
+        await expect.element(next).toBeEnabled()
+        expect(wrapper.element.querySelector('bdi')).not.toBeNull()
+        count.value = 2
+        await expect.poll(navigation).toBe(0)
+        count.value = 4
+        await expect.element(previous).toBeEnabled()
+        await expect.element(next).toBeEnabled()
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('图片宽度不足以循环时按轨道实际边界启用按钮', async () => {
+    const slides = ['相机', '镜头']
+    const wrapper = mount({
+        setup() {
+            provideLocale(en)
+            return () => h(Carousel, { size: 'sm', loop: true }, {
+                default: () => slides.map(label =>
+                    h(CarouselItem, { key: label, style: { width: '70%' } }, () => label)),
+            })
+        },
+    })
+    const previous = page.getByRole('button', { name: 'Previous slide' })
+    const next = page.getByRole('button', { name: 'Next slide' })
+    try {
+        await expect.element(previous).toBeDisabled()
+        await expect.element(next).toBeEnabled()
+        await next.click()
+        await expect.element(previous).toBeEnabled()
+        await expect.element(next).toBeDisabled()
+    } finally {
+        wrapper.unmount()
+    }
+})
 
 function mountIndicators(type: 'fraction' | 'dots', position: 'top' | 'bottom', width = narrowFrame) {
     return mount({

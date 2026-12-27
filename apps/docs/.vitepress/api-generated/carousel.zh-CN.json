@@ -22,7 +22,7 @@
             ],
             "references": []
           },
-          "description": "启用首尾循环滚动；启用后上一张和下一张始终可滚动。",
+          "description": "内容足够时首尾循环。轨道无法循环时保留首尾边界。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",
@@ -57,7 +57,7 @@
             ],
             "references": []
           },
-          "description": "启用轮播自动播放；减少动态效果偏好生效时自动播放会停止。",
+          "description": "有多个可停留位置时自动播放，系统偏好减少动态效果时暂停。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",
@@ -124,7 +124,7 @@
             ],
             "references": []
           },
-          "description": "控制是否显示上一张和下一张导航按钮。",
+          "description": "有多个可停留位置时显示上一页和下一页按钮。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",
@@ -273,7 +273,7 @@
               }
             ]
           },
-          "description": "配置自动播放指示器的类型、位置和悬停暂停行为。",
+          "description": "多页时配置播放指示器的类型、位置和悬停暂停行为。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",
@@ -413,7 +413,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 196
+            "line": 198
           },
           "origin": "declared",
           "nullable": false,
@@ -432,7 +432,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 197
+            "line": 199
           },
           "origin": "declared",
           "nullable": false,
@@ -447,11 +447,11 @@
             "literals": [],
             "references": []
           },
-          "description": "滚动到指定的从零开始的幻灯片索引。",
+          "description": "跳到指定的滚动位置，索引从零开始。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 198
+            "line": 200
           },
           "origin": "declared",
           "nullable": false,
@@ -466,11 +466,11 @@
             "literals": [],
             "references": []
           },
-          "description": "当前选中幻灯片的从零开始索引，只读响应式状态。",
+          "description": "当前滚动位置的索引，从零开始，只读。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 199
+            "line": 201
           },
           "origin": "declared",
           "nullable": false,
@@ -488,11 +488,11 @@
             ],
             "references": []
           },
-          "description": "指示当前是否可以向前滚动；循环模式下始终为 true。",
+          "description": "当前轨道能否向上一页滚动。初始化前和所有内容均可见时为 false。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 200
+            "line": 202
           },
           "origin": "declared",
           "nullable": false,
@@ -510,11 +510,11 @@
             ],
             "references": []
           },
-          "description": "指示当前是否可以向后滚动；循环模式下始终为 true。",
+          "description": "当前轨道能否向下一页滚动。初始化前和所有内容均可见时为 false。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 201
+            "line": 203
           },
           "origin": "declared",
           "nullable": false,
@@ -533,7 +533,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 202
+            "line": 204
           },
           "origin": "declared",
           "nullable": false,
@@ -552,7 +552,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 203
+            "line": 205
           },
           "origin": "declared",
           "nullable": false,

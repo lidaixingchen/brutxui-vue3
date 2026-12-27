@@ -9,17 +9,17 @@ const content = {
     members: {
         Carousel: {
             props: describe({
-                loop: ['启用首尾循环滚动；启用后上一张和下一张始终可滚动。', 'Enables looping from the last slide to the first; previous and next navigation remain available.'],
-                autoplay: ['启用轮播自动播放；减少动态效果偏好生效时自动播放会停止。', 'Enables automatic slide playback; autoplay stops while reduced motion is preferred.'],
+                loop: ['内容足够时首尾循环。轨道无法循环时保留首尾边界。', 'Wraps at both ends when there is enough content. Otherwise, navigation stops at the track boundaries.'],
+                autoplay: ['有多个可停留位置时自动播放，系统偏好减少动态效果时暂停。', 'Plays automatically when there is more than one scroll position. Reduced motion pauses playback.'],
                 autoplayDelay: [
                     '自动切换幻灯片的间隔，单位为毫秒。仅大于 0 且不超过 2,147,483,647 的有限值允许自动播放。',
                     'The interval between automatic slide changes, in milliseconds. Autoplay requires a finite value greater than 0 and at most 2,147,483,647.',
                 ],
-                showArrows: ['控制是否显示上一张和下一张导航按钮。', 'Controls whether previous and next navigation buttons are shown.'],
+                showArrows: ['有多个可停留位置时显示上一页和下一页按钮。', 'Shows previous and next buttons when there is more than one scroll position.'],
                 showDots: ['控制是否显示底部圆点导航；显示缩略图时圆点导航会隐藏。', 'Controls whether bottom dot navigation is shown; dots are hidden when thumbnails are displayed.'],
                 size: ['设置轮播视口的高度预设。', 'Sets the height preset for the carousel viewport.'],
                 thumbnails: ['配置缩略图导航的显示、位置、尺寸、间距和当前项高亮。', 'Configures thumbnail navigation visibility, position, size, spacing, and current-item highlighting.'],
-                autoplayIndicator: ['配置自动播放指示器的类型、位置和悬停暂停行为。', 'Configures the autoplay indicator type, position, and pause-on-hover behavior.'],
+                autoplayIndicator: ['多页时配置播放指示器的类型、位置和悬停暂停行为。', 'Configures the playback indicator and hover pause for carousels with multiple pages.'],
                 parallax: ['配置幻灯片视差效果及其缩放、透明度和动画时长。', 'Configures the slide parallax effect, including scale, opacity, and animation duration.'],
                 class: ['追加到轮播根元素的 CSS 类。', 'CSS classes added to the carousel root element.'],
             }),
@@ -30,10 +30,10 @@ const content = {
             exposes: describe({
                 scrollPrev: ['滚动到上一张幻灯片；循环模式下可从第一张回到最后一张。', 'Scrolls to the previous slide; in loop mode it wraps from the first slide to the last.'],
                 scrollNext: ['滚动到下一张幻灯片；循环模式下可从最后一张回到第一张。', 'Scrolls to the next slide; in loop mode it wraps from the last slide to the first.'],
-                scrollTo: ['滚动到指定的从零开始的幻灯片索引。', 'Scrolls to the slide at the specified zero-based index.'],
-                selectedIndex: ['当前选中幻灯片的从零开始索引，只读响应式状态。', 'The zero-based index of the selected slide as read-only reactive state.'],
-                canScrollPrev: ['指示当前是否可以向前滚动；循环模式下始终为 true。', 'Indicates whether scrolling backward is possible; it is always true in loop mode.'],
-                canScrollNext: ['指示当前是否可以向后滚动；循环模式下始终为 true。', 'Indicates whether scrolling forward is possible; it is always true in loop mode.'],
+                scrollTo: ['跳到指定的滚动位置，索引从零开始。', 'Jumps to the requested scroll position by zero-based index.'],
+                selectedIndex: ['当前滚动位置的索引，从零开始，只读。', 'Read-only, zero-based index of the current scroll position.'],
+                canScrollPrev: ['当前轨道能否向上一页滚动。初始化前和所有内容均可见时为 false。', 'Whether the track can move back. False before initialization or when everything fits.'],
+                canScrollNext: ['当前轨道能否向下一页滚动。初始化前和所有内容均可见时为 false。', 'Whether the track can move forward. False before initialization or when everything fits.'],
                 startAutoplay: ['开始自动播放；减少动态效果偏好仍会阻止播放。', 'Starts autoplay; a reduced-motion preference still prevents playback.'],
                 stopAutoplay: ['停止自动播放。', 'Stops autoplay.'],
             }),

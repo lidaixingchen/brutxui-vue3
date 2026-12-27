@@ -230,9 +230,9 @@ import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
 
 ## 常见问题
 
-**Q: 开启 `loop` 后为什么箭头按钮状态没有变化？**
+**启用循环后，为什么有时看不到箭头？**
 
-A: 当 `loop` 设为 `true` 时，`canScrollPrev` 和 `canScrollNext` 始终为 `true`，因为循环模式下总是可以继续滚动。这是正常行为，箭头按钮会始终保持可用状态。
+当所有图片都能放进同一屏时，轮播会收起导航和指示器并停止计时。如果可以翻页，但内容宽度不足以首尾循环，箭头会在实际边界处禁用。自定义按钮可以读取 `canScrollPrev` 和 `canScrollNext`。
 
 **Q: 自动播放在某些设备上不生效，是什么原因？**
 

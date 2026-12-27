@@ -93,9 +93,11 @@ const thumbnailActiveClasses = computed(() =>
     )
 )
 
+const hasPages = computed(() => scrollSnaps.value.length > 1)
+const showNavigationArrows = computed(() => props.showArrows && hasPages.value)
 const sideThumbnails = computed(() => {
     const position = props.thumbnails?.position ?? 'bottom'
-    return props.thumbnails?.show && scrollSnaps.value.length > 1 && position !== 'bottom'
+    return props.thumbnails?.show && hasPages.value && position !== 'bottom'
 })
 const thumbnailsFirst = computed(() => (props.thumbnails?.position === 'left') !== rtl.value)
 const thumbnailContainerClasses = computed(() => sideThumbnails.value
@@ -152,10 +154,10 @@ const parallaxStyle = computed(() => {
     }
 })
 
-const indicator = computed(() => props.autoplay ? props.autoplayIndicator?.type : undefined)
+const indicator = computed(() => props.autoplay && hasPages.value ? props.autoplayIndicator?.type : undefined)
 const fractionAtBottom = computed(() => indicator.value === 'fraction' && props.autoplayIndicator?.position === 'bottom')
 const showDotButtons = computed(() =>
-    props.showDots && scrollSnaps.value.length > 1 && !props.thumbnails?.show && indicator.value !== 'dots'
+    props.showDots && hasPages.value && !props.thumbnails?.show && indicator.value !== 'dots'
 )
 
 function startAutoplay() {
@@ -228,7 +230,7 @@ defineExpose({
             </div>
 
             <Button
-                v-if="showArrows"
+                v-if="showNavigationArrows"
                 type="button"
                 variant="default"
                 size="icon"
@@ -241,7 +243,7 @@ defineExpose({
             </Button>
 
             <Button
-                v-if="showArrows"
+                v-if="showNavigationArrows"
                 type="button"
                 variant="default"
                 size="icon"
@@ -256,7 +258,7 @@ defineExpose({
             <div
                 v-if="showDotButtons || indicator === 'fraction'"
                 class="pointer-events-none absolute inset-y-0 z-10 flex flex-wrap content-end items-end justify-end gap-x-2"
-                :class="showArrows ? 'inset-x-14' : 'inset-x-2'"
+                :class="showNavigationArrows ? 'inset-x-14' : 'inset-x-2'"
             >
                 <div
                     v-if="showDotButtons"
@@ -291,7 +293,7 @@ defineExpose({
             </div>
 
             <div
-                v-if="indicator === 'dots' && scrollSnaps.length > 1"
+                v-if="indicator === 'dots'"
                 ref="dotScroller"
                 aria-hidden="true"
                 class="pointer-events-none absolute inset-x-0 z-10 mx-auto flex w-max max-w-full gap-2 overflow-hidden p-1"
@@ -308,7 +310,7 @@ defineExpose({
         </div>
 
         <div
-            v-if="thumbnails?.show && scrollSnaps.length > 1"
+            v-if="thumbnails?.show && hasPages"
             ref="thumbnailStrip"
             :class="thumbnailContainerClasses"
             :style="thumbnailGapStyle"

@@ -75,8 +75,9 @@ describe('Carousel', () => {
         }
     })
 
-    it('renders arrow buttons by default', () => {
+    it('轨道就绪后默认提供前后按钮', async () => {
         const wrapper = mount(Carousel, { ...localeProvide })
+        await nextTick()
         const buttons = wrapper.findAll('button[aria-label]')
         const arrowButtons = buttons.filter(b =>
             b.attributes('aria-label') === 'Previous slide' ||
@@ -85,11 +86,12 @@ describe('Carousel', () => {
         expect(arrowButtons.length).toBe(2)
     })
 
-    it('hides arrows when showArrows=false', () => {
+    it('hides arrows when showArrows=false', async () => {
         const wrapper = mount(Carousel, {
             ...localeProvide,
             props: { showArrows: false },
         })
+        await nextTick()
         const buttons = wrapper.findAll('button[aria-label]')
         const arrowButtons = buttons.filter(b =>
             b.attributes('aria-label') === 'Previous slide' ||
@@ -266,6 +268,7 @@ describe('Carousel indicators and thumbnails', () => {
         vi.useFakeTimers()
         mockCarouselState.canScrollNext = false
         mockCarouselState.selectedIndex = 2
+        mockCarouselState.reInit.mockImplementation(options => { mockCarouselState.canScrollNext = !!options?.loop })
         const wrapper = mount(Carousel, {
             ...localeProvide,
             props: {
@@ -276,6 +279,7 @@ describe('Carousel indicators and thumbnails', () => {
         })
 
         try {
+            await nextTick()
             const progress = wrapper.find('.h-full.bg-brutal-primary')
             await vi.advanceTimersByTimeAsync(autoplayDelay)
             await nextTick()
@@ -370,23 +374,27 @@ describe('Carousel autoplay interaction pause', () => {
     const PAUSE_OBSERVATION_WINDOW = AUTOPLAY_DELAY * 2
     const RESUME_OBSERVATION_WINDOW = AUTOPLAY_DELAY
 
-    const mountAutoplayCarousel = (autoplayIndicator?: { type: 'fraction' | 'progress'; pauseOnHover?: boolean }) => mount(Carousel, {
-        ...localeProvide,
-        props: {
-            autoplay: true,
-            autoplayDelay: AUTOPLAY_DELAY,
-            loop: true,
-            autoplayIndicator,
-        },
-        slots: {
-            default: '<button type="button" class="slide-control">Slide control</button>',
-        },
-    })
+    const mountAutoplayCarousel = async (autoplayIndicator?: { type: 'fraction' | 'progress'; pauseOnHover?: boolean }) => {
+        const wrapper = mount(Carousel, {
+            ...localeProvide,
+            props: {
+                autoplay: true,
+                autoplayDelay: AUTOPLAY_DELAY,
+                loop: true,
+                autoplayIndicator,
+            },
+            slots: {
+                default: '<button type="button" class="slide-control">Slide control</button>',
+            },
+        })
+        await nextTick()
+        return wrapper
+    }
 
     it('clears autoplay and progress timers when the delay exceeds the browser limit', async () => {
         vi.useFakeTimers()
         const overflowDelay = 2 ** 31
-        const wrapper = mountAutoplayCarousel({ type: 'progress' })
+        const wrapper = await mountAutoplayCarousel({ type: 'progress' })
         const progress = wrapper.get('.h-full.bg-brutal-primary')
         const progressStep = AUTOPLAY_DELAY / 2
 
@@ -417,7 +425,7 @@ describe('Carousel autoplay interaction pause', () => {
             visibility.mockReturnValue(state)
             document.dispatchEvent(new Event('visibilitychange'))
         }
-        const wrapper = mountAutoplayCarousel({ type: 'progress', pauseOnHover: true })
+        const wrapper = await mountAutoplayCarousel({ type: 'progress', pauseOnHover: true })
         const frame = wrapper.element.firstElementChild as HTMLElement
         const nextButton = wrapper.get('button[aria-label="Next slide"]')
         const progress = wrapper.get('.h-full.bg-brutal-primary')
@@ -459,7 +467,7 @@ describe('Carousel autoplay interaction pause', () => {
 
     it('pauses for keyboard focus, keeps pausing across internal focus changes, then resumes after focus leaves', async () => {
         vi.useFakeTimers()
-        const wrapper = mountAutoplayCarousel({ type: 'fraction', pauseOnHover: false })
+        const wrapper = await mountAutoplayCarousel({ type: 'fraction', pauseOnHover: false })
         const nextButton = wrapper.get('button[aria-label="Next slide"]')
         const slideControl = wrapper.get('button.slide-control')
 
@@ -486,7 +494,7 @@ describe('Carousel autoplay interaction pause', () => {
 
     it('keeps autoplay paused until both hover and focus have ended', async () => {
         vi.useFakeTimers()
-        const wrapper = mountAutoplayCarousel()
+        const wrapper = await mountAutoplayCarousel()
         const frame = wrapper.element.firstElementChild as HTMLElement
         const nextButton = wrapper.get('button[aria-label="Next slide"]')
 
@@ -510,7 +518,7 @@ describe('Carousel autoplay interaction pause', () => {
 
     it('keeps autoplay paused when the delay changes while focus remains inside', async () => {
         vi.useFakeTimers()
-        const wrapper = mountAutoplayCarousel()
+        const wrapper = await mountAutoplayCarousel()
         const nextButton = wrapper.get('button[aria-label="Next slide"]')
 
         try {
@@ -532,7 +540,7 @@ describe('Carousel autoplay interaction pause', () => {
 
     it('does not resume after stopAutoplay is called while focus pauses playback', async () => {
         vi.useFakeTimers()
-        const wrapper = mountAutoplayCarousel()
+        const wrapper = await mountAutoplayCarousel()
         const nextButton = wrapper.get('button[aria-label="Next slide"]')
 
         try {
@@ -565,7 +573,7 @@ describe('Carousel autoplay interaction pause', () => {
             removeListener: () => {},
             dispatchEvent: () => true,
         }) as MediaQueryList)
-        const wrapper = mountAutoplayCarousel()
+        const wrapper = await mountAutoplayCarousel()
         const nextButton = wrapper.get('button[aria-label="Next slide"]')
 
         const setReducedMotion = (matches: boolean) => {

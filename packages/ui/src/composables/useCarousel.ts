@@ -1,4 +1,4 @@
-import { ref, readonly, computed, onActivated, onDeactivated, onMounted, onUnmounted, watch, toValue, type ComputedRef, type DeepReadonly, type MaybeRefOrGetter, type Ref } from 'vue'
+import { ref, shallowRef, readonly, computed, onActivated, onDeactivated, onMounted, onUnmounted, watch, toValue, type ComputedRef, type DeepReadonly, type MaybeRefOrGetter, type Ref } from 'vue'
 import useEmblaCarousel from 'embla-carousel-vue'
 import { DEFAULT_AUTOPLAY_INTERVAL_MS } from '../lib/defaults'
 import { getWindow } from '../lib/env'
@@ -50,28 +50,32 @@ export function useCarouselPlayback(
     const [emblaRef, emblaApi] = useEmblaCarousel({ loop: toValue(options.loop) ?? false })
 
     const rtl = ref(false)
-    const selectedIndex = ref(0)
+    const selection = shallowRef({ index: 0, previous: false, next: false })
     const scrollSnaps = ref<number[]>([])
     let autoplayTimer: ReturnType<typeof setInterval> | null = null
     let isDeactivated = false
     let isManuallyStopped = false
     let hasCompletedAutoplay = false
 
-    const canScrollPrev = computed(() => (toValue(options.loop) ?? false) || selectedIndex.value > 0)
-    const canScrollNext = computed(() => (toValue(options.loop) ?? false) || selectedIndex.value < scrollSnaps.value.length - 1)
+    const hasPages = computed(() => scrollSnaps.value.length > 1)
+    const selectedIndex = computed(() => selection.value.index)
+    const canScrollPrev = computed(() => selection.value.previous)
+    const canScrollNext = computed(() => selection.value.next)
 
     function onInit() {
-        const api = emblaApi.value
-        if (!api) return
-        scrollSnaps.value = api.scrollSnapList()
+        scrollSnaps.value = emblaApi.value?.scrollSnapList() ?? []
         onSelect()
     }
 
     function onSelect() {
         const api = emblaApi.value
-        if (!api) return
-        selectedIndex.value = api.selectedScrollSnap()
-        finishAutoplayAtEnd(api)
+        // 轨道放不下循环所需的内容时，Embla 会按有首尾边界的方式运行。
+        selection.value = {
+            index: api?.selectedScrollSnap() ?? 0,
+            previous: !!api && hasPages.value && api.canScrollPrev(),
+            next: !!api && hasPages.value && api.canScrollNext(),
+        }
+        if (api) finishAutoplayAtEnd(api)
     }
 
     function onReInit() {
@@ -113,7 +117,7 @@ export function useCarouselPlayback(
     }
 
     function isAtEnd(api: NonNullable<typeof emblaApi.value>) {
-        return !toValue(options.loop) && scrollSnaps.value.length > 0 && !api.canScrollNext()
+        return hasPages.value && !api.canScrollNext()
     }
 
     function finishAutoplayAtEnd(api: NonNullable<typeof emblaApi.value>) {
@@ -129,7 +133,7 @@ export function useCarouselPlayback(
         if (atEnd && autoplayTimer !== null) hasCompletedAutoplay = true
         if (
             !getWindow() || !api || !emblaRef.value || !toValue(options.autoplay)
-            || !scrollSnaps.value.length || atEnd || hasCompletedAutoplay
+            || !hasPages.value || atEnd || hasCompletedAutoplay
             || isManuallyStopped || isDeactivated || isViewportHidden()
             || toValue(options.autoplayPaused) || prefersReducedMotion.value
             || !Number.isFinite(delay) || delay <= 0 || delay > MAX_AUTOPLAY_INTERVAL_MS
@@ -176,6 +180,7 @@ export function useCarouselPlayback(
         if (cachedApi === api) return
         removeApiListeners()
         if (!api) {
+            onInit()
             pauseAutoplay()
             return
         }
@@ -272,7 +277,7 @@ export function useCarouselPlayback(
 
     const controls: UseCarouselReturn = {
         emblaRef,
-        selectedIndex: readonly(selectedIndex),
+        selectedIndex,
         scrollSnaps: readonly(scrollSnaps),
         canScrollPrev,
         canScrollNext,
