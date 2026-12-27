@@ -9,7 +9,7 @@ describe('Marquee', () => {
         const container = wrapper.find('div')
         expect(container.exists()).toBe(true)
         expect(container.classes()).toContain('relative')
-        expect(container.classes()).toContain('flex')
+        expect(container.classes()).toContain('grid')
         expect(container.classes()).toContain('overflow-hidden')
         expect(container.classes()).toContain('border-y-3')
         expect(container.classes()).toContain('border-brutal')
@@ -112,16 +112,16 @@ describe('Marquee', () => {
         expect(wrapperNaN.find('div').attributes('style')).toContain('--speed: 20s')
     })
 
-    it('applies group class to container and group-hover pause class when pauseOnHover is true', () => {
+    it('悬停暂停规则只关联跑马灯组', () => {
         const wrapper = mount(Marquee, {
             props: { pauseOnHover: true },
             slots: { default: 'Item' },
         })
         const container = wrapper.find('div')
-        expect(container.classes()).toContain('group')
+        expect(container.classes()).toContain('group/marquee')
         const tracks = wrapper.findAll('[class*="animate-marquee"]')
-        expect(tracks[0].classes()).toContain('group-hover:[animation-play-state:paused]')
-        expect(tracks[1].classes()).toContain('group-hover:[animation-play-state:paused]')
+        expect(tracks[0].classes()).toContain('group-hover/marquee:[animation-play-state:paused]!')
+        expect(tracks[1].classes()).toContain('group-hover/marquee:[animation-play-state:paused]!')
     })
 
     it('renders slot content in both tracks', () => {

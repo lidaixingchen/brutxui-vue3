@@ -2,7 +2,8 @@ import { cva } from 'class-variance-authority'
 
 export const marqueeContainerVariants = cva(
     [
-        'group relative flex overflow-hidden w-full',
+        // 两条轨道共用同一物理起点，文字方向只影响轨道内部的排版。
+        'group/marquee relative grid w-full min-w-0 grid-cols-1 overflow-hidden',
         'border-y-3 border-brutal',
         'font-black uppercase select-none',
     ],
@@ -34,7 +35,8 @@ export const marqueeContainerVariants = cva(
 
 export const marqueeTrackVariants = cva(
     [
-        'flex min-w-full shrink-0 items-center justify-around gap-4',
+        // 两条轨道各留半个间距，交界与相邻条目的间距一致。
+        'col-start-1 row-start-1 flex w-max min-w-full items-center justify-around gap-4 px-2 [justify-self:left]',
         'motion-reduce:w-full motion-reduce:flex-wrap motion-reduce:justify-center motion-reduce:wrap-anywhere motion-reduce:px-4',
     ],
     {
@@ -43,8 +45,9 @@ export const marqueeTrackVariants = cva(
                 left: 'animate-marquee-left',
                 right: 'animate-marquee-right',
             },
+            paused: { true: '[animation-play-state:paused]!' },
             pauseOnHover: {
-                true: 'group-hover:[animation-play-state:paused]', /* 组件私有：容器悬停同步暂停所有轨道（含 inert 副本） */
+                true: 'group-hover/marquee:[animation-play-state:paused]!',
                 false: '',
             },
         },

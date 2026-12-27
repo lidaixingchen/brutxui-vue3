@@ -122,7 +122,7 @@ describe('Marquee SSR hydration', () => {
         expect(consoleWarn).not.toHaveBeenCalled()
         const tracks = host.querySelectorAll<HTMLElement>('[class*="animate-marquee"]')
         expect(tracks).toHaveLength(2)
-        expect(tracks[0].classList.contains('motion-reduce:animate-none')).toBe(true)
+        expect(tracks[0].classList.contains('motion-reduce:animate-none!')).toBe(true)
         expect(tracks[1].classList.contains('motion-reduce:hidden')).toBe(true)
         expect(host.querySelectorAll('[aria-hidden="true"][inert]')).toHaveLength(1)
         app.unmount()

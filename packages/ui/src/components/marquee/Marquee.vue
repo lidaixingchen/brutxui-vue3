@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
+import type { TextElementAttributes } from '@/lib/native-element-attributes'
 import { getMutationObserverCtor } from '@/lib/env'
 import { cn } from '@/lib/utils'
 import { marqueeContainerVariants, marqueeTrackVariants } from './marquee-variants'
@@ -11,10 +12,12 @@ const DEFAULT_SPEED = 20
 const MIN_SPEED_SECONDS = 0.1
 const FORM_ASSOCIATED_ELEMENTS = 'button, fieldset, input, object, output, select, textarea'
 
-interface MarqueeProps {
+interface MarqueeProps extends /* @vue-ignore */ TextElementAttributes {
     direction?: 'left' | 'right'
     speed?: number
     pauseOnHover?: boolean
+    /** 在当前位置暂停两条轨道。 */
+    paused?: boolean
     fade?: boolean
     variant?: NonNullable<MarqueeContainerVariantProps['variant']>
     size?: NonNullable<MarqueeContainerVariantProps['size']>
@@ -25,6 +28,7 @@ const props = withDefaults(defineProps<MarqueeProps>(), {
     direction: 'left',
     speed: DEFAULT_SPEED,
     pauseOnHover: false,
+    paused: false,
     fade: false,
     variant: 'default',
     size: 'default',
@@ -44,12 +48,16 @@ const containerClasses = computed(() =>
 
 const trackClasses = computed(() =>
     cn(
-        marqueeTrackVariants({ direction: props.direction, pauseOnHover: props.pauseOnHover || undefined }),
-        'motion-reduce:animate-none',
+        marqueeTrackVariants({
+            direction: props.direction,
+            pauseOnHover: props.pauseOnHover,
+            paused: props.paused,
+        }),
+        'motion-reduce:animate-none!',
     )
 )
 
-const cloneTrackClasses = computed(() => cn(trackClasses.value, 'motion-reduce:hidden'))
+const cloneTrackClasses = computed(() => cn(trackClasses.value, 'translate-x-full motion-reduce:hidden'))
 
 const containerStyle = computed(() => {
     const validSpeed = typeof props.speed === 'number' && Number.isFinite(props.speed) ? props.speed : DEFAULT_SPEED

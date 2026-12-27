@@ -945,7 +945,8 @@
     "composables": [],
     "directives": [],
     "lib": [
-      "env.ts"
+      "env.ts",
+      "native-element-attributes.ts"
     ]
   },
   "menu": {
