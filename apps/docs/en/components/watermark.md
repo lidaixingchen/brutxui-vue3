@@ -1,11 +1,11 @@
 ---
 title: Watermark
-description: Watermark tiling component designed to cover sensitive areas with text/images, featuring robust built-in anti-tampering guards.
+description: Tile text, seals, or images over content with adjustable rotation and spacing. Controls remain interactive.
 ---
 
 # Watermark
 
-Overlay repetitive text or image watermark layers onto host containers. Designed with security precautions, the component intercepts style changes (e.g. `display: none`) or physical DOM node removal, automatically reconstructing pure watermark nodes in real-time.
+Tile text, a seal, or an image across a proof or report. The watermark lets pointer events through, so readers can select text and use controls.
 
 ## Preview
 
@@ -13,51 +13,75 @@ Overlay repetitive text or image watermark layers onto host containers. Designed
   <WatermarkDemo />
 </ComponentPreview>
 
+Edit the watermark and drag the slider or use the arrow keys to adjust the angle. Clear the text to see the original proof.
+
 ## Installation
 
 <InstallationTabs componentName="watermark" />
 
 ## Usage
 
-### Basic Text Watermark
+### Text watermark
 
-Wrap sensitive content within `<Watermark>`.
+The pattern covers the host area. Give the content enough height to show the repeating tiles.
 
 ```vue
-<script setup>
-import { Watermark } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Watermark } from 'brutx-ui-vue/watermark'
 </script>
 
 <template>
-    <Watermark content="CONFIDENTIAL INFO">
-        <div class="confidential-doc">
-            <h3>Internal Documents</h3>
-            <p>Agreement details...</p>
-        </div>
+    <Watermark content="PROOF">
+        <article class="min-h-48 p-6">
+            <h3 class="text-xl font-black">Night Ride</h3>
+            <p>A3 poster · Two colors</p>
+        </article>
     </Watermark>
 </template>
 ```
 
-### Multi-line & Styling Customization
+### Multiple lines and rotation
 
-Pass an array to render multi-line text, and customize font sizing, angles, and gap grids.
+Pass an array for multiple lines. Long words wrap at grapheme boundaries and each tile fits the rotated pattern. Use `gap` to control horizontal and vertical spacing.
 
 ```vue
+<script setup lang="ts">
+import { Watermark } from 'brutx-ui-vue/watermark'
+
+const gap: [number, number] = [36, 40]
+</script>
+
 <template>
     <Watermark
-        :content="['CONFIDENTIAL', 'DEPT 01']"
+        :content="['PROOF', '#024']"
         :rotate="-15"
-        :gap="[120, 120]"
-        :font="{ color: 'rgba(239, 68, 68, 0.12)', fontSize: 16, fontWeight: 'bold' }"
+        :gap="gap"
+        :font="{ fontSize: '1em', fontWeight: 'bold' }"
     >
-        <div class="content-box">
-            <p>Sensitive data details...</p>
-        </div>
+        <p class="min-h-56 p-6">Check the poster size and print quantity.</p>
     </Watermark>
 </template>
 ```
 
-Text wraps to the mark width. Each tile accommodates the full rotated text, and `gap` controls the spacing between adjacent tiles.
+### Seal
+
+Use `seal` to add a double ring and a star to the text. Include important status information in the content too.
+
+```vue
+<script setup lang="ts">
+import { Watermark } from 'brutx-ui-vue/watermark'
+</script>
+
+<template>
+    <Watermark seal content="CHECKED" :rotate="0">
+        <p class="min-h-52 p-6 font-bold">Print specifications checked. Scheduling is pending.</p>
+    </Watermark>
+</template>
+```
+
+### Images and fallback text
+
+Pass an image URL or data URL to `image`. Set `width` and `height` to match the image aspect ratio. Cross-origin images need to allow anonymous requests. The component shows `content` while loading or after an error, and hides the layer when that text is blank.
 
 ## API Reference
 
@@ -67,23 +91,24 @@ Text wraps to the mark width. Each tile accommodates the full rotated text, and 
 
 ### WatermarkFont Type Definitions
 
-```typescript
+```ts
 interface WatermarkFont {
-    color?: string                  // Color, defaults to 'rgba(0, 0, 0, 0.15)'
-    fontSize?: number | string      // Font size, supports numbers or units like '16px', '1.2rem', defaults to 14
-    fontWeight?: 'normal' | 'light' | 'weight' | 'bold' | number  // Font weight, defaults to 'normal'
-    fontStyle?: 'normal' | 'italic' | 'oblique'                   // Font style, defaults to 'normal'
-    fontFamily?: string             // Font family, defaults to 'sans-serif'
+    color?: string
+    fontSize?: number | string
+    fontWeight?: 'normal' | 'light' | 'weight' | 'bold' | number
+    fontStyle?: 'normal' | 'italic' | 'oblique'
+    fontFamily?: string
 }
 ```
 
-## Security Features
+Text uses the theme foreground at 15% opacity by default. An explicit color uses its own opacity. Font sizes accept numbers, `px`, `em`, `rem`, and `pt`. The component resolves `em` against the host and `rem` against the document root. You can use numeric weights. The `light` value maps to 300 and `weight` renders as normal.
 
-- **JSDOM SVG Fallback**: Automatically switches to drawing pure inline vector SVG watermarks if the renderer fails to initialize 2D Canvas contexts (e.g. under headless test setups), maintaining page structure validity.
-- **Anti-tamper Guard**: Listens to changes using `MutationObserver` on the target nodes. Any external tampering of style strings or DOM element deletion will be reverted, rebuilding a pristine watermark layout inside 50ms.
+## Layer behavior
+
+- The `zIndex` value applies within the host. Use `overflow-hidden` on an outer container to clip the slot content.
+- Text and seals use SVG when Canvas is unavailable.
+- With `MutationObserver` support, the component can rebuild a removed or restyled decorative layer. A watermark labels content. It cannot prevent screenshots or copying.
 
 ## Accessibility
 
-- **Decorative layer**: The watermark is a decorative background layer and does not carry semantic content; pair it with `aria-hidden` and `pointer-events-none` so it is not announced by assistive technology and does not intercept pointer events.
-- **Contrast**: Watermark text color tokens should keep reasonable contrast against the background, but as a decorative layer it is not required to meet WCAG text-contrast thresholds.
-- **Reduced motion**: Tamper-guard rebuild and Canvas drawing introduce no forced motion and respect `prefers-reduced-motion`.
+Assistive technology skips the decorative layer. Check text contrast in light and dark themes and keep keyboard focus indicators visible.
