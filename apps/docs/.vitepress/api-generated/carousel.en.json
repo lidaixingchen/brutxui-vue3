@@ -121,7 +121,7 @@
             ],
             "references": []
           },
-          "description": "Plays automatically when there is more than one scroll position. Reduced motion pauses playback.",
+          "description": "Enables autoplay and a pause, resume or restart button when the carousel has multiple positions. Reduced motion pauses autoplay and hides the button.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",
@@ -569,7 +569,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 227
+            "line": 264
           },
           "origin": "declared",
           "nullable": false,
@@ -588,7 +588,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 228
+            "line": 265
           },
           "origin": "declared",
           "nullable": false,
@@ -607,7 +607,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 229
+            "line": 266
           },
           "origin": "declared",
           "nullable": false,
@@ -626,7 +626,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 230
+            "line": 267
           },
           "origin": "declared",
           "nullable": false,
@@ -648,7 +648,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 231
+            "line": 268
           },
           "origin": "declared",
           "nullable": false,
@@ -670,7 +670,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 232
+            "line": 269
           },
           "origin": "declared",
           "nullable": false,
@@ -689,7 +689,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 233
+            "line": 270
           },
           "origin": "declared",
           "nullable": false,
@@ -708,7 +708,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 234
+            "line": 271
           },
           "origin": "declared",
           "nullable": false,

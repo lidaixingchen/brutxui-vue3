@@ -50,6 +50,9 @@ export interface CarouselLocale {
     description?: string
     slide?: string
     slidePosition?: string
+    pauseAutoplay?: string
+    resumeAutoplay?: string
+    restartAutoplay?: string
     previousSlide: string
     nextSlide: string
     /** 跳转到某张幻灯片的提示文案，占位符：{index}，如「Go to slide {index}」 */

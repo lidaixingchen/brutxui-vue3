@@ -48,7 +48,7 @@ export function useCarousel(options: UseCarouselOptions = {}): UseCarouselReturn
 export function useCarouselPlayback(
     options: UseCarouselOptions,
     onCycle?: (duration: number | null) => void,
-): { controls: UseCarouselReturn, rtl: Readonly<Ref<boolean>> } {
+) {
     const prefersReducedMotion = options.prefersReducedMotion ?? useReducedMotion()
 
     const [emblaRef, emblaApi] = useEmblaCarousel({
@@ -67,13 +67,25 @@ export function useCarouselPlayback(
     const scrollSnaps = ref<number[]>([])
     let autoplayTimer: ReturnType<typeof setInterval> | null = null
     let isDeactivated = false
-    let isManuallyStopped = false
-    let hasCompletedAutoplay = false
+    const autoplayIntent = ref<'enabled' | 'stopped' | 'completed'>('enabled')
 
     const hasPages = computed(() => scrollSnaps.value.length > 1)
     const selectedIndex = computed(() => selection.value.index)
     const canScrollPrev = computed(() => selection.value.previous)
     const canScrollNext = computed(() => selection.value.next)
+
+    const autoplayDelay = computed(() => toValue(options.autoplayDelay) ?? DEFAULT_AUTOPLAY_INTERVAL_MS)
+    const autoplayAvailable = computed(() => toValue(options.autoplay) && hasPages.value
+        && isCarouselInterval(autoplayDelay.value) && !prefersReducedMotion.value)
+    const autoplayAction = computed(() => {
+        if (!autoplayAvailable.value) return
+        if (!canScrollNext.value) return 'restart'
+        return autoplayIntent.value === 'enabled' ? 'pause' : 'resume'
+    })
+
+    function resetCompletion() {
+        if (autoplayIntent.value === 'completed') autoplayIntent.value = 'enabled'
+    }
 
     function onInit() {
         scrollSnaps.value = emblaApi.value?.scrollSnapList() ?? []
@@ -135,21 +147,19 @@ export function useCarouselPlayback(
 
     function finishAutoplayAtEnd(api: NonNullable<typeof emblaApi.value>) {
         if (autoplayTimer === null || !isAtEnd(api)) return
-        hasCompletedAutoplay = true
+        autoplayIntent.value = 'completed'
         pauseAutoplay()
     }
 
     function syncAutoplay({ restart = false, notify = true } = {}): boolean {
         const api = emblaApi.value
-        const delay = toValue(options.autoplayDelay) ?? DEFAULT_AUTOPLAY_INTERVAL_MS
+        const delay = autoplayDelay.value
         const atEnd = api && emblaRef.value && !isDeactivated && isAtEnd(api)
-        if (atEnd && autoplayTimer !== null) hasCompletedAutoplay = true
+        if (atEnd && autoplayTimer !== null) autoplayIntent.value = 'completed'
         if (
-            !getWindow() || !api || !emblaRef.value || !toValue(options.autoplay)
-            || !hasPages.value || atEnd || hasCompletedAutoplay
-            || isManuallyStopped || isDeactivated || isViewportHidden()
-            || toValue(options.autoplayPaused) || prefersReducedMotion.value
-            || !isCarouselInterval(delay)
+            !getWindow() || !api || !emblaRef.value || !autoplayAvailable.value
+            || atEnd || autoplayIntent.value !== 'enabled'
+            || isDeactivated || isViewportHidden() || toValue(options.autoplayPaused)
         ) {
             if (stopAutoplayTimer() && notify) options.onAutoplayChange?.(false)
             return false
@@ -171,13 +181,12 @@ export function useCarouselPlayback(
     }
 
     function startAutoplay(): boolean {
-        isManuallyStopped = false
-        hasCompletedAutoplay = false
+        autoplayIntent.value = 'enabled'
         return syncAutoplay({ restart: true, notify: false })
     }
 
     function stopAutoplay() {
-        isManuallyStopped = true
+        autoplayIntent.value = 'stopped'
         stopAutoplayTimer()
     }
 
@@ -203,7 +212,7 @@ export function useCarouselPlayback(
         api.on('init', onInit)
         api.on('select', onSelect)
         api.on('reInit', onReInit)
-        hasCompletedAutoplay = false
+        resetCompletion()
         onInit()
         syncAutoplay({ restart: true })
     }
@@ -231,8 +240,7 @@ export function useCarouselPlayback(
     }, { immediate: true, flush: 'post' })
 
     watch(() => toValue(options.autoplay), (enabled) => {
-        isManuallyStopped = false
-        hasCompletedAutoplay = false
+        autoplayIntent.value = 'enabled'
         if (enabled) {
             syncAutoplay()
         } else {
@@ -246,13 +254,13 @@ export function useCarouselPlayback(
     watch(() => toValue(options.loop), (loop) => {
         const previousTimer = autoplayTimer
         emblaApi.value?.reInit({ loop: loop ?? false })
-        hasCompletedAutoplay = false
+        resetCompletion()
         syncAutoplay({ restart: autoplayTimer === previousTimer })
     })
 
     watch(() => toValue(options.autoplayDelay), () => {
         if (!toValue(options.autoplay)) return
-        hasCompletedAutoplay = false
+        resetCompletion()
         const wasPlaying = autoplayTimer !== null
         const started = syncAutoplay({ restart: true, notify: false })
         options.onAutoplayDelayChange?.()
@@ -301,5 +309,5 @@ export function useCarouselPlayback(
         startAutoplay,
         stopAutoplay,
     }
-    return { controls, rtl: readonly(rtl) }
+    return { controls, rtl: readonly(rtl), autoplayAction }
 }

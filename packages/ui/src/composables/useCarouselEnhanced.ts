@@ -18,7 +18,7 @@ export function useCarouselState(options: UseCarouselEnhancedOptions) {
     const autoplayProgress = ref(0)
     const cycle = shallowRef<{ start: number, duration: number } | null>(null)
 
-    const { controls, rtl } = useCarouselPlayback(options, (duration) => {
+    const { controls, rtl, autoplayAction } = useCarouselPlayback(options, (duration) => {
         cycle.value = duration === null ? null : { start: performance.now(), duration }
     })
 
@@ -44,6 +44,7 @@ export function useCarouselState(options: UseCarouselEnhancedOptions) {
 
     return {
         rtl,
+        autoplayAction,
         controls: { ...controls, autoplayProgress: readonly(autoplayProgress) },
     }
 }

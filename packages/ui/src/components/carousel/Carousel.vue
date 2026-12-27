@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, onDeactivated, ref, type ComputedRef } from 'vue';
-import { ChevronLeft, ChevronRight } from '@lucide/vue';
+import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from '@lucide/vue';
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils';
 import { canHandleSelectionKey } from '@/lib/selection-keyboard';
 import { resolveFieldName } from '@/lib/field-attributes';
 import { provideCarouselSlides } from './carousel-slides';
+import { useControlFocus } from '@/lib/control-focus';
 import { useActiveItemVisibility } from '@/lib/active-item-visibility';
 import {
     carouselDotButtonClasses, carouselRootVariants, carouselThumbnailVariants, carouselStripVariants,
-    carouselArrowVariants, carouselFractionVariants, carouselFrameClasses, carouselDotStripVariants,
+    carouselPlaybackVariants, carouselArrowVariants, carouselFractionVariants, carouselFrameClasses, carouselDotStripVariants,
 } from './carousel-variants';
 import { dotActiveClasses, dotInactiveClasses, selectedDotClasses } from './carousel-shared';
 import { useLocale } from '@/composables/useLocale';
@@ -39,8 +40,8 @@ const props = withDefaults(defineProps<CarouselProps>(), {
 const prefersReducedMotion = useReducedMotion();
 const root = ref<HTMLElement | null>(null);
 const nameAttrs = computed(() => resolveFieldName(props));
-const isPointerInside = ref(false);
-const hasFocusWithin = ref(false);
+const hoverPaused = ref(false);
+const focusPaused = ref(false);
 const dotScroller = ref<HTMLElement | null>(null);
 const thumbnailStrip = ref<HTMLElement | null>(null);
 
@@ -48,10 +49,10 @@ const shouldPauseOnHover = computed(() =>
     props.autoplayIndicator ? !!props.autoplayIndicator.pauseOnHover : true
 );
 const shouldPauseForInteraction = computed(() =>
-    hasFocusWithin.value || (isPointerInside.value && shouldPauseOnHover.value)
+    focusPaused.value || (hoverPaused.value && shouldPauseOnHover.value)
 );
 
-const { controls, rtl } = useCarouselState({
+const { controls, rtl, autoplayAction } = useCarouselState({
     loop: () => props.loop,
     autoplay: () => props.autoplay,
     autoplayDelay: () => props.autoplayDelay,
@@ -67,7 +68,8 @@ provideCarouselSlides(root, { emblaRef, scrollSnaps });
 
 const rootClass = computed(() =>
     cn(carouselRootVariants({ size: props.size }),
-        props.size !== 'full' && indicator.value === 'fraction' && 'min-h-32', props.class)
+        props.size !== 'full' && indicator.value === 'fraction' && 'min-h-32',
+        props.size !== 'full' && autoplayAction.value && 'min-h-36', props.class)
 );
 
 const thumbnailClasses = computed(() =>
@@ -94,6 +96,11 @@ const thumbnailContainerClasses = computed(() => cn(carouselStripVariants({
     first: thumbnailsFirst.value,
 })))
 const thumbnailGapStyle = computed(() => ({ gap: `${props.thumbnails?.gap ?? DEFAULT_THUMBNAIL_GAP_PX}px` }))
+
+useControlFocus(root, group => () =>
+    (thumbnailStrip.value ?? dotScroller.value)?.querySelector<HTMLButtonElement>('button[aria-current="true"]:enabled')
+    ?? group
+)
 
 function activeNavigationItem(strip: HTMLElement) {
     return strip.querySelector(':focus-visible') ?? strip.querySelector('[aria-current="true"]')
@@ -156,17 +163,32 @@ const viewportClass = computed(() => cn(
     'col-span-full row-start-2 h-full min-h-0 min-w-0 overflow-hidden border-brutal',
     hasTopRow.value && 'border-t-3',
     (showNavigationArrows.value || showDotButtons.value || fractionAtBottom.value
+        || (autoplayAction.value && !hasTopRow.value)
         || (indicator.value === 'dots' && !hasTopRow.value)) && 'border-b-3',
 ))
+const playback = computed(() => {
+    switch (autoplayAction.value) {
+        case 'pause': return { label: t('carousel.pauseAutoplay'), icon: Pause }
+        case 'resume': return { label: t('carousel.resumeAutoplay'), icon: Play }
+        case 'restart': return { label: t('carousel.restartAutoplay'), icon: RotateCcw }
+        default: return undefined
+    }
+})
+const playbackClasses = computed(() => cn(carouselPlaybackVariants({
+    top: hasTopRow.value,
+    withFraction: fractionAtBottom.value,
+    alone: !showNavigationArrows.value && !showDotButtons.value && !fractionAtBottom.value && indicator.value !== 'dots',
+})))
 const dotStripClasses = carouselDotStripVariants({ interactive: true, top: false })
 const dotIndicatorClasses = computed(() =>
-    cn(carouselDotStripVariants({ interactive: false, top: hasTopRow.value }))
+    cn(carouselDotStripVariants({ interactive: false, top: hasTopRow.value, playback: !!autoplayAction.value }))
 )
 const prevButtonClasses = carouselArrowVariants({ direction: 'prev' })
 const nextButtonClasses = carouselArrowVariants({ direction: 'next' })
 const fractionClasses = computed(() => cn(carouselFractionVariants({
     bottom: fractionAtBottom.value,
     withDots: showDotButtons.value,
+    playback: !!autoplayAction.value,
 })))
 
 const keyboardEntry = computed(() => hasPages.value && !showNavigationArrows.value && !showDotButtons.value && !props.thumbnails?.show)
@@ -198,27 +220,42 @@ function startAutoplay() {
     startCarouselAutoplay();
 }
 
-function handleMouseEnter() {
-    isPointerInside.value = true;
+function togglePlayback() {
+    if (autoplayAction.value === 'pause') {
+        stopAutoplay()
+        return
+    }
+    if (autoplayAction.value === 'restart') scrollTo(0)
+    // 显式播放从当前操作开始生效，后续移入内容或转移焦点再暂停。
+    focusPaused.value = false
+    hoverPaused.value = false
+    startCarouselAutoplay()
 }
 
-function handleMouseLeave() {
-    isPointerInside.value = false;
+function handlePointerEnter(event: PointerEvent) {
+    if (event.pointerType !== 'touch') hoverPaused.value = true
+}
+
+function handlePlaybackLeave(event: PointerEvent) {
+    const view = root.value?.ownerDocument.defaultView
+    if (view && event.relatedTarget instanceof view.Node && root.value?.contains(event.relatedTarget)) {
+        handlePointerEnter(event)
+    }
 }
 
 function handleFocusIn() {
-    hasFocusWithin.value = true;
+    focusPaused.value = true;
 }
 
 function handleFocusOut(event: FocusEvent) {
     const ownerWindow = root.value?.ownerDocument.defaultView;
     if (ownerWindow && event.relatedTarget instanceof ownerWindow.Node && root.value?.contains(event.relatedTarget)) return;
-    hasFocusWithin.value = false;
+    focusPaused.value = false;
 }
 
 onDeactivated(() => {
-    isPointerInside.value = false;
-    hasFocusWithin.value = false;
+    hoverPaused.value = false;
+    focusPaused.value = false;
 });
 
 const exposedSelectedIndex: ComputedRef<number> = computed(() => selectedIndex.value);
@@ -245,10 +282,12 @@ defineExpose({
         :class="wrapperClass"
         :style="parallaxStyle"
         @keydown="handleKeydown"
+        @pointerenter="handlePointerEnter"
+        @pointerleave="hoverPaused = false"
         @focusin="handleFocusIn"
         @focusout="handleFocusOut"
     >
-        <div :class="carouselFrameClass" @mouseenter="handleMouseEnter" @mouseleave="handleMouseLeave">
+        <div :class="carouselFrameClass">
             <div
                 v-if="indicator === 'progress'"
                 aria-hidden="true"
@@ -262,6 +301,20 @@ defineExpose({
                     />
                 </div>
             </div>
+
+            <Button
+                v-if="playback"
+                type="button"
+                variant="primary"
+                size="icon"
+                :class="playbackClasses"
+                :aria-label="playback.label"
+                :title="playback.label"
+                @click="togglePlayback"
+                @pointerleave="handlePlaybackLeave"
+            >
+                <component :is="playback.icon" class="pointer-events-none size-5" aria-hidden="true" />
+            </Button>
 
             <div ref="emblaRef" :class="viewportClass">
                 <div class="flex h-full">

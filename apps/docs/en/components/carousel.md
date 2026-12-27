@@ -210,7 +210,9 @@ import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
 
 ## Accessibility
 
-- Arrows and page dots sit in a separate bar below the slide. Height presets include this bar. With a fraction indicator, the frame is at least `8rem` tall except in `full` mode.
+- Arrows and page dots sit below the slide. Height presets include navigation. Except in `full` mode, the frame is at least `9rem` tall with a playback button and `8rem` with a fraction alone.
+- When autoplay is available, pause or resume with the playback button. At the last slide, use the same button to restart from the beginning. A manual pause persists when you move focus, move the pointer away or switch tabs.
+- If a focused navigation or playback button disappears or becomes disabled, focus moves to the current dot, current thumbnail or carousel itself.
 - Navigation arrows and dots have accessible names. The current dot has `aria-current="true"`. When the dots overflow, the row scrolls horizontally to keep the current dot in view.
 - Use `aria-label` or `aria-labelledby` to name the carousel and its slides. A slide defaults to its position in the set, even if several slides fit in the frame.
 - Slides with less than 1% visible leave the Tab order and the accessibility tree. Setting `:aria-hidden="true"` also disables interaction within that slide.
@@ -220,7 +222,7 @@ import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
   - Enabling reduced motion immediately settles the current transition. Arrows, dots, thumbnails and public navigation methods move directly to the requested slide.
   - When motion is allowed again, the next slide change uses the original transition duration. If autoplay is enabled and ready to run, the current slide gets a full interval.
 
-The hover-to-pause / leave-to-resume interaction logic is preserved in motion degradation mode, but since autoplay is already stopped, the hover behavior has no additional side effects.
+Keyboard focus inside the carousel pauses autoplay. Hover also pauses playback by default when there is no indicator. With an indicator, enable `autoplayIndicator.pauseOnHover` to pause on hover. After focus and hover leave, the current slide gets a full interval. Choosing Resume or Restart takes effect immediately. Moving focus to another control or the pointer into the content applies the pause settings again.
 
 ### Enhanced Feature Notes
 
@@ -228,7 +230,6 @@ The hover-to-pause / leave-to-resume interaction logic is preserved in motion de
 - The `left` and `right` options for `thumbnails.position` refer to the physical sides of the frame. The strip matches the frame height and moves below it when the container is narrower than `16rem`. Bottom thumbnails scroll horizontally in one row. The strip keeps the current thumbnail in view as slides change or the frame resizes, giving keyboard focus priority.
 - **Navigation deduplication**: When thumbnails are shown, the default bottom dot navigation is automatically hidden (`showDots` and `thumbnails.show` are mutually exclusive) to avoid duplicate navigation
 - **Autoplay indicators**: Progress bar / fraction / dots are decorative visual elements (`<div>`), non-interactive and do not steal focus
-- **Autoplay pause**: Keyboard focus within the carousel pauses autoplay and resumes it after focus leaves only if it was running before and has not been manually stopped. Pointer hover follows `autoplayIndicator.pauseOnHover`; it defaults to pausing when no autoplay indicator is configured. When hover pause is enabled, autoplay stays paused while either focus or hover remains inside
 - **Parallax animation**: Driven by CSS variables, inherits `useCarousel`'s `prefers-reduced-motion` handling — parallax scale and opacity transitions are also disabled when reduced motion is enabled
 
 ## FAQ

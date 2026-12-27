@@ -403,6 +403,67 @@ describe('Carousel autoplay interaction pause', () => {
         return wrapper
     }
 
+    it('暂停保留用户意图，显式继续后重新进入画面才暂停', async () => {
+        vi.useFakeTimers()
+        const wrapper = await mountAutoplayCarousel()
+        const control = wrapper.get('button[aria-label="Pause autoplay"]')
+        const frame = wrapper.element
+        try {
+            frame.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
+            await control.trigger('focusin')
+            await control.trigger('click')
+            expect(control.attributes('aria-label')).toBe('Resume autoplay')
+            frame.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
+            await control.trigger('focusout', { relatedTarget: document.body })
+            await wrapper.setProps({ autoplayDelay: PAUSE_OBSERVATION_WINDOW, loop: false })
+            await vi.advanceTimersByTimeAsync(PAUSE_OBSERVATION_WINDOW)
+            expect(mockCarouselState.scrollNext).not.toHaveBeenCalled()
+            frame.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
+            await control.trigger('focusin')
+            await control.trigger('click')
+            expect(control.attributes('aria-label')).toBe('Pause autoplay')
+            await vi.advanceTimersByTimeAsync(PAUSE_OBSERVATION_WINDOW)
+            expect(mockCarouselState.scrollNext).toHaveBeenCalledOnce()
+            await control.trigger('pointerleave', { pointerType: 'mouse', relatedTarget: wrapper.get('.slide-control').element })
+            await vi.advanceTimersByTimeAsync(PAUSE_OBSERVATION_WINDOW)
+            expect(mockCarouselState.scrollNext).toHaveBeenCalledOnce()
+            frame.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
+            frame.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }))
+            await vi.advanceTimersByTimeAsync(PAUSE_OBSERVATION_WINDOW)
+            expect(mockCarouselState.scrollNext).toHaveBeenCalledTimes(2)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('自动播放到达末页后支持从头播放，关闭或间隔越界时隐藏操作', async () => {
+        vi.useFakeTimers()
+        const wrapper = await mountAutoplayCarousel()
+        try {
+            mockCarouselState.canScrollNext = false
+            mockCarouselState.selectedIndex = 2
+            mockCarouselState.onSelect?.()
+            await nextTick()
+            mockCarouselState.scrollTo.mockImplementation(index => {
+                mockCarouselState.canScrollNext = true
+                mockCarouselState.selectedIndex = index
+                mockCarouselState.onSelect?.()
+            })
+            const control = wrapper.get('button[aria-label="Restart autoplay"]')
+            await control.trigger('click')
+            expect(mockCarouselState.scrollTo).toHaveBeenCalledWith(0, false)
+            expect(control.attributes('aria-label')).toBe('Pause autoplay')
+            await vi.advanceTimersByTimeAsync(AUTOPLAY_DELAY)
+            expect(mockCarouselState.scrollNext).toHaveBeenCalledOnce()
+            await wrapper.setProps({ autoplayDelay: 0 })
+            expect(wrapper.find('button[title]').exists()).toBe(false)
+            await wrapper.setProps({ autoplayDelay: AUTOPLAY_DELAY, autoplay: false })
+            expect(wrapper.find('button[title]').exists()).toBe(false)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('仅进度条需要采样，指示器切换保留本轮翻页时间', async () => {
         vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] })
         const wrapper = await mountAutoplayCarousel({ type: 'fraction' })
@@ -456,7 +517,7 @@ describe('Carousel autoplay interaction pause', () => {
             document.dispatchEvent(new Event('visibilitychange'))
         }
         const wrapper = await mountAutoplayCarousel({ type: 'progress', pauseOnHover: true })
-        const frame = wrapper.element.firstElementChild as HTMLElement
+        const frame = wrapper.element
         const nextButton = wrapper.get('button[aria-label="Next slide"]')
         const progress = wrapper.get('.h-full.bg-brutal-primary')
         const progressStep = AUTOPLAY_DELAY / 2
@@ -466,7 +527,7 @@ describe('Carousel autoplay interaction pause', () => {
             expect(progress.attributes('style')).toContain('width: 50%')
 
             if (first === 'visibility first') setVisibility('hidden')
-            frame.dispatchEvent(new MouseEvent('mouseenter'))
+            frame.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
             await nextButton.trigger('focusin')
             if (first === 'interaction first') setVisibility('hidden')
 
@@ -476,7 +537,7 @@ describe('Carousel autoplay interaction pause', () => {
             expect(progress.attributes('style')).toContain('width: 0%')
 
             if (first === 'interaction first') setVisibility('visible')
-            frame.dispatchEvent(new MouseEvent('mouseleave'))
+            frame.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
             await nextButton.trigger('focusout', { relatedTarget: document.body })
             if (first === 'visibility first') {
                 await vi.advanceTimersByTimeAsync(PAUSE_OBSERVATION_WINDOW)
@@ -525,7 +586,7 @@ describe('Carousel autoplay interaction pause', () => {
     it('keeps autoplay paused until both hover and focus have ended', async () => {
         vi.useFakeTimers()
         const wrapper = await mountAutoplayCarousel()
-        const frame = wrapper.element.firstElementChild as HTMLElement
+        const frame = wrapper.element
         const nextButton = wrapper.get('button[aria-label="Next slide"]')
 
         try {
@@ -533,8 +594,8 @@ describe('Carousel autoplay interaction pause', () => {
             expect(mockCarouselState.scrollNext).toHaveBeenCalledTimes(1)
 
             await nextButton.trigger('focusin')
-            await frame.dispatchEvent(new MouseEvent('mouseenter'))
-            await frame.dispatchEvent(new MouseEvent('mouseleave'))
+            await frame.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
+            await frame.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
             await vi.advanceTimersByTimeAsync(PAUSE_OBSERVATION_WINDOW)
             expect(mockCarouselState.scrollNext).toHaveBeenCalledTimes(1)
 

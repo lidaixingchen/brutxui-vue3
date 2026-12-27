@@ -15,7 +15,7 @@ const content = {
                     ariaLabel: ['为轮播命名，便于区分页面中的多组内容。', 'Names the carousel to distinguish it from other groups on the page.'],
                     ariaLabelledby: ['引用用作名称的元素 ID，优先于 ariaLabel。', 'References the IDs of labeling elements and takes precedence over ariaLabel.'],
                     loop: ['内容足够时首尾循环。轨道无法循环时保留首尾边界。', 'Wraps at both ends when there is enough content. Otherwise, navigation stops at the track boundaries.'],
-                    autoplay: ['有多个可停留位置时自动播放，系统偏好减少动态效果时暂停。', 'Plays automatically when there is more than one scroll position. Reduced motion pauses playback.'],
+                    autoplay: ['有多个可停留位置时提供自动播放和暂停、继续、从头播放按钮。减少动态效果时暂停并隐藏播放按钮。', 'Enables autoplay and a pause, resume or restart button when the carousel has multiple positions. Reduced motion pauses autoplay and hides the button.'],
                     autoplayDelay: [
                         '自动切换幻灯片的间隔，单位为毫秒。仅大于 0 且不超过 2,147,483,647 的有限值允许自动播放。',
                         'The interval between automatic slide changes, in milliseconds. Autoplay requires a finite value greater than 0 and at most 2,147,483,647.',

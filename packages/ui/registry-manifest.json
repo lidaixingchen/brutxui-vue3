@@ -283,6 +283,7 @@
     "lib": [
       "active-item-visibility.ts",
       "brutal-interaction-variants.ts",
+      "control-focus.ts",
       "defaults.ts",
       "env.ts",
       "field-attributes.ts",

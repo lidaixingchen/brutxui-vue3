@@ -337,3 +337,67 @@ it.each([
         wrapper.unmount()
     }
 })
+
+it.each(['top', 'bottom'] as const)('播放控制与 %s 页码共享窄栏时完整保留当前页点', async position => {
+    const compactWidth = 96
+    const wrapper = mountIndicators('fraction', position, compactWidth)
+    try {
+        const control = page.getByRole('button', { name: 'Pause autoplay' })
+        await expect.element(control).toBeVisible()
+        const dot = page.getByRole('button', { name: 'Go to slide 1', exact: true }).element()
+        const strip = dot.parentElement!.getBoundingClientRect()
+        const rect = dot.getBoundingClientRect()
+        expect(rect.left).toBeGreaterThanOrEqual(strip.left)
+        expect(rect.right).toBeLessThanOrEqual(strip.right)
+        const button = control.element().getBoundingClientRect()
+        expect(document.elementFromPoint(button.x + button.width / 2, button.y + button.height / 2)).toBe(control.element())
+        await control.click()
+        await expect.element(page.getByRole('button', { name: 'Resume autoplay' })).toBeVisible()
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('播放和翻页按钮退出时保留键盘位置，尊重外部主动聚焦', async () => {
+    const autoplay = ref(true)
+    const dots = ref(true)
+    const count = ref(2)
+    const carousel = ref<InstanceType<typeof Carousel>>()
+    const wrapper = mount({
+        setup() {
+            provideLocale(en)
+            return () => h('div', [
+                h(Carousel, { ref: carousel, size: 'sm', autoplay: autoplay.value, showDots: dots.value, ariaLabel: 'Posters' }, {
+                    default: () => Array.from({ length: count.value }, (_, index) =>
+                        h(CarouselItem, { key: index }, () => String(index + 1))),
+                }),
+                h('a', { href: '#end' }, 'After'),
+            ])
+        },
+    })
+    try {
+        const play = page.getByRole('button', { name: 'Pause autoplay' })
+        const next = page.getByRole('button', { name: 'Next slide' })
+        const first = page.getByRole('button', { name: 'Go to slide 1' })
+        const last = page.getByRole('button', { name: 'Go to slide 2' })
+        const outside = page.getByRole('link', { name: 'After' })
+        await expect.element(play).toBeVisible()
+        ;(play.element() as HTMLElement).focus()
+        autoplay.value = false
+        await expect.element(first).toHaveFocus()
+        ;(next.element() as HTMLElement).focus()
+        await userEvent.keyboard('{Enter}')
+        await expect.element(last).toHaveFocus()
+        dots.value = false
+        await expect.element(page.getByRole('group', { name: 'Posters' })).toHaveFocus()
+        carousel.value!.scrollTo(0)
+        await expect.element(next).toBeEnabled()
+        ;(next.element() as HTMLElement).focus()
+        count.value = 1
+        ;(outside.element() as HTMLElement).focus()
+        await expect.element(next).not.toBeInTheDocument()
+        await expect.element(outside).toHaveFocus()
+    } finally {
+        wrapper.unmount()
+    }
+})
