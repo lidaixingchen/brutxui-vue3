@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onDeactivated, ref, type ComputedRef } from 'vue';
+import { panelContainerSize, queryContainerGrid } from '@/lib/container-classes';
 import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from '@lucide/vue';
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils';
 import { canHandleSelectionKey } from '@/lib/selection-keyboard';
@@ -117,18 +118,25 @@ useActiveItemVisibility(
     [selectedIndex, scrollSnaps, rtl, sideThumbnails, thumbnailGapStyle, () => props.thumbnails?.size],
 )
 
-const wrapperLayout = computed(() => {
-    if (!props.thumbnails?.show) return cn('grid grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)]', rootClass.value)
-    if (!sideThumbnails.value) return cn('flex min-w-0 flex-col gap-2', props.size === 'full' && 'h-full')
+const wrapperClass = computed(() => cn(
+    FOCUS_RING_CLASSES,
+    queryContainerGrid,
+    props.thumbnails?.show
+        ? props.size === 'full' && 'h-full grid-rows-1'
+        : ['grid-rows-1', rootClass.value],
+))
+
+const galleryClass = computed(() => {
+    if (!props.thumbnails?.show) return 'contents'
+    if (!sideThumbnails.value) return cn('flex min-h-0 min-w-0 flex-col gap-2', props.size === 'full' && 'h-full')
     // 侧栏只占主画面所在的网格行。窄栏把缩略图移到下一行，保留画面宽度。
     return cn(
-        '@container/gallery [contain-intrinsic-inline-size:var(--container-sm)] grid min-w-0 gap-2',
+        panelContainerSize,
+        '@container/gallery grid min-h-0 min-w-0 gap-2',
         props.size === 'full' && 'h-full grid-rows-[minmax(0,1fr)]',
         thumbnailsFirst.value ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)_auto]',
     )
 })
-
-const wrapperClass = computed(() => cn(FOCUS_RING_CLASSES, wrapperLayout.value))
 
 const carouselFrameClass = computed(() => cn(
     carouselFrameClasses,
@@ -307,131 +315,133 @@ defineExpose({
         @focusin="handleFocusIn"
         @focusout="handleFocusOut"
     >
-        <div :class="carouselFrameClass">
-            <div
-                v-if="indicator === 'progress'"
-                aria-hidden="true"
-                v-bind="{ 'data-slot': 'carousel-progress' }"
-                :class="progressClasses"
-            >
-                <div class="h-1 forced-colors:bg-[Canvas]">
-                    <div
-                        class="h-full bg-brutal-primary forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight]"
-                        :style="{ width: `${autoplayProgress}%` }"
-                    />
-                </div>
-            </div>
-
-            <Button
-                v-if="playback"
-                type="button"
-                variant="primary"
-                size="icon"
-                :class="playbackClasses"
-                :aria-label="playback.label"
-                :title="playback.label"
-                @click="togglePlayback"
-                @pointerleave="handlePlaybackLeave"
-            >
-                <component :is="playback.icon" class="pointer-events-none size-5" aria-hidden="true" />
-            </Button>
-
-            <div ref="emblaRef" :class="viewportClass">
-                <div class="flex h-full touch-pan-y touch-pinch-zoom">
-                    <slot />
-                </div>
-            </div>
-
-            <Button
-                v-if="showNavigationArrows"
-                type="button"
-                variant="default"
-                size="icon"
-                :class="prevButtonClasses"
-                :disabled="!canScrollPrev"
-                :aria-label="t('carousel.previousSlide')"
-                @click="scrollPrev"
-            >
-                <component :is="rtl ? ChevronRight : ChevronLeft" class="pointer-events-none size-5" aria-hidden="true" />
-            </Button>
-
-            <Button
-                v-if="showNavigationArrows"
-                type="button"
-                variant="default"
-                size="icon"
-                :class="nextButtonClasses"
-                :disabled="!canScrollNext"
-                :aria-label="t('carousel.nextSlide')"
-                @click="scrollNext"
-            >
-                <component :is="rtl ? ChevronLeft : ChevronRight" class="pointer-events-none size-5" aria-hidden="true" />
-            </Button>
-
-            <div
-                v-if="showDotButtons"
-                ref="dotScroller"
-                :class="dotStripClasses"
-            >
-                <button
-                    v-for="(_, i) in scrollSnaps"
-                    :key="i"
-                    type="button"
-                    :aria-label="t('carousel.goToSlide', { index: i + 1 })"
-                    :aria-current="i === selectedIndex ? 'true' : undefined"
-                    :class="carouselDotButtonClasses"
-                    @click="scrollTo(i)"
-                >
-                    <span
-                        aria-hidden="true"
-                        class="pointer-events-none motion-reduce:transition-none group-hover/carousel-dot:opacity-75 group-active/carousel-dot:opacity-90"
-                        :class="i === selectedIndex ? dotActiveClasses : dotInactiveClasses"
-                    />
-                </button>
-            </div>
-
-            <div v-if="indicator === 'fraction'" aria-hidden="true" :class="fractionClasses">
-                <bdi dir="ltr">{{ selectedIndex + 1 }} / {{ scrollSnaps.length }}</bdi>
-            </div>
-
-            <div
-                v-if="indicator === 'dots'"
-                ref="dotScroller"
-                v-bind="{ 'data-slot': 'carousel-indicator' }"
-                aria-hidden="true"
-                :class="dotIndicatorClasses"
-            >
+        <div :class="galleryClass">
+            <div :class="carouselFrameClass">
                 <div
-                    v-for="(_, i) in scrollSnaps"
-                    :key="i"
-                    :aria-current="i === selectedIndex ? 'true' : undefined"
-                    class="size-(--dot-size) shrink-0 border-3 border-brutal rounded-brutal transition-all duration-300 motion-reduce:transition-none"
-                    :class="i === selectedIndex ? selectedDotClasses : 'bg-brutal-bg'"
-                />
-            </div>
-        </div>
-
-        <div
-            v-if="thumbnails?.show && hasPages"
-            ref="thumbnailStrip"
-            :class="thumbnailContainerClasses"
-            :style="thumbnailGapStyle"
-        >
-            <slot name="thumbnail" :index="selectedIndex" :scroll-to="scrollTo">
-                <button
-                    v-for="(_, i) in scrollSnaps"
-                    :key="i"
-                    type="button"
-                    :class="i === selectedIndex && thumbnails?.highlightCurrent !== false ? thumbnailActiveClasses : thumbnailClasses"
-                    :aria-label="t('carousel.goToSlide', { index: i + 1 })"
-                    :aria-current="i === selectedIndex ? 'true' : undefined"
-                    @click="scrollTo(i)"
+                    v-if="indicator === 'progress'"
+                    aria-hidden="true"
+                    v-bind="{ 'data-slot': 'carousel-progress' }"
+                    :class="progressClasses"
                 >
-                    <div class="w-full h-full overflow-hidden rounded-[inherit] bg-brutal-muted flex items-center justify-center text-xs font-bold">
-                        {{ i + 1 }}
+                    <div class="h-1 forced-colors:bg-[Canvas]">
+                        <div
+                            class="h-full bg-brutal-primary forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight]"
+                            :style="{ width: `${autoplayProgress}%` }"
+                        />
                     </div>
-                </button>
-            </slot>
+                </div>
+
+                <Button
+                    v-if="playback"
+                    type="button"
+                    variant="primary"
+                    size="icon"
+                    :class="playbackClasses"
+                    :aria-label="playback.label"
+                    :title="playback.label"
+                    @click="togglePlayback"
+                    @pointerleave="handlePlaybackLeave"
+                >
+                    <component :is="playback.icon" class="pointer-events-none size-5" aria-hidden="true" />
+                </Button>
+
+                <div ref="emblaRef" :class="viewportClass">
+                    <div class="flex h-full touch-pan-y touch-pinch-zoom">
+                        <slot />
+                    </div>
+                </div>
+
+                <Button
+                    v-if="showNavigationArrows"
+                    type="button"
+                    variant="default"
+                    size="icon"
+                    :class="prevButtonClasses"
+                    :disabled="!canScrollPrev"
+                    :aria-label="t('carousel.previousSlide')"
+                    @click="scrollPrev"
+                >
+                    <component :is="rtl ? ChevronRight : ChevronLeft" class="pointer-events-none size-5" aria-hidden="true" />
+                </Button>
+
+                <Button
+                    v-if="showNavigationArrows"
+                    type="button"
+                    variant="default"
+                    size="icon"
+                    :class="nextButtonClasses"
+                    :disabled="!canScrollNext"
+                    :aria-label="t('carousel.nextSlide')"
+                    @click="scrollNext"
+                >
+                    <component :is="rtl ? ChevronLeft : ChevronRight" class="pointer-events-none size-5" aria-hidden="true" />
+                </Button>
+
+                <div
+                    v-if="showDotButtons"
+                    ref="dotScroller"
+                    :class="dotStripClasses"
+                >
+                    <button
+                        v-for="(_, i) in scrollSnaps"
+                        :key="i"
+                        type="button"
+                        :aria-label="t('carousel.goToSlide', { index: i + 1 })"
+                        :aria-current="i === selectedIndex ? 'true' : undefined"
+                        :class="carouselDotButtonClasses"
+                        @click="scrollTo(i)"
+                    >
+                        <span
+                            aria-hidden="true"
+                            class="pointer-events-none motion-reduce:transition-none group-hover/carousel-dot:opacity-75 group-active/carousel-dot:opacity-90"
+                            :class="i === selectedIndex ? dotActiveClasses : dotInactiveClasses"
+                        />
+                    </button>
+                </div>
+
+                <div v-if="indicator === 'fraction'" aria-hidden="true" :class="fractionClasses">
+                    <bdi dir="ltr">{{ selectedIndex + 1 }} / {{ scrollSnaps.length }}</bdi>
+                </div>
+
+                <div
+                    v-if="indicator === 'dots'"
+                    ref="dotScroller"
+                    v-bind="{ 'data-slot': 'carousel-indicator' }"
+                    aria-hidden="true"
+                    :class="dotIndicatorClasses"
+                >
+                    <div
+                        v-for="(_, i) in scrollSnaps"
+                        :key="i"
+                        :aria-current="i === selectedIndex ? 'true' : undefined"
+                        class="size-(--dot-size) shrink-0 border-3 border-brutal rounded-brutal transition-all duration-300 motion-reduce:transition-none"
+                        :class="i === selectedIndex ? selectedDotClasses : 'bg-brutal-bg'"
+                    />
+                </div>
+            </div>
+
+            <div
+                v-if="thumbnails?.show && hasPages"
+                ref="thumbnailStrip"
+                :class="thumbnailContainerClasses"
+                :style="thumbnailGapStyle"
+            >
+                <slot name="thumbnail" :index="selectedIndex" :scroll-to="scrollTo">
+                    <button
+                        v-for="(_, i) in scrollSnaps"
+                        :key="i"
+                        type="button"
+                        :class="i === selectedIndex && thumbnails?.highlightCurrent !== false ? thumbnailActiveClasses : thumbnailClasses"
+                        :aria-label="t('carousel.goToSlide', { index: i + 1 })"
+                        :aria-current="i === selectedIndex ? 'true' : undefined"
+                        @click="scrollTo(i)"
+                    >
+                        <div class="w-full h-full overflow-hidden rounded-[inherit] bg-brutal-muted flex items-center justify-center text-xs font-bold">
+                            {{ i + 1 }}
+                        </div>
+                    </button>
+                </slot>
+            </div>
         </div>
     </div>
 </template>

@@ -1,4 +1,5 @@
 import { cva } from 'class-variance-authority';
+import { panelContainerSize } from '@/lib/container-classes';
 import { FOCUS_RING_CLASSES } from '@/lib/utils';
 import { brutalHoverLiftSmNoX, brutalPress, brutalVerticalPressTarget } from '@/lib/brutal-interaction-variants';
 
@@ -34,7 +35,8 @@ export const carouselDotButtonClasses = [
 
 // 内容单独占一行，高度由内容或预设决定。底栏两端留给翻页按钮，中间的页点可以滚动。
 export const carouselFrameClasses = [
-    '@container/carousel [contain-intrinsic-inline-size:var(--container-sm)] relative grid',
+    panelContainerSize,
+    '@container/carousel relative grid',
     'grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] grid-rows-[auto_minmax(0,1fr)_auto] items-center',
     'bg-brutal-bg text-brutal-fg',
 ]

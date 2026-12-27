@@ -287,6 +287,7 @@
     "lib": [
       "active-item-visibility.ts",
       "brutal-interaction-variants.ts",
+      "container-classes.ts",
       "control-focus.ts",
       "defaults.ts",
       "env.ts",

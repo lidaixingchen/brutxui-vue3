@@ -32,6 +32,16 @@ function mountGallery(position: 'left' | 'right' | 'bottom', size: 'full' | 'sm'
     return view.element as HTMLElement
 }
 
+it.each(['left', 'right', 'bottom'] as const)('缩略图在 %s 时按内容定宽的父级随栏宽收缩', async position => {
+    const panel = mountGallery(position)
+    panel.style.width = 'fit-content'
+    const host = panel.parentElement!
+    host.style.width = `${FRAME_WIDTH}px`
+    await expect.element(page.getByRole('button', { name: 'Go to slide 1', exact: true })).toHaveAttribute('aria-current', 'true')
+    expect(panel.offsetWidth).toBe(FRAME_WIDTH)
+    expect(panel.scrollWidth).toBe(panel.clientWidth)
+})
+
 it.each(['left', 'right'] as const)('缩略图在 %s 一侧随画面等高，切换文字方向时保留位置', async position => {
     const panel = mountGallery(position)
     const first = page.getByRole('button', { name: 'Go to slide 1', exact: true })
