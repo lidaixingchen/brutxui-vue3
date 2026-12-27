@@ -1,16 +1,38 @@
 import { mount } from '@vue/test-utils'
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { ref } from 'vue'
 import Card3D from './Card3D.vue'
 
+const reduced = ref(false)
+const FRAME_WIDTH = 240
+const FRAME_HEIGHT = 160
+const MAX_TILT = 16
+const EDGE = { clientX: FRAME_WIDTH, clientY: 0 }
+
 vi.mock('../../composables/useReducedMotion', () => ({
-    useReducedMotion: () => ref(false)
+    useReducedMotion: () => reduced,
 }))
+
+afterEach(() => { reduced.value = false })
+
+function mountTiltingCard() {
+    const wrapper = mount(Card3D, { props: { maxRotation: MAX_TILT } })
+    const frame = wrapper.get<HTMLElement>('[role="group"]')
+    const surface = wrapper.get<HTMLElement>('[role="group"] > div:first-child')
+    vi.spyOn(frame.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, FRAME_WIDTH, FRAME_HEIGHT))
+    const point = async (type = 'pointermove', init: PointerEventInit = {}) => {
+        frame.element.dispatchEvent(createPointerEvent(type, { ...EDGE, ...init }))
+        await wrapper.vm.$nextTick()
+    }
+    return { wrapper, point, transform: () => surface.element.style.transform }
+}
 
 function createPointerEvent(type: string, props: PointerEventInit = {}): PointerEvent {
     return new PointerEvent(type, {
         bubbles: true,
         cancelable: true,
+        isPrimary: true,
+        pointerType: 'mouse',
         ...props,
     })
 }
@@ -38,46 +60,44 @@ describe('Card3D', () => {
         expect(wrapper.classes()).toContain('custom-class')
     })
 
-    it('resets rotation on pointer leave', async () => {
-        const wrapper = mount(Card3D)
-        const card = wrapper.find('[role="group"] > div:first-child')
-
-        card.element.dispatchEvent(createPointerEvent('pointermove', { clientX: 100, clientY: 100 }))
-        await wrapper.vm.$nextTick()
-
-        card.element.dispatchEvent(createPointerEvent('pointerleave'))
-        await wrapper.vm.$nextTick()
-
-        const style = card.attributes('style') || ''
-        expect(style).toContain('rotateX(0deg)')
-        expect(style).toContain('rotateY(0deg)')
+    it.each(['pointerleave', 'pointercancel'])('到达边缘时使用完整角度，%s 后恢复原位', async event => {
+        const { point, transform } = mountTiltingCard()
+        await point()
+        const first = transform()
+        expect(first).toContain(`rotateX(${MAX_TILT}deg) rotateY(${MAX_TILT}deg)`)
+        await point()
+        expect(transform()).toBe(first)
+        await point(event)
+        expect(transform()).toContain('rotateX(0deg) rotateY(0deg) scale(1)')
     })
 
-    it('disables 3D effect when disabled prop is true', async () => {
-        const wrapper = mount(Card3D, {
-            props: { disabled: true },
-        })
-        const card = wrapper.find('[role="group"] > div:first-child')
-
-        card.element.dispatchEvent(createPointerEvent('pointermove', { clientX: 100, clientY: 100 }))
-        await wrapper.vm.$nextTick()
-
-        const style = card.attributes('style') || ''
-        expect(style).toBe('')
+    it('限制越过边缘的坐标，悬停期间应用新的偏转角度', async () => {
+        const { point, transform, wrapper } = mountTiltingCard()
+        await point('pointermove', { clientX: -FRAME_WIDTH, clientY: FRAME_HEIGHT })
+        expect(transform()).toContain(`rotateX(-${MAX_TILT}deg) rotateY(-${MAX_TILT}deg)`)
+        const limit = MAX_TILT / 2
+        await wrapper.setProps({ maxRotation: limit })
+        expect(transform()).toContain(`rotateX(-${limit}deg) rotateY(-${limit}deg)`)
     })
 
-    it('respects prefers-reduced-motion', async () => {
-        const wrapper = mount(Card3D, {
-            props: { disabled: true },
-        })
-        const card = wrapper.find('[role="group"] > div:first-child')
+    it('触摸平移与辅助指针保留静止卡面', async () => {
+        const { point, transform } = mountTiltingCard()
+        const initial = transform()
+        await point('pointermove', { pointerType: 'touch' })
+        await point('pointermove', { isPrimary: false })
+        expect(transform()).toBe(initial)
+    })
 
-        card.element.dispatchEvent(createPointerEvent('pointermove', { clientX: 100, clientY: 100 }))
+    it('减少动态效果偏好生效时复位，恢复后再次悬停才偏转', async () => {
+        const { point, transform, wrapper } = mountTiltingCard()
+        await point()
+        expect(transform()).toContain(`rotateX(${MAX_TILT}deg)`)
+        reduced.value = true
+        await point()
+        expect(transform()).toBe('')
+        reduced.value = false
         await wrapper.vm.$nextTick()
-
-        const style = card.attributes('style') || ''
-        expect(style).not.toContain('rotateX')
-        expect(style).not.toContain('rotateY')
+        expect(transform()).toContain('rotateX(0deg) rotateY(0deg)')
     })
 
     it('applies shadow variant classes', () => {
@@ -265,36 +285,15 @@ describe('Card3D clickable', () => {
 })
 
 describe('Card3D hover state reset', () => {
-    it('resets hover state when disabled toggles true while hovering', async () => {
-        const wrapper = mount(Card3D)
-        const card = wrapper.find('[role="group"] > div:first-child')
-
-        vi.spyOn(card.element, 'getBoundingClientRect').mockReturnValue({
-            width: 200,
-            height: 200,
-            left: 0,
-            top: 0,
-            right: 200,
-            bottom: 200,
-            x: 0,
-            y: 0,
-            toJSON: () => ({}),
-        } as DOMRect)
-
-        card.element.dispatchEvent(createPointerEvent('pointermove', { clientX: 100, clientY: 100 }))
-        await wrapper.vm.$nextTick()
-
-        // 悬停过程中禁用 → 重置悬停状态
+    it('禁用后清除指针位置，重新启用时保持居中', async () => {
+        const { wrapper, point, transform } = mountTiltingCard()
+        await point()
+        expect(transform()).toContain(`rotateY(${MAX_TILT}deg)`)
         await wrapper.setProps({ disabled: true })
-        await wrapper.vm.$nextTick()
-
-        // 恢复启用且指针仍停留（不再触发 pointermove）→ 不应残留旧的 transform
+        await point()
+        expect(transform()).toBe('')
         await wrapper.setProps({ disabled: false })
-        await wrapper.vm.$nextTick()
-
-        const style = card.attributes('style') || ''
-        expect(style).toContain('rotateX(0deg)')
-        expect(style).toContain('rotateY(0deg)')
+        expect(transform()).toContain('rotateX(0deg) rotateY(0deg)')
     })
 
     it('applies pointer-events-none to shadow layer', () => {

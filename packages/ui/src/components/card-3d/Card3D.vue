@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
-import { getComputedStyle } from '@/lib/env'
+import { getResizeObserverCtor } from '@/lib/env'
 import { useCardActivation, cardActionClasses } from '@/lib/card-activation'
 import Button from '../button/Button.vue'
 import { useReducedMotion } from '@/composables/useReducedMotion'
 import { useLocale } from '@/composables/useLocale'
-import { card3dVariants, card3dShadowClasses, DEFAULT_CARD3D_OFFSET_PX } from './card-3d-variants'
+import { cardClippingParents, fitCardScale, measureCardFrame, type CardFrame } from './card-3d-projection'
+import { card3dVariants, card3dFrameVariants, card3dShadowClasses } from './card-3d-variants'
 import { CARD_3D_DEFAULT_PERSPECTIVE_PX } from '@/lib/defaults'
 
 type Card3DVariantProps = VariantProps<typeof card3dVariants>
@@ -50,120 +51,84 @@ const { composite, surfaceAttrs, actionAttrs, listeners } = useCardActivation(ca
     activate: event => emit('click', event),
 })
 const cardLabel = computed(() => props.clickable ? { 'aria-label': props.ariaLabel } : {})
-const rx = ref(0)
-const ry = ref(0)
-const isHovered = ref(false)
-
+const frame = ref<HTMLElement | null>(null)
+const pointer = ref<{ x: number; y: number; frame: CardFrame } | null>(null)
+let clippingParents: HTMLElement[] = []
 const prefersReducedMotion = useReducedMotion()
 const { t } = useLocale()
+const motion = computed(() => !props.disabled && !prefersReducedMotion.value)
 
-const CSS_VAR_OFFSET_FALLBACK = DEFAULT_CARD3D_OFFSET_PX
-
-// 从 CSS 变量 --card3d-offset 读取阴影偏移量（变量定义在卡片元素上）
-const readOffsetFromCSSVar = (): number => {
-    if (!cardRef.value) return CSS_VAR_OFFSET_FALLBACK
-    const computed = getComputedStyle(cardRef.value)
-    const val = computed?.getPropertyValue('--card3d-offset').trim()
-    const parsed = val ? parseInt(val, 10) : Number.NaN
-    return Number.isNaN(parsed) ? CSS_VAR_OFFSET_FALLBACK : parsed
+function resetPointer() {
+    pointer.value = null
+    clippingParents = []
 }
 
-// 阴影偏移量（响应式）；显式标注 number，避免 CARD3D_SHADOW_OFFSETS 的 as const 使
-// DEFAULT_CARD3D_OFFSET_PX 收窄为字面量类型，导致运行时读取值无法赋值
-const initialOffset = ref<number>(CSS_VAR_OFFSET_FALLBACK)
-
-// 在挂载后从 CSS 变量读取初始偏移量
-onMounted(() => {
-    initialOffset.value = readOffsetFromCSSVar()
+watch(motion, enabled => {
+    if (!enabled) resetPointer()
 })
 
-// 当 shadow 变体变化时重新读取
-watch(() => props.shadow, () => {
-    nextTick(() => {
-        initialOffset.value = readOffsetFromCSSVar()
+watch(() => !!pointer.value, (active, _, onCleanup) => {
+    const host = frame.value
+    const Observer = getResizeObserverCtor()
+    if (!active || !host || !Observer) return
+    const observer = new Observer(() => {
+        if (!pointer.value) return
+        const rect = host.getBoundingClientRect()
+        if (!rect.width || !rect.height) {
+            resetPointer()
+            return
+        }
+        clippingParents = cardClippingParents(host)
+        pointer.value.frame = measureCardFrame(host, rect, clippingParents)
     })
+    observer.observe(host)
+    observer.observe(host.ownerDocument.documentElement)
+    for (const parent of clippingParents) observer.observe(parent)
+    onCleanup(() => observer.disconnect())
 })
 
-// 动态阴影偏移量
-const sx = ref(0)
-const sy = ref(0)
-
-const CENTER_OFFSET = 0.5
-
-const handlePointerMove = (e: PointerEvent) => {
-    if (props.disabled || prefersReducedMotion.value) return
-    const cardEl = cardRef.value
-    const rect = cardEl?.getBoundingClientRect()
-    if (!cardEl || !rect || rect.width <= 0 || rect.height <= 0) return
-
-    const width = rect.width
-    const height = rect.height
-
-    isHovered.value = true
-    const x = (e.clientX - rect.left) / width - CENTER_OFFSET // [-0.5, 0.5]
-    const y = (e.clientY - rect.top) / height - CENTER_OFFSET // [-0.5, 0.5]
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return
-
-    rx.value = -y * props.maxRotation
-    ry.value = x * props.maxRotation
-
-    // 阴影向反方向位移，加上初始阴影值作为偏移基数
-    sx.value = -x * props.shadowOffset + initialOffset.value
-    sy.value = -y * props.shadowOffset + initialOffset.value
+function positionAt(coordinate: number, start: number, length: number) {
+    const halfLength = length / 2
+    return Math.max(-1, Math.min(1, (coordinate - start - halfLength) / halfLength))
 }
 
-const handlePointerLeave = () => {
-    isHovered.value = false
-    rx.value = 0
-    ry.value = 0
-    sx.value = initialOffset.value
-    sy.value = initialOffset.value
+function handlePointerMove(event: PointerEvent) {
+    if (!motion.value || event.pointerType === 'touch' || !event.isPrimary) return
+    // 外框不参与旋转，连续采样相同位置时基准矩形保持稳定。
+    const host = frame.value
+    if (!host) return
+    const rect = host.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
+    if (!pointer.value) clippingParents = cardClippingParents(host)
+    pointer.value = {
+        frame: measureCardFrame(host, rect, clippingParents),
+        x: positionAt(event.clientX, rect.left, rect.width),
+        y: positionAt(event.clientY, rect.top, rect.height),
+    }
 }
-
-// 初始化时设定阴影位置
-sx.value = initialOffset.value
-sy.value = initialOffset.value
-
-watch(initialOffset, (newVal) => {
-    if (!isHovered.value) {
-        sx.value = newVal
-        sy.value = newVal
-    }
-})
-
-// 悬停过程中 disabled / prefers-reduced-motion 变 true 时统一重置悬停状态：
-// 否则开关恢复且指针仍停留在卡片上（不再触发 pointermove）时，卡片会残留旧的 transform 值
-watch([() => props.disabled, prefersReducedMotion], ([disabled, reduced]) => {
-    if (disabled || reduced) {
-        isHovered.value = false
-        rx.value = 0
-        ry.value = 0
-        sx.value = initialOffset.value
-        sy.value = initialOffset.value
-    }
-})
 
 const cardStyles = computed(() => {
-    if (props.disabled || prefersReducedMotion.value) {
-        return {}
-    }
-    return {
-        transform: isHovered.value
-            ? `perspective(${props.perspective}px) rotateX(${rx.value}deg) rotateY(${ry.value}deg) scale(${props.scale})`
-            : `perspective(${props.perspective}px) rotateX(0deg) rotateY(0deg) scale(1)`,
-    }
+    if (!motion.value) return {}
+    const position = pointer.value
+    const rx = position ? -position.y * props.maxRotation : 0
+    const ry = position ? position.x * props.maxRotation : 0
+    const scale = position
+        ? fitCardScale(position.frame, rx, ry, props.perspective, props.scale, position.x * props.shadowOffset)
+        : 1
+    return { transform: `perspective(${props.perspective}px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${scale})` }
 })
 
 const shadowStyles = computed(() => {
-    if (props.disabled || prefersReducedMotion.value) {
-        return {
-            transform: `translate(${initialOffset.value}px, ${initialOffset.value}px)`,
-        }
-    }
-    return {
-        transform: `translate(${sx.value}px, ${sy.value}px)`,
-    }
+    const position = pointer.value
+    const projection = cardStyles.value.transform ?? ''
+    const x = position
+        ? Math.max(-position.frame.leftSpace, Math.min(-position.x * props.shadowOffset, position.frame.shadowSpace))
+        : 0
+    const y = position ? -position.y * props.shadowOffset : 0
+    return { transform: `translate(${x}px, ${y}px) ${projection}` }
 })
+
+const frameClasses = computed(() => cn(card3dFrameVariants({ shadow: props.shadow })))
 
 const containerClasses = computed(() =>
     cn('relative z-0 inline-block min-w-0 max-w-full w-full', props.class)
@@ -184,29 +149,35 @@ const shadowClasses = computed(() =>
 </script>
 
 <template>
-    <div :class="containerClasses" role="group" :aria-label="t('card3d.ariaLabel')">
+    <div :class="containerClasses">
         <div
-            ref="cardRef"
-            :class="cardClasses"
-            :style="cardStyles"
-            v-bind="surfaceAttrs(cardLabel)"
+            ref="frame"
+            :class="frameClasses"
+            role="group"
+            :aria-label="t('card3d.ariaLabel')"
             @pointermove="handlePointerMove"
-            @pointerleave="handlePointerLeave"
-            @pointercancel="handlePointerLeave"
-            v-on="listeners"
+            @pointerleave="resetPointer"
+            @pointercancel="resetPointer"
         >
-            <Button
-                v-if="composite"
-                data-slot="card-primary-action"
-                type="button"
-                variant="link"
-                :disabled="props.disabled"
-                :class="cardActionClasses"
-                v-bind="actionAttrs(cardLabel)"
-            />
-            <slot />
+            <div
+                ref="cardRef"
+                :class="cardClasses"
+                :style="cardStyles"
+                v-bind="surfaceAttrs(cardLabel)"
+                v-on="listeners"
+            >
+                <Button
+                    v-if="composite"
+                    data-slot="card-primary-action"
+                    type="button"
+                    variant="link"
+                    :disabled="props.disabled"
+                    :class="cardActionClasses"
+                    v-bind="actionAttrs(cardLabel)"
+                />
+                <slot />
+            </div>
+            <div :class="shadowClasses" :style="shadowStyles" aria-hidden="true" />
         </div>
-        <!-- 绝对定位的底色 div 模拟物理阴影 -->
-        <div :class="shadowClasses" :style="shadowStyles" aria-hidden="true" />
     </div>
 </template>

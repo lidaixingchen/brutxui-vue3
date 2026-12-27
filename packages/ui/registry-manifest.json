@@ -230,6 +230,7 @@
   "card-3d": {
     "files": [
       "Card3D.vue",
+      "card-3d-projection.ts",
       "card-3d-variants.ts"
     ],
     "composables": [
