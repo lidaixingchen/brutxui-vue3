@@ -1,10 +1,10 @@
 import { cva } from 'class-variance-authority'
-import { formToggleBorderFeedback, formToggleVariantColors } from '@/lib/form-toggle-base'
+import { formToggleBorderFeedback, formToggleSizeClasses, formToggleVariantColors } from '@/lib/form-toggle-base'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
 export const radioGroupItemVariants = cva(
     [
-        'peer aspect-square flex items-center justify-center',
+        'peer shrink-0 aspect-square flex items-center justify-center',
         'border-3 border-brutal bg-brutal-bg text-brutal-fg',
         'shadow-brutal-sm',
         'transition-colors duration-150 motion-reduce:transition-none',
@@ -21,11 +21,7 @@ export const radioGroupItemVariants = cva(
                 success: formToggleVariantColors.success,
                 danger: formToggleVariantColors.danger,
             },
-            size: {
-                sm: 'h-5 w-5',
-                default: 'h-6 w-6',
-                lg: 'h-7 w-7',
-            },
+            size: formToggleSizeClasses,
         },
         defaultVariants: {
             variant: 'default',

@@ -2,6 +2,13 @@ import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
 export const formToggleBorderFeedback = 'enabled:hover:border-brutal-muted-foreground enabled:active:border-brutal-primary'
 
+// 小号方框保留紧凑外观，外边距为扩展到默认尺寸的点击区预留空间。
+export const formToggleSizeClasses = {
+    sm: 'relative m-0.75 h-5 w-5 before:absolute before:size-6',
+    default: 'h-6 w-6',
+    lg: 'h-7 w-7',
+} as const
+
 export const formToggleBaseClasses = [
     'border-3 border-brutal',
     'transition-colors duration-150 motion-reduce:transition-none',

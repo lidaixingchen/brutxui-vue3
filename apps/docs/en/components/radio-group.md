@@ -122,6 +122,8 @@ const deleteId = useId()
 
 ## Sizes
 
+The small control keeps a compact square. Its clickable area matches the default size. The surrounding space separates adjacent controls.
+
 | Size | Description |
 | --- | --- |
 | `sm` | Small (20 x 20) |
