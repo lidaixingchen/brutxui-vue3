@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount, onBeforeUpdate, onUpdated } from 'vue'
 import { createCanvasElement, getCanvas2DContext, getDevicePixelRatio, getMutationObserverCtor, isClient, getDocument, getComputedStyle } from '@/lib/env'
+import type { TextElementAttributes } from '@/lib/native-element-attributes'
+import { useImageRequest } from '@/lib/image-request'
+import { watermarkRadians, watermarkTileSize, wrapWatermarkLine } from './watermark-layout'
 
 interface WatermarkFont {
     color?: string
@@ -10,7 +13,7 @@ interface WatermarkFont {
     fontFamily?: string
 }
 
-interface WatermarkProps {
+interface WatermarkProps extends /* @vue-ignore */ TextElementAttributes {
     width?: number
     height?: number
     rotate?: number
@@ -24,6 +27,10 @@ interface WatermarkProps {
     seal?: boolean
 }
 
+const DEFAULT_FONT_PX = 14
+const ROOT_FONT_FALLBACK_PX = 16
+const PX_PER_POINT = 4 / 3
+const LIGHT_FONT_WEIGHT = 300
 const DEFAULT_WATERMARK_COLOR = '#000000'
 const DEFAULT_WATERMARK_OPACITY = 0.15
 const THEME_FOREGROUND_TOKEN = '--brutal-fg'
@@ -57,8 +64,11 @@ const watermarkKey = ref<number>(0)
 let observer: MutationObserver | null = null
 let themeObserver: MutationObserver | null = null
 let renderedStyle: ReturnType<typeof resolveTextStyle>
-let renderVersion = 0
-let isUnmounted = false
+const imageRef = ref<HTMLImageElement | null>(null)
+const { imageAttrs, hasError, isLoading } = useImageRequest(imageRef, () => props.image)
+const imageReady = computed(() => !hasError.value && !isLoading.value)
+const textLines = computed(() => Array.isArray(props.content) ? props.content : [props.content])
+const hasText = computed(() => textLines.value.some(line => line.trim()))
 
 const normalizedOffset = computed<[number, number]>(() => [
     props.offset?.[0] ?? 0,
@@ -74,36 +84,20 @@ function getMarkSize(): [number, number] {
     return [props.width, props.height]
 }
 
-function getFontSizePx(size: number | string): number {
-    if (typeof size === 'number') return size > 0 ? size : 14
-    const str = String(size).trim()
-    const pxMatch = /^(\d+(?:\.\d+)?|\.\d+)px$/i.exec(str)
-    if (pxMatch) {
-        const val = parseFloat(pxMatch[1])
-        return val > 0 ? val : 14
+function getFontSizePx(size: number | string = DEFAULT_FONT_PX): number {
+    if (typeof size === 'number') return size > 0 ? size : DEFAULT_FONT_PX
+    const match = /^(\d+(?:\.\d+)?|\.\d+)(px|em|rem|pt)?$/i.exec(size.trim())
+    if (!match) return DEFAULT_FONT_PX
+    const value = Number(match[1])
+    if (!value) return DEFAULT_FONT_PX
+    const unit = match[2]?.toLowerCase()
+    if (unit === 'pt') return value * PX_PER_POINT
+    if (unit === 'em' || unit === 'rem') {
+        const element = unit === 'em' ? containerRef.value : getDocument()?.documentElement
+        const base = element ? parseFloat(getComputedStyle(element)?.fontSize ?? '') : 0
+        return value * (base || ROOT_FONT_FALLBACK_PX)
     }
-    const remMatch = /^(\d+(?:\.\d+)?|\.\d+)rem$/i.exec(str)
-    if (remMatch) {
-        const rootEl = getDocument()?.documentElement
-        const base = rootEl ? (parseFloat(getComputedStyle(rootEl)?.fontSize ?? '') || 16) : 16
-        const val = parseFloat(remMatch[1]) * base
-        return val > 0 ? val : 14
-    }
-    const emMatch = /^(\d+(?:\.\d+)?|\.\d+)em$/i.exec(str)
-    if (emMatch) {
-        const val = parseFloat(emMatch[1]) * 16
-        return val > 0 ? val : 14
-    }
-    const ptMatch = /^(\d+(?:\.\d+)?|\.\d+)pt$/i.exec(str)
-    if (ptMatch) {
-        const val = parseFloat(ptMatch[1]) * (4 / 3)
-        return val > 0 ? val : 14
-    }
-    if (/^(\d+(?:\.\d+)?|\.\d+)$/.test(str)) {
-        const val = parseFloat(str)
-        return val > 0 ? val : 14
-    }
-    return 14
+    return value
 }
 
 function escapeXml(str: string): string {
@@ -177,8 +171,9 @@ function getWatermarkPaint(): { color: string; opacity?: number } {
 }
 
 function getTextFont() {
-    const fontSizePx = getFontSizePx(props.font.fontSize || 14)
-    const fontWeight = props.font.fontWeight || 'normal'
+    const fontSizePx = getFontSizePx(props.font.fontSize)
+    const { fontWeight: weight = 'normal' } = props.font
+    const fontWeight = weight === 'light' ? LIGHT_FONT_WEIGHT : weight === 'weight' ? 'normal' : weight
     const fontStyle = props.font.fontStyle || 'normal'
     const fontFamily = props.font.fontFamily || 'sans-serif'
     return { fontSizePx, fontWeight, fontStyle, fontFamily, cssFont: `${fontStyle} normal ${fontWeight} ${fontSizePx}px ${fontFamily}` }
@@ -188,53 +183,15 @@ function resolveTextStyle() {
     return { font: getTextFont(), paint: getWatermarkPaint() }
 }
 
-function wrapWatermarkLine(text: string, width: number, measure: (value: string) => number): string[] {
-    if (measure(text) <= width) return [text]
-
-    const lines: string[] = []
-    let line = ''
-    for (const word of text.trim().split(/\s+/u)) {
-        const joined = line ? `${line} ${word}` : word
-        if (measure(joined) <= width) {
-            line = joined
-            continue
-        }
-        if (line) lines.push(line)
-        if (measure(word) <= width) {
-            line = word
-            continue
-        }
-        line = ''
-        for (const character of word) {
-            if (line && measure(line + character) > width) {
-                lines.push(line)
-                line = ''
-            }
-            line += character
-        }
-    }
-    lines.push(line)
-    return lines
-}
-
 function layoutTextWatermark(ctx?: CanvasRenderingContext2D) {
     const [markWidth, markHeight] = getMarkSize()
-    const [gapX, gapY] = normalizedGap.value
-    const content = Array.isArray(props.content) ? props.content : [props.content]
     const { font } = renderedStyle
     const lineHeight = font.fontSizePx + TEXT_LINE_GAP
 
     function layout(measure: (value: string) => number) {
-        const lines = content.flatMap(text => text.split(/\r?\n/u).flatMap(line => wrapWatermarkLine(line, markWidth, measure)))
-        const textWidth = Math.max(0, ...lines.map(measure))
-        const textHeight = lines.length * lineHeight
-        const angle = props.rotate * Math.PI / 180
-        const cosine = Math.abs(Math.cos(angle))
-        const sine = Math.abs(Math.sin(angle))
-        const size: [number, number] = [
-            Math.ceil(Math.max(markWidth, textWidth * cosine + textHeight * sine) + gapX),
-            Math.ceil(Math.max(markHeight, textWidth * sine + textHeight * cosine) + gapY),
-        ]
+        const lines = textLines.value.flatMap(text => text.split(/\r?\n/u).flatMap(line => wrapWatermarkLine(line, markWidth, measure)))
+        const textWidth = lines.reduce((longest, line) => Math.max(longest, measure(line)), 0)
+        const size = watermarkTileSize([textWidth, lines.length * lineHeight], props.rotate, normalizedGap.value, [markWidth, markHeight])
         return { lines, size, font, lineHeight }
     }
 
@@ -263,11 +220,11 @@ function layoutTextWatermark(ctx?: CanvasRenderingContext2D) {
 
 function prepareCanvas(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, [width, height]: [number, number]) {
     const ratio = getDevicePixelRatio()
-    canvas.width = width * ratio
-    canvas.height = height * ratio
+    canvas.width = Math.ceil(width * ratio)
+    canvas.height = Math.ceil(height * ratio)
     ctx.scale(ratio, ratio)
     ctx.translate(width / 2, height / 2)
-    ctx.rotate(props.rotate * Math.PI / 180)
+    ctx.rotate(watermarkRadians(props.rotate))
 }
 
 function getWatermarkSealGeometry() {
@@ -277,6 +234,10 @@ function getWatermarkSealGeometry() {
 }
 
 function drawSvgFallback() {
+    if (!hasText.value) {
+        watermarkUrl.value = ''
+        return
+    }
     const { lines, size: [canvasWidth, canvasHeight], font, lineHeight } = layoutTextWatermark()
     const { color, opacity } = renderedStyle.paint
     const fillOpacity = opacity === undefined ? '' : ` fill-opacity="${opacity}"`
@@ -319,70 +280,47 @@ function renderWatermark() {
     if (!isClient) return
 
     renderedStyle = resolveTextStyle()
-    const currentVersion = ++renderVersion
-
-    const contents = Array.isArray(props.content) ? props.content : [props.content]
-    const hasTextContent = contents.some(text => text)
-    if (!props.image && !hasTextContent) {
+    const image = imageReady.value ? imageRef.value : null
+    if (!image && !hasText.value) {
         watermarkUrl.value = ''
         return
     }
 
     const canvas = createCanvasElement()
-    if (!canvas) {
-        drawSvgFallback()
-        return
-    }
-    const ctx = getCanvas2DContext(canvas)
-    if (!ctx) {
+    const ctx = canvas && getCanvas2DContext(canvas)
+    if (!canvas || !ctx) {
         drawSvgFallback()
         return
     }
 
-    const [markWidth, markHeight] = getMarkSize()
-    const [gapX, gapY] = normalizedGap.value
-    const imageTileSize: [number, number] = [markWidth + gapX, markHeight + gapY]
-
-    const isStale = () => isUnmounted || currentVersion !== renderVersion
-
-    if (props.image) {
-        const img = new Image()
-        img.crossOrigin = 'anonymous'
-        img.referrerPolicy = 'no-referrer'
-        img.src = props.image
-        img.onload = () => {
-            if (isStale()) return
-            prepareCanvas(ctx, canvas, imageTileSize)
-            ctx.drawImage(img, -markWidth / 2, -markHeight / 2, markWidth, markHeight)
-            if (isStale()) return
-            let dataUrl: string
-            try {
-                dataUrl = canvas.toDataURL()
-            } catch {
-                drawSvgFallback()
-                return
-            }
-            watermarkSize.value = imageTileSize
-            watermarkUrl.value = dataUrl
-        }
-        img.onerror = () => {
-            if (isStale()) return
-            drawTextWatermark(ctx, canvas)
-        }
+    let size: [number, number]
+    if (image) {
+        const mark = getMarkSize()
+        size = watermarkTileSize(mark, props.rotate, normalizedGap.value)
+        prepareCanvas(ctx, canvas, size)
+        ctx.drawImage(image, -mark[0] / 2, -mark[1] / 2, mark[0], mark[1])
     } else {
-        drawTextWatermark(ctx, canvas)
+        size = drawTextWatermark(ctx, canvas)
+    }
+
+    try {
+        const url = canvas.toDataURL()
+        if (url === 'data:,') {
+            drawSvgFallback()
+            return
+        }
+        watermarkSize.value = size
+        watermarkUrl.value = url
+    } catch {
+        drawSvgFallback()
     }
 }
 
-function drawTextWatermark(
-    ctx: CanvasRenderingContext2D, 
-    canvas: HTMLCanvasElement
-) {
+function drawTextWatermark(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement): [number, number] {
     const { lines, size, font, lineHeight } = layoutTextWatermark(ctx)
     prepareCanvas(ctx, canvas, size)
     const { color, opacity } = renderedStyle.paint
 
-    const previousGlobalAlpha = ctx.globalAlpha
     if (opacity !== undefined) ctx.globalAlpha = opacity
     ctx.fillStyle = color
     ctx.font = font.cssFont
@@ -416,17 +354,7 @@ function drawTextWatermark(
         ctx.fillText(text || '', 0, yOffset)
     })
 
-    ctx.globalAlpha = previousGlobalAlpha
-
-    let dataUrl: string
-    try {
-        dataUrl = canvas.toDataURL()
-    } catch {
-        drawSvgFallback()
-        return
-    }
-    watermarkSize.value = size
-    watermarkUrl.value = dataUrl
+    return size
 }
 
 /** 在 Vue 更新或卸载前恢复自有节点的父子关系，避免移动插槽和外部容器。 */
@@ -474,6 +402,7 @@ function initThemeObserver() {
     if (!root || !container || !MutationObserverCtor) return
 
     themeObserver = new MutationObserverCtor(() => {
+        if (imageReady.value) return
         const { font, paint } = resolveTextStyle()
         if (paint.color !== renderedStyle.paint.color || font.fontSizePx !== renderedStyle.font.fontSizePx) {
             renderWatermark()
@@ -510,13 +439,12 @@ function prepareLayerUpdate() {
 onBeforeUpdate(prepareLayerUpdate)
 onUpdated(initObserver)
 onBeforeUnmount(() => {
-    isUnmounted = true
     prepareLayerUpdate()
     destroyThemeObserver()
 })
 
 watch(
-    () => [props.content, props.image, props.width, props.height, props.rotate, props.gap, props.font, props.seal],
+    () => [props.content, imageReady.value, props.width, props.height, props.rotate, props.gap, props.font, props.seal],
     renderWatermark,
     { deep: true }
 )
@@ -525,6 +453,15 @@ watch(
 <template>
     <div ref="containerRef" class="relative isolate h-full w-full min-w-0">
         <slot />
+        <img
+            v-if="imageAttrs"
+            ref="imageRef"
+            alt=""
+            hidden
+            crossorigin="anonymous"
+            referrerpolicy="no-referrer"
+            v-bind="imageAttrs"
+        >
         <div
             v-if="watermarkUrl"
             :key="watermarkKey"

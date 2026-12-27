@@ -107,6 +107,41 @@ describe('Watermark.vue', () => {
         wrapper.unmount()
     })
 
+    it('复用图片请求，换源后使用当前文字，清空时移除装饰层', async () => {
+        vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false)
+        const wrapper = mount(Watermark, { props: { content: 'DRAFT', image: '/draft.png' }, attachTo: document.body })
+        await nextTick()
+        const original = wrapper.get('img')
+        expect(original.attributes('referrerpolicy')).toBe('no-referrer')
+        expect(original.attributes('crossorigin')).toBe('anonymous')
+        expect(original.attributes('alt')).toBe('')
+        await wrapper.setProps({ rotate: 90, gap: [8, 6] })
+        expect(wrapper.get('img').element).toBe(original.element)
+        await wrapper.setProps({ image: '/edition.png', content: 'EDITION' })
+        const current = wrapper.get('img')
+        expect(current.element).not.toBe(original.element)
+        await original.trigger('load')
+        await current.trigger('error')
+        expect(wrapper.find('img').exists()).toBe(false)
+        expect(wrapper.find(MARK_SELECTOR).exists()).toBe(true)
+        await wrapper.setProps({ content: [' ', ''] })
+        expect(wrapper.find(MARK_SELECTOR).exists()).toBe(false)
+        wrapper.unmount()
+    })
+
+    it('em 跟随容器字号，light 字重在矢量图中保持有效', async () => {
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+        const wrapper = mount(Watermark, {
+            props: { content: 'DRAFT', font: { fontSize: '1.5em', fontWeight: 'light' } },
+            attrs: { style: 'font-size: 20px' },
+            attachTo: document.body,
+        })
+        await nextTick()
+        expect(readWatermarkSvg(wrapper)).toContain('font-size="30"')
+        expect(readWatermarkSvg(wrapper)).toContain('font-weight="300"')
+        wrapper.unmount()
+    })
+
     it('renders watermark when content is provided after being empty', async () => {
         const wrapper = mount(Watermark, {
             props: { content: '' },

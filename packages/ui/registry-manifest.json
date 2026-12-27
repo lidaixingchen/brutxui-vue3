@@ -1679,12 +1679,16 @@
   },
   "watermark": {
     "files": [
-      "Watermark.vue"
+      "Watermark.vue",
+      "watermark-layout.ts"
     ],
     "composables": [],
     "directives": [],
     "lib": [
-      "env.ts"
+      "env.ts",
+      "graphemes.ts",
+      "image-request.ts",
+      "native-element-attributes.ts"
     ]
   }
 }

@@ -19,11 +19,11 @@
             "literals": [],
             "references": []
           },
-          "description": "Sets the width in pixels of a single watermark tile.",
+          "description": "Image width and text wrapping width in pixels.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/watermark/Watermark.vue",
-            "line": 14
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -51,11 +51,11 @@
             "literals": [],
             "references": []
           },
-          "description": "Sets the height in pixels of a single watermark tile.",
+          "description": "Image height and minimum text pattern height in pixels.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/watermark/Watermark.vue",
-            "line": 15
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -83,11 +83,11 @@
             "literals": [],
             "references": []
           },
-          "description": "Sets the watermark rotation in degrees; the default -22 tilts it counterclockwise.",
+          "description": "Rotation in degrees about the center. Negative values turn counterclockwise. Tiles expand to fit the rotated pattern.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/watermark/Watermark.vue",
-            "line": 16
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -115,11 +115,11 @@
             "literals": [],
             "references": []
           },
-          "description": "Sets the CSS z-index of the watermark overlay.",
+          "description": "Controls the watermark layer within its host. The host determines its stacking order relative to outside overlays.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/watermark/Watermark.vue",
-            "line": 17
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -147,11 +147,11 @@
             "literals": [],
             "references": []
           },
-          "description": "Sets a watermark image URL or Data URL. When provided, the image is used instead of text content.",
+          "description": "Image URL or data URL. The content text appears while loading or if the request fails. Cross-origin images must allow anonymous requests.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/watermark/Watermark.vue",
-            "line": 18
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -179,11 +179,11 @@
             "literals": [],
             "references": []
           },
-          "description": "Sets the watermark text. A string array lays out multiple lines in a tile.",
+          "description": "Watermark text. Each array item starts a new line. Long words wrap at grapheme boundaries. Blank text hides the text layer.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/watermark/Watermark.vue",
-            "line": 19
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -217,11 +217,11 @@
               }
             ]
           },
-          "description": "Configures text watermark color, size, weight, style, and family. By default it uses 14px sans-serif with normal weight and draws --brutal-fg at 15% opacity.",
+          "description": "Configures the text color, size, weight, style, and family. Defaults to 14px sans-serif in the theme foreground color at 15% opacity.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/watermark/Watermark.vue",
-            "line": 20
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -253,7 +253,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/watermark/Watermark.vue",
-            "line": 21
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -285,7 +285,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/watermark/Watermark.vue",
-            "line": 22
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -320,7 +320,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/watermark/Watermark.vue",
-            "line": 24
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -336,6 +336,126 @@
             "resolution": {
               "kind": "resolved",
               "text": "false"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Awatermark_2FWatermark-props-dir",
+          "name": "dir",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Sets the text direction of the root element, such as ltr, rtl, or auto.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/watermark/Watermark.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Awatermark_2FWatermark-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "The root element’s DOM ID, used by label references, selectors, and fragment links.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/watermark/Watermark.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Awatermark_2FWatermark-props-lang",
+          "name": "lang",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Identifies the language of the root content for screen-reader pronunciation and browser text processing.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/watermark/Watermark.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Awatermark_2FWatermark-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that provide a supplementary description for the root.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/watermark/Watermark.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Awatermark_2FWatermark-props-aria_2Dhidden",
+          "name": "aria-hidden",
+          "kind": "props",
+          "type": {
+            "text": "Booleanish | undefined",
+            "literals": [
+              "\"false\"",
+              "\"true\"",
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Controls whether the element and descendants are hidden from the accessibility tree, without changing visual display or keyboard focus.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/watermark/Watermark.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },
