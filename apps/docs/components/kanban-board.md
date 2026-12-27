@@ -1,11 +1,11 @@
 ---
 title: KanbanBoard 看板
-description: 基于原生 HTML5 拖拽 API 的看板组件，支持多列卡片拖拽移动、标签、颜色标记，适合任务管理场景。
+description: 使用拖放、点按或键盘给任务排序，支持自定义添加入口和受控更新。
 ---
 
 # KanbanBoard 看板
 
-轻量级、无外部拖拽库依赖的看板组件，粗边框列 + 硬朗阴影卡片尽显新粗野主义张力。
+按列管理任务。拖动卡片可以调整顺序或切换阶段，点列标题旁的计数按钮可以移动整列。演示中的任务可直接点开改名。
 
 ## 预览
 
@@ -19,85 +19,91 @@ description: 基于原生 HTML5 拖拽 API 的看板组件，支持多列卡片�
 
 ## 用法
 
+用 `v-model` 保存排序结果。列 ID 在看板内唯一，卡片 ID 跨列唯一。`color` 接受 CSS 颜色值，配合标题或标签表达状态。
+
+点卡片或按 `Enter` 展开移动选项。绑定 `@card-click` 后，卡片本身触发你的操作，右上角的箭头按钮负责移动。
+
 ```vue
-<script setup>
-import { KanbanBoard } from 'brutx-ui-vue'
-import type { KanbanColumn } from 'brutx-ui-vue'
+<script setup lang="ts">
 import { ref } from 'vue'
+import { KanbanBoard, type KanbanColumn } from 'brutx-ui-vue/kanban'
 
 const columns = ref<KanbanColumn[]>([
     {
         id: 'todo',
         title: '待办',
-        color: '#FFE66D',
+        color: 'var(--brutal-primary)',
         cards: [
-            { id: 'c1', title: '需求分析', tags: ['研发'] },
+            { id: 'cover', title: '设计封面', tags: ['设计'] },
+            { id: 'copy', title: '校对文案', color: 'var(--brutal-accent)' },
         ],
     },
-    {
-        id: 'done',
-        title: '已完成',
-        cards: [],
-    },
+    { id: 'done', title: '已完成', cards: [] },
 ])
 </script>
 
 <template>
-    <KanbanBoard
-        v-model="columns"
-        @card-move="(id, from, to) => console.log(id, from, to)"
-    />
+    <KanbanBoard v-model="columns" />
 </template>
 ```
 
 ### 列排序
 
-拖拽列标题即可在列之间重新排序，排序结果通过 `v-model` 同步，并触发 `column-move` 事件。
+拖动列标题，或点计数按钮选择目标位置。`column-move` 按顺序传出列 ID、原下标和目标下标。下标从零开始。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { KanbanBoard } from 'brutx-ui-vue'
+import { KanbanBoard, type KanbanColumn } from 'brutx-ui-vue/kanban'
 
-const columns = ref([
-    { id: 'todo', title: '待办', cards: [] },
+const columns = ref<KanbanColumn[]>([
+    { id: 'todo', title: '待办', cards: [{ id: 'cover', title: '设计封面' }] },
     { id: 'done', title: '已完成', cards: [] },
 ])
 
-function handleColumnMove(columnId, fromIndex, toIndex) {
-    console.log('列', columnId, '从', fromIndex, '移动到', toIndex)
+const message = ref('')
+
+function trackMove(id: string, from: number, to: number) {
+    const column = columns.value.find(item => item.id === id)
+    message.value = `${column?.title} · ${from + 1} → ${to + 1}`
 }
 </script>
 
 <template>
-    <KanbanBoard v-model="columns" @column-move="handleColumnMove" />
+    <KanbanBoard v-model="columns" @column-move="trackMove" />
+    <p role="status">{{ message }}</p>
 </template>
 ```
 
 ### 自定义添加卡片入口
 
-监听 `@add-card` 后，各列底部会显示添加按钮，激活时传出所在列的 ID。使用 `@add-card.once` 时，首次添加后各列的默认按钮会收起。可直接用 `#add-{columnId}` 插槽为指定列提供自定义入口。
+绑定 `@add-card` 后，各列底部会显示添加按钮。点按时传出列 ID。使用 `@add-card.once` 时，首次触发后所有默认添加按钮都会收起。`#add-{columnId}` 可替换指定列的入口。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { KanbanBoard, Button } from 'brutx-ui-vue'
+import { KanbanBoard, type KanbanColumn } from 'brutx-ui-vue/kanban'
+import { Button } from 'brutx-ui-vue/button'
 
-const columns = ref([
-    { id: 'todo', title: '待办', cards: [] },
+const columns = ref<KanbanColumn[]>([
+    { id: 'todo', title: '待办', cards: [{ id: 'cover', title: '设计封面' }] },
+    { id: 'done', title: '已完成', cards: [] },
 ])
 
-function handleAddCard(columnId) {
-    columns.value[0].cards.push({ id: Date.now().toString(), title: '新卡片' })
+let nextId = 0
+
+function addTask(id: string) {
+    const column = columns.value.find(item => item.id === id)
+    if (!column) return
+    nextId += 1
+    column.cards.push({ id: `task-${nextId}`, title: `任务 ${nextId}` })
 }
 </script>
 
 <template>
-    <KanbanBoard v-model="columns" @add-card="handleAddCard">
+    <KanbanBoard v-model="columns" @add-card="addTask">
         <template #add-todo="{ columnId }">
-            <Button variant="primary" size="sm" class="w-full" @click="handleAddCard(columnId)">
-                新建任务
-            </Button>
+            <Button size="sm" class="w-full" @click="addTask(columnId)">新建任务</Button>
         </template>
     </KanbanBoard>
 </template>
@@ -124,28 +130,31 @@ interface KanbanColumn {
 
 ## 程序化控制
 
-通过 `ref` 访问组件实例后可调用以下方法：
+`moveCard` 接收卡片 ID、当前列 ID 和方向。`1` 指向数据中的下一列，`-1` 指向上一列。第四个参数传 `'in-column'` 时，同样的方向值分别表示下移和上移。下面的示例在两列间移动封面任务，手动交换列后仍按当前顺序计算方向。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { KanbanBoard } from 'brutx-ui-vue'
+import { KanbanBoard, type KanbanColumn } from 'brutx-ui-vue/kanban'
+import { Button } from 'brutx-ui-vue/button'
 
-const kanbanRef = ref(null)
-const columns = ref([
-    { id: 'todo', title: 'Todo', cards: [{ id: 'card-1', title: 'Task 1' }] },
-    { id: 'done', title: 'Done', cards: [] },
+const columns = ref<KanbanColumn[]>([
+    { id: 'todo', title: '待办', cards: [{ id: 'cover', title: '设计封面' }] },
+    { id: 'done', title: '已完成', cards: [] },
 ])
 
-function moveCardRight() {
-    // 将卡片移动到右侧列
-    kanbanRef.value?.moveCard('card-1', 'todo', 1)
+const board = ref<InstanceType<typeof KanbanBoard>>()
+
+function moveCover() {
+    const index = columns.value.findIndex(item => item.cards.some(card => card.id === 'cover'))
+    const current = columns.value[index]
+    if (current) board.value?.moveCard('cover', current.id, index === 0 ? 1 : -1)
 }
 </script>
 
 <template>
-    <KanbanBoard ref="kanbanRef" v-model="columns" />
-    <button @click="moveCardRight">Move Card Right</button>
+    <KanbanBoard ref="board" v-model="columns" />
+    <Button @click="moveCover">将封面任务移到另一列</Button>
 </template>
 ```
 
@@ -160,53 +169,54 @@ function moveCardRight() {
 
 ## 可访问性
 
-- 用 `Tab` 聚焦卡片或添加按钮时，窄栏看板会横向滚动，露出所在列。默认添加按钮的无障碍名称包含列标题。
-- 聚焦后按 `Enter` 键可触发 `card-click` 事件，`Space` 用于抓取和放下卡片
-- 空列会显示本地化的提示文本，引导用户拖放卡片
-- **键盘拖拽**时，聚焦卡片后按 `Space` 抓取，使用方向键预览位置，再次按 `Space` 放下并提交。按 `Escape` 会取消预览并将焦点留在原卡片上。用 `Tab` 或 `Shift+Tab` 移出卡片也会取消预览，焦点移至新控件。
-  - `↑/↓`：在当前列内上下移动卡片
-  - `←` 和 `→` 分别移到屏幕左侧和右侧的相邻列。从右向左布局时，左侧对应数据中的下一列。调用 `moveCard` 时，方向参数仍按数据顺序解释。
-- 抓取时卡片会高亮并设置 `aria-grabbed="true"`。强制颜色模式下，虚线边框标识正在移动的卡片。
-- 预览与实际提交的位置通过 `aria-live="polite"` 区域播报。放下后的有效移动触发一次 `update:modelValue` 和一次 `card-move`
+- 按 `Tab` 聚焦列计数按钮、卡片或添加按钮，窄屏会露出当前列。只有一列且只有一张卡片时，绑定 `@card-click` 可让卡片接收焦点。
+- 用 `Enter` 展开移动选项，按 `Tab` 浏览可用方向，再按 `Enter` 确认。`Escape` 关闭选项并返回原按钮或卡片。
+- 聚焦可移动的卡片后按 `Space` 抓取。上下键在同列内预览排序，左右键沿屏幕方向预览跨列移动。在从右向左的布局中，左键移向数据中的下一列。
+- 再按 `Space` 提交，按 `Escape` 撤销并聚焦原卡片。用 `Tab` 或 `Shift+Tab` 离开卡片也会撤销预览，焦点留在新控件上。
+- 抓取时卡片会高亮并设置 `aria-grabbed="true"`，强制颜色模式下显示虚线边框。预览与提交结果通过 `aria-live="polite"` 播报。一次有效的卡片移动会发出一次 `update:modelValue` 和一次 `card-move`。
 
 ### 键盘拖拽示例
 
-```vue
-<script setup>
-import { ref } from 'vue'
-import { KanbanBoard } from 'brutx-ui-vue'
+抓取第一张任务卡，按下方向键再按 `Space`。观察列表顺序和下方的当前阶段。
 
-const columns = ref([
-    { id: 'todo', title: '待办', cards: [
-        { id: 'c1', title: '任务 1' },
-        { id: 'c2', title: '任务 2' },
-    ]},
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { KanbanBoard, type KanbanColumn } from 'brutx-ui-vue/kanban'
+
+const columns = ref<KanbanColumn[]>([
+    {
+        id: 'todo',
+        title: '待办',
+        cards: [
+            { id: 'cover', title: '设计封面' },
+            { id: 'copy', title: '校对文案' },
+        ],
+    },
     { id: 'done', title: '已完成', cards: [] },
 ])
 </script>
 
 <template>
-    <!-- 用户可以：
-         1. Tab 聚焦到卡片
-         2. 按 Space 抓取卡片
-         3. 使用方向键移动卡片
-         4. 按 Space 放下卡片
-         5. 按 Escape 取消操作
-    -->
     <KanbanBoard v-model="columns" />
+    <ul>
+        <li v-for="column in columns" :key="column.id">
+            {{ column.title }} · {{ column.cards.map(card => card.title).join('、') || '空' }}
+        </li>
+    </ul>
 </template>
 ```
 
 ## 常见问题
 
-**Q: 为什么拖拽卡片后数据没有更新？**
+**如何在手机上移动卡片？**
 
-A: `KanbanBoard` 使用 `v-model` 双向绑定数据。请确保传入的 `columns` 是响应式数据（使用 `ref` 或 `reactive`），组件会在卡片移动或列排序后通过 `update:modelValue` 事件自动更新数据。如果使用普通变量，数据将无法同步。
+点卡片或卡片右上角的移动按钮，再选方向或相邻列名。跨列移动会将卡片放在目标列末尾。点列标题旁的计数按钮可调整整列顺序。
 
-**Q: 移动端是否支持拖拽？**
+**如何同步排序结果？**
 
-A: 组件基于原生 HTML5 拖拽 API 实现，在移动端浏览器上的支持可能有限。如果需要在移动端使用，建议测试目标设备的兼容性，或考虑为移动端提供替代的交互方式（如通过按钮操作）。
+用 `v-model` 绑定响应式列数组，或将 `:model-value` 与 `@update:model-value` 配对，接收下一份列数据。预览过程中原数组保持不变。
 
-**Q: 如何限制某个列中的卡片数量？**
+**如何限制每列的任务数？**
 
-A: 组件本身不提供卡片数量限制功能。可以通过监听 `card-move` 事件，在事件处理函数中判断目标列的卡片数量，如果超出限制则通过修改数据将卡片移回原列来实现。
+受控使用时，在 `@update:model-value` 中检查候选列的 `cards.length`。仅在符合容量限制时才写回列数组，超出时提示用户。`card-move` 描述本次移动请求，最终位置由写回的列数据决定。

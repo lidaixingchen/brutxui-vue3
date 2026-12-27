@@ -1,84 +1,140 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { KanbanBoard, Button } from 'brutx-ui-vue'
-import type { KanbanColumn } from 'brutx-ui-vue'
+import { computed, ref, useId, watch } from 'vue'
+import {
+    Button, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+    Input, KanbanBoard, Label, type KanbanCard, type KanbanColumn,
+} from 'brutx-ui-vue'
+import { Form } from 'brutx-ui-vue/form'
+import { DialogRoot } from 'reka-ui'
+import { useI18n } from '@/theme/lib/i18n'
 
-const columns = ref<KanbanColumn[]>([
-    {
-        id: 'todo',
-        title: '待办',
-        color: 'var(--brutal-muted)',
-        cards: [
-            { id: 'c1', title: '设计首页 Banner', description: '确定配色与排版方案', tags: ['设计'] },
-            { id: 'c2', title: '编写组件文档', tags: ['文档'] },
-        ],
-    },
-    {
-        id: 'doing',
-        title: '进行中',
-        color: 'var(--brutal-accent)',
-        cards: [
-            { id: 'c3', title: '开发 Kanban 组件', description: '支持拖拽排序', tags: ['开发', 'P0'] },
-        ],
-    },
-    {
-        id: 'done',
-        title: '已完成',
-        color: 'var(--brutal-success)',
-        cards: [
-            { id: 'c4', title: 'Accordion 组件', tags: ['完成'] },
-            { id: 'c5', title: 'Timeline 组件', tags: ['完成'] },
-        ],
-    },
-])
+const { lang, text } = useI18n()
+const titleId = useId()
+const board = ref<HTMLElement | null>(null)
 
-const sortableColumns = ref<KanbanColumn[]>([
-    { id: 'backlog', title: 'Backlog', cards: [{ id: 'b1', title: '调研需求' }] },
-    { id: 'progress', title: 'Progress', cards: [{ id: 'p1', title: '搭建脚手架' }] },
-    { id: 'review', title: 'Review', cards: [{ id: 'r1', title: '代码评审' }] },
-])
-
-const eventLog = ref<string[]>([])
-
-function handleColumnMove(columnId: string, fromIndex: number, toIndex: number) {
-    eventLog.value.unshift(`列 ${columnId}：${fromIndex} → ${toIndex}`)
-    if (eventLog.value.length > 4) eventLog.value.pop()
+function projectColumns(): KanbanColumn[] {
+    return [
+        {
+            id: 'todo',
+            title: text('待办', 'To do'),
+            color: 'var(--brutal-primary)',
+            cards: [
+                {
+                    id: 'cover',
+                    title: text('设计首页封面', 'Design the cover'),
+                    description: text('选定主色和标题字形', 'Choose a color and a headline font.'),
+                    tags: [text('设计', 'Design')],
+                },
+                { id: 'copy', title: text('校对引导文案', 'Edit the intro'), tags: [text('文案', 'Copy')] },
+            ],
+        },
+        {
+            id: 'doing',
+            title: text('进行中', 'In progress'),
+            color: 'var(--brutal-accent)',
+            cards: [
+                {
+                    id: 'mobile',
+                    title: text('适配小屏布局', 'Tune mobile layout'),
+                    tags: [text('开发', 'Dev'), 'P0'],
+                    color: 'var(--brutal-primary)',
+                },
+            ],
+        },
+        {
+            id: 'done',
+            title: text('已完成', 'Done'),
+            color: 'var(--brutal-success)',
+            cards: [{ id: 'sketch', title: text('确认页面草图', 'Approve sketches') }],
+        },
+    ]
 }
 
-function handleAddCard(columnId: string) {
-    const col = sortableColumns.value.find((c) => c.id === columnId)
-    if (!col) return
-    col.cards.push({ id: `card-${Date.now()}`, title: '新任务' })
-    eventLog.value.unshift(`添加卡片到 ${columnId}`)
-    if (eventLog.value.length > 4) eventLog.value.pop()
+const columns = ref(projectColumns())
+const open = ref(false)
+const columnId = ref('')
+const taskId = ref<string>()
+const draft = ref('')
+const column = computed(() => columns.value.find(item => item.id === columnId.value))
+let nextId = 0
+let focusTaskId: string | undefined
+let trigger: HTMLElement | null = null
+
+watch(lang, () => {
+    open.value = false
+    columns.value = projectColumns()
+})
+
+function rememberTrigger(event: Event) {
+    if (event.target instanceof Element) trigger = event.target.closest<HTMLElement>('[data-card-id], button')
+}
+
+function editTask(id: string, task?: KanbanCard) {
+    columnId.value = id
+    taskId.value = task?.id
+    focusTaskId = task?.id
+    draft.value = task?.title ?? ''
+    open.value = true
+}
+
+function saveTask() {
+    const title = draft.value.trim()
+    if (!title || !column.value) return
+    const task = column.value.cards.find(card => card.id === taskId.value)
+    if (task) task.title = title
+    else {
+        focusTaskId = `task-${++nextId}`
+        column.value.cards.push({ id: focusTaskId, title })
+    }
+    open.value = false
+}
+
+function returnToTask(event: Event) {
+    const target = focusTaskId
+        ? Array.from(board.value?.querySelectorAll<HTMLElement>('[data-card-id]') ?? [])
+            .find(item => item.dataset.cardId === focusTaskId)
+        : trigger
+    if (!target?.isConnected) return
+    event.preventDefault()
+    target.focus()
 }
 </script>
 
 <template>
-    <div class="space-y-6 max-w-full">
-        <div class="overflow-x-auto">
-            <KanbanBoard v-model="columns" />
+    <div class="w-full min-w-0 space-y-3">
+        <p class="text-sm font-semibold text-brutal-muted-foreground">
+            {{ text('横向滚动查看各列。点卡片改标题，点箭头移动卡片或整列。', 'Scroll across columns. Select a card to rename it. Use the arrows to move cards or columns.') }}
+        </p>
+        <div ref="board" class="min-w-0" @click.capture="rememberTrigger" @keydown.capture.enter="rememberTrigger">
+            <KanbanBoard
+                v-model="columns"
+                @add-card="editTask"
+                @card-click="(task, id) => editTask(id, task)"
+            >
+                <template #add-todo="{ columnId: id }">
+                    <Button variant="primary" size="sm" class="w-full" @click="editTask(id)">
+                        {{ text('新建任务', 'New task') }}
+                    </Button>
+                </template>
+            </KanbanBoard>
         </div>
-
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">列拖拽排序与自定义添加按钮</p>
-            <p class="text-xs text-brutal-muted-foreground">拖拽列标题可重排顺序；待办列使用自定义「新建任务」按钮。</p>
-            <div class="overflow-x-auto">
-                <KanbanBoard
-                    v-model="sortableColumns"
-                    @column-move="handleColumnMove"
-                    @add-card="handleAddCard"
-                >
-                    <template #add-backlog="{ columnId }">
-                        <Button variant="primary" size="sm" class="w-full" @click="handleAddCard(columnId)">
-                            新建任务
-                        </Button>
-                    </template>
-                </KanbanBoard>
-            </div>
-            <div v-if="eventLog.length" class="border-3 border-brutal rounded-brutal p-2 bg-brutal-muted text-xs font-bold space-y-1">
-                <p v-for="(log, i) in eventLog" :key="i">{{ log }}</p>
-            </div>
-        </div>
+        <DialogRoot v-model:open="open">
+            <DialogContent @close-auto-focus="returnToTask">
+                <DialogHeader>
+                    <DialogTitle>{{ taskId ? text('编辑任务', 'Edit task') : text('新建任务', 'New task') }}</DialogTitle>
+                    <DialogDescription>{{ text('所在列', 'Column') }} · {{ column?.title }}</DialogDescription>
+                </DialogHeader>
+                <Form class="min-w-0 space-y-5 pt-5" @submit="saveTask">
+                    <div class="grid min-w-0 gap-3">
+                        <Label :for="titleId">{{ text('任务标题', 'Task title') }}</Label>
+                        <Input :id="titleId" v-model="draft" required autocomplete="off" />
+                    </div>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" @click="open = false">{{ text('取消', 'Cancel') }}</Button>
+                        <Button type="submit" variant="primary" :disabled="!draft.trim()">{{ text('保存', 'Save') }}</Button>
+                    </DialogFooter>
+                </Form>
+            </DialogContent>
+        </DialogRoot>
     </div>
 </template>

@@ -1,12 +1,12 @@
 ---
 title: KanbanBoard
-description: A kanban board component based on native HTML5 Drag and Drop API, supporting multi-column card drag-and-drop, tags, and color labels — ideal for task management scenarios.
+description: Reorder cards and columns with drag and drop, touch controls, or a keyboard. Customize how tasks are added and accept or reject changes.
 translated: true
 ---
 
 # KanbanBoard
 
-A lightweight kanban board component with no external drag-and-drop library dependencies. Bold-bordered columns and sharp-shadow cards embody the tension of Neo-Brutalism.
+Organize tasks by stage. Drag a card to reorder it or move it to another stage. Select the count beside a heading to move the column. Select a task in the demo to rename it.
 
 ## Demo
 
@@ -20,85 +20,91 @@ A lightweight kanban board component with no external drag-and-drop library depe
 
 ## Usage
 
+Use `v-model` to store each new order. Give every column a unique ID and keep card IDs unique across the board. Pair each `color` marker with a title or tag to identify the status.
+
+Select a card or press `Enter` to reveal move options. When you bind `@card-click`, the card runs your action and the arrow button in its corner opens the move options.
+
 ```vue
-<script setup>
-import { KanbanBoard } from 'brutx-ui-vue'
-import type { KanbanColumn } from 'brutx-ui-vue'
+<script setup lang="ts">
 import { ref } from 'vue'
+import { KanbanBoard, type KanbanColumn } from 'brutx-ui-vue/kanban'
 
 const columns = ref<KanbanColumn[]>([
     {
         id: 'todo',
-        title: 'Todo',
-        color: '#FFE66D',
+        title: 'To do',
+        color: 'var(--brutal-primary)',
         cards: [
-            { id: 'c1', title: 'Requirement analysis', tags: ['Dev'] },
+            { id: 'cover', title: 'Design the cover', tags: ['Design'] },
+            { id: 'copy', title: 'Review the copy', color: 'var(--brutal-accent)' },
         ],
     },
-    {
-        id: 'done',
-        title: 'Done',
-        cards: [],
-    },
+    { id: 'done', title: 'Done', cards: [] },
 ])
 </script>
 
 <template>
-    <KanbanBoard
-        v-model="columns"
-        @card-move="(id, from, to) => console.log(id, from, to)"
-    />
+    <KanbanBoard v-model="columns" />
 </template>
 ```
 
 ### Column Reordering
 
-Drag column headers to reorder columns. The ordering is synced via `v-model` and triggers the `column-move` event.
+Drag a heading or select the count button and choose a position. `column-move` provides the column ID, original index, and destination index. Both indices start at zero.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { KanbanBoard } from 'brutx-ui-vue'
+import { KanbanBoard, type KanbanColumn } from 'brutx-ui-vue/kanban'
 
-const columns = ref([
-    { id: 'todo', title: 'Todo', cards: [] },
+const columns = ref<KanbanColumn[]>([
+    { id: 'todo', title: 'To do', cards: [{ id: 'cover', title: 'Design the cover' }] },
     { id: 'done', title: 'Done', cards: [] },
 ])
 
-function handleColumnMove(columnId, fromIndex, toIndex) {
-    console.log('Column', columnId, 'moved from', fromIndex, 'to', toIndex)
+const message = ref('')
+
+function trackMove(id: string, from: number, to: number) {
+    const column = columns.value.find(item => item.id === id)
+    message.value = `${column?.title} · ${from + 1} → ${to + 1}`
 }
 </script>
 
 <template>
-    <KanbanBoard v-model="columns" @column-move="handleColumnMove" />
+    <KanbanBoard v-model="columns" @column-move="trackMove" />
+    <p role="status">{{ message }}</p>
 </template>
 ```
 
 ### Custom Add Card Entry
 
-Listen for `@add-card` to show an add button in each column. Activating it sends the column ID. With `@add-card.once`, all default add buttons disappear after the first use. Supply `#add-{columnId}` to set a custom action for an individual column.
+Bind `@add-card` to display a button at the bottom of each column. It passes the column ID. With `@add-card.once`, the default buttons disappear after the first activation. Use `#add-{columnId}` to replace the control for a specific column.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { KanbanBoard, Button } from 'brutx-ui-vue'
+import { KanbanBoard, type KanbanColumn } from 'brutx-ui-vue/kanban'
+import { Button } from 'brutx-ui-vue/button'
 
-const columns = ref([
-    { id: 'todo', title: 'Todo', cards: [] },
+const columns = ref<KanbanColumn[]>([
+    { id: 'todo', title: 'To do', cards: [{ id: 'cover', title: 'Design the cover' }] },
+    { id: 'done', title: 'Done', cards: [] },
 ])
 
-function handleAddCard(columnId) {
-    columns.value[0].cards.push({ id: Date.now().toString(), title: 'New card' })
+let nextId = 0
+
+function addTask(id: string) {
+    const column = columns.value.find(item => item.id === id)
+    if (!column) return
+    nextId += 1
+    column.cards.push({ id: `task-${nextId}`, title: `Task ${nextId}` })
 }
 </script>
 
 <template>
-    <KanbanBoard v-model="columns" @add-card="handleAddCard">
+    <KanbanBoard v-model="columns" @add-card="addTask">
         <template #add-todo="{ columnId }">
-            <Button variant="primary" size="sm" class="w-full" @click="handleAddCard(columnId)">
-                New Task
-            </Button>
+            <Button size="sm" class="w-full" @click="addTask(columnId)">New task</Button>
         </template>
     </KanbanBoard>
 </template>
@@ -125,25 +131,31 @@ interface KanbanColumn {
 
 ## Programmatic Control
 
-```vue
-<script setup>
-import { ref } from 'vue'
-import { KanbanBoard } from 'brutx-ui-vue'
+`moveCard` takes a card ID, current column ID, and direction. Use `1` for the next column in data order and `-1` for the previous one. With `'in-column'` as the fourth argument, those values mean down and up. This example recalculates the direction when you swap columns.
 
-const kanbanRef = ref(null)
-const columns = ref([
-    { id: 'todo', title: 'Todo', cards: [{ id: 'card-1', title: 'Task 1' }] },
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { KanbanBoard, type KanbanColumn } from 'brutx-ui-vue/kanban'
+import { Button } from 'brutx-ui-vue/button'
+
+const columns = ref<KanbanColumn[]>([
+    { id: 'todo', title: 'To do', cards: [{ id: 'cover', title: 'Design the cover' }] },
     { id: 'done', title: 'Done', cards: [] },
 ])
 
-function moveCardRight() {
-    kanbanRef.value?.moveCard('card-1', 'todo', 1)
+const board = ref<InstanceType<typeof KanbanBoard>>()
+
+function moveCover() {
+    const index = columns.value.findIndex(item => item.cards.some(card => card.id === 'cover'))
+    const current = columns.value[index]
+    if (current) board.value?.moveCard('cover', current.id, index === 0 ? 1 : -1)
 }
 </script>
 
 <template>
-    <KanbanBoard ref="kanbanRef" v-model="columns" />
-    <button @click="moveCardRight">Move Card Right</button>
+    <KanbanBoard ref="board" v-model="columns" />
+    <Button @click="moveCover">Move the cover task to the other column</Button>
 </template>
 ```
 
@@ -156,53 +168,54 @@ function moveCardRight() {
 
 ## Accessibility
 
-- When you tab to a card or an add button, a narrow board scrolls horizontally to reveal its column. The accessible name of the default add button includes the column title.
-- Pressing `Enter` after focusing triggers `card-click`; `Space` grabs or releases the card
-- Empty columns display a localized prompt text to guide users to drag and drop cards
-- To **move a card with the keyboard**, focus it and press `Space` to grab it. Use the arrow keys to preview its position, then press `Space` again to drop it and commit the move. Press `Escape` to cancel and return focus to the card. Moving away with `Tab` or `Shift+Tab` also cancels the preview and keeps focus on the new control.
-  - `↑/↓`: Move card up/down within the current column
-  - `←` and `→` move to the adjacent column on the left and right of the screen. In a right-to-left layout, Left moves to the next column in the data. The `moveCard` method always uses data order.
-- The grabbed card is highlighted and marked with `aria-grabbed="true"`. A dashed border identifies the card in forced colors mode.
-- The `aria-live="polite"` region announces preview and committed positions. A valid drop emits one `update:modelValue` event and one `card-move` event.
+- Use `Tab` to reach column counts, cards, and add buttons. On narrow screens the board reveals the focused column. A single card in a one-column board is focusable when you bind `@card-click`.
+- Use `Enter` to open move options, `Tab` to browse available directions, and `Enter` to confirm. `Escape` closes the options and returns focus to the original button or card.
+- Press `Space` on a movable card to grab it. Up and Down preview positions in the same column. Left and Right follow the screen direction. In right-to-left layouts, Left moves to the next column in the data.
+- Press `Space` again to commit or `Escape` to cancel and return to the original card. Leaving with `Tab` or `Shift+Tab` cancels the preview and keeps focus on the next control.
+- The grabbed card is highlighted with `aria-grabbed="true"` and a dashed border in forced colors. A polite live region announces previews and committed moves. Each valid card move emits `update:modelValue` and `card-move` once.
 
 ### Keyboard Drag Example
 
-```vue
-<script setup>
-import { ref } from 'vue'
-import { KanbanBoard } from 'brutx-ui-vue'
+Grab the first card, press Down, then press `Space`. Watch the order and the stage summary change.
 
-const columns = ref([
-    { id: 'todo', title: 'Todo', cards: [
-        { id: 'c1', title: 'Task 1' },
-        { id: 'c2', title: 'Task 2' },
-    ]},
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { KanbanBoard, type KanbanColumn } from 'brutx-ui-vue/kanban'
+
+const columns = ref<KanbanColumn[]>([
+    {
+        id: 'todo',
+        title: 'To do',
+        cards: [
+            { id: 'cover', title: 'Design the cover' },
+            { id: 'copy', title: 'Review the copy' },
+        ],
+    },
     { id: 'done', title: 'Done', cards: [] },
 ])
 </script>
 
 <template>
-    <!-- Users can:
-         1. Tab to focus a card
-         2. Press Space to grab the card
-         3. Use arrow keys to move the card
-         4. Press Space to drop the card
-         5. Press Escape to cancel
-    -->
     <KanbanBoard v-model="columns" />
+    <ul>
+        <li v-for="column in columns" :key="column.id">
+            {{ column.title }} · {{ column.cards.map(card => card.title).join(', ') || 'Empty' }}
+        </li>
+    </ul>
 </template>
 ```
 
 ## FAQ
 
-**Q: Why isn't the data updated after dragging a card?**
+**How do I move a card on a phone?**
 
-A: `KanbanBoard` uses `v-model` for two-way data binding. Make sure the `columns` passed in are reactive data (using `ref` or `reactive`). The component automatically updates the data via the `update:modelValue` event after a card move or column reorder. If you use a plain variable, the data will not sync.
+Tap the card or its move button and choose a direction or a neighboring column. Moving across columns puts the card at the end of the destination. Tap a column count to reorder columns.
 
-**Q: Does dragging work on mobile devices?**
+**How do I keep a new order?**
 
-A: The component is built on the native HTML5 Drag and Drop API, which may have limited support on mobile browsers. If you need to use it on mobile, test compatibility on the target device or consider providing an alternative interaction method (e.g., button-based actions) for mobile.
+Bind a reactive column array with `v-model` or pair `:model-value` with `@update:model-value` to accept the proposed order. A keyboard preview leaves the original data intact.
 
-**Q: How can I limit the number of cards in a column?**
+**How can I limit the number of tasks in a column?**
 
-A: The component does not provide a built-in card count limit. You can implement this by listening to the `card-move` event, checking the card count of the target column in the event handler, and moving the card back to the original column by modifying the data if the limit is exceeded.
+In a controlled board, inspect `cards.length` for each proposed column in `@update:model-value`. Accept the update only if it meets the limit and explain any rejection to the user. `card-move` describes the request. The columns you supply determine the final position.
