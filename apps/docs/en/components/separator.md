@@ -6,7 +6,7 @@ translated: true
 
 # Separator
 
-Neo-brutalist visual separator supporting horizontal and vertical orientations.
+Use horizontal lines between sections and vertical lines between adjacent items. Add a short label between the segments to name a group.
 
 ## Demo
 
@@ -21,72 +21,96 @@ Neo-brutalist visual separator supporting horizontal and vertical orientations.
 ## Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Separator } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <div>
-        <p class="text-sm font-medium">Content above</p>
+    <div class="space-y-3">
+        <p>Poster order #024</p>
         <Separator />
-        <p class="text-sm font-medium">Content below</p>
+        <p>Two-color screen print</p>
     </div>
 </template>
 ```
 
 ### Orientation
 
-Horizontal (default):
+A horizontal separator fills the available width by default.
 
 ```vue
+<script setup lang="ts">
+import { Separator } from 'brutx-ui-vue'
+</script>
+
 <template>
     <Separator orientation="horizontal" />
 </template>
 ```
 
-Vertical:
+A vertical separator follows its parent’s height. Use `flex` to place items on either side of the line.
 
 ```vue
+<script setup lang="ts">
+import { Separator } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <div class="flex h-8 items-center gap-4">
-        <span class="text-sm font-bold">Item 1</span>
+    <div class="flex h-8 items-center gap-3">
+        <span>A3</span>
         <Separator orientation="vertical" />
-        <span class="text-sm font-bold">Item 2</span>
+        <span>24 prints</span>
     </div>
 </template>
 ```
 
 ### Separator with Text
 
-When `orientation="horizontal"` and the default slot has content, the Separator renders as a centered text separator: separators on both sides with the slot content in the middle.
+Place a short label in the default slot. Horizontal lines flank the label. Vertical lines sit above and below it.
 
 ```vue
+<script setup lang="ts">
+import { Separator } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <Separator>Section Title</Separator>
+    <Separator variant="primary" size="lg" :decorative="false">Print specs</Separator>
 </template>
 ```
 
-Text separators also support `variant` and `size`:
+Allow enough height for the label and both vertical segments.
 
 ```vue
+<script setup lang="ts">
+import { Separator } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <Separator variant="primary" size="lg">Primary Title</Separator>
+    <div class="flex min-h-20 items-center justify-center gap-3">
+        <span>Pickup</span>
+        <Separator orientation="vertical" variant="muted" size="sm">or</Separator>
+        <span>Mail</span>
+    </div>
 </template>
 ```
 
-> **Note**: In text separator mode, the `class` attribute is applied to the separators on both sides rather than the outer container. This is consistent with the behavior in normal mode where `class` is applied to the separator element.
+`class` styles the line. Both segments share those classes when a label is present. Style the label directly in the slot.
 
 ## Variants
 
 | Variant | Description |
 |------|------|
 | `default` | Foreground color (`bg-brutal-fg`) |
-| `primary` | Primary color (`bg-brutal-primary`) |
-| `muted` | Muted color (`bg-brutal-muted`) |
+| `primary` | A blend of the primary and foreground colors for key sections |
+| `muted` | Secondary text color (`bg-brutal-muted-foreground`) |
 
 ```vue
+<script setup lang="ts">
+import { Separator } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <div class="space-y-2">
+    <div class="space-y-4">
         <Separator variant="default" />
         <Separator variant="primary" />
         <Separator variant="muted" />
@@ -103,8 +127,12 @@ Text separators also support `variant` and `size`:
 | `lg` | `5px` |
 
 ```vue
+<script setup lang="ts">
+import { Separator } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <div class="space-y-2">
+    <div class="space-y-4">
         <Separator size="sm" />
         <Separator size="default" />
         <Separator size="lg" />
@@ -118,4 +146,6 @@ Text separators also support `variant` and `size`:
 
 ## Accessibility
 
-- **ARIA Attributes**: When `decorative` is `true`, no semantic role is set; when `false`, `role="separator"` is automatically set
+- Decorative lines keep their visible text available to assistive technology. The line itself has no separator role.
+- Set `:decorative="false"` to mark a section boundary. The separator exposes its role and orientation and uses the slot text as its default name.
+- Use `aria-labelledby` to reference a heading or `aria-label` to supply a name. Place controls and links outside the separator.

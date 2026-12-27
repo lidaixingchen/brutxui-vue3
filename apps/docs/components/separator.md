@@ -5,7 +5,7 @@ description: 分隔线组件，用于在粗野主义布局中进行模块化视�
 
 # Separator 分隔线
 
-新粗野主义风格的视觉分隔线，支持水平和垂直方向。
+用水平线分组段落，用竖线隔开并排内容。需要说明分组时，可以在线段之间放一段简短文字。
 
 ## 预览
 
@@ -20,72 +20,96 @@ description: 分隔线组件，用于在粗野主义布局中进行模块化视�
 ## 用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Separator } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <div>
-        <p class="text-sm font-medium">Content above</p>
+    <div class="space-y-3">
+        <p>海报印单 #024</p>
         <Separator />
-        <p class="text-sm font-medium">Content below</p>
+        <p>双色丝网印刷</p>
     </div>
 </template>
 ```
 
 ### 方向
 
-水平（默认）：
+分隔线默认水平铺满容器。
 
 ```vue
+<script setup lang="ts">
+import { Separator } from 'brutx-ui-vue'
+</script>
+
 <template>
     <Separator orientation="horizontal" />
 </template>
 ```
 
-垂直：
+垂直分隔线沿父容器的高度延伸。工具栏等并排布局可以用 `flex` 安排两侧内容。
 
 ```vue
+<script setup lang="ts">
+import { Separator } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <div class="flex h-8 items-center gap-4">
-        <span class="text-sm font-bold">Item 1</span>
+    <div class="flex h-8 items-center gap-3">
+        <span>A3</span>
         <Separator orientation="vertical" />
-        <span class="text-sm font-bold">Item 2</span>
+        <span>24 张</span>
     </div>
 </template>
 ```
 
 ### 文字分隔线
 
-当 `orientation="horizontal"` 且默认插槽有实际内容时，Separator 会渲染为居中文字分隔线：两侧为分隔线，中间为插槽内容。
+将简短标签放到默认插槽。水平分隔线把文字放在左右两段之间，竖线把文字放在上下两段之间。
 
 ```vue
+<script setup lang="ts">
+import { Separator } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <Separator>章节标题</Separator>
+    <Separator variant="primary" size="lg" :decorative="false">印制规格</Separator>
 </template>
 ```
 
-文字分隔线同样支持 `variant` 与 `size`：
+竖向排列时，为标签和线段留出足够的高度。
 
 ```vue
+<script setup lang="ts">
+import { Separator } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <Separator variant="primary" size="lg">主色标题</Separator>
+    <div class="flex min-h-20 items-center justify-center gap-3">
+        <span>自取</span>
+        <Separator orientation="vertical" variant="muted" size="sm">或</Separator>
+        <span>寄送</span>
+    </div>
 </template>
 ```
 
-> **注意**：文字分隔线模式下，`class` 属性会应用到两侧的分隔线上，而非外层容器。这与普通模式下 `class` 应用到分隔线元素上的行为保持一致。
+`class` 作用于线条。带文字时，两段线条共用这组样式。可以在插槽内容上单独设置文字样式。
 
 ## 变体
 
 | 变体 | 说明 |
 |------|------|
 | `default` | 前景色（`bg-brutal-fg`） |
-| `primary` | 主色（`bg-brutal-primary`） |
-| `muted` | 静音色（`bg-brutal-muted`） |
+| `primary` | 主色与前景色混合，突出主要分组 |
+| `muted` | 次要文字色（`bg-brutal-muted-foreground`） |
 
 ```vue
+<script setup lang="ts">
+import { Separator } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <div class="space-y-2">
+    <div class="space-y-4">
         <Separator variant="default" />
         <Separator variant="primary" />
         <Separator variant="muted" />
@@ -102,8 +126,12 @@ import { Separator } from 'brutx-ui-vue'
 | `lg` | `5px` |
 
 ```vue
+<script setup lang="ts">
+import { Separator } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <div class="space-y-2">
+    <div class="space-y-4">
         <Separator size="sm" />
         <Separator size="default" />
         <Separator size="lg" />
@@ -119,4 +147,6 @@ import { Separator } from 'brutx-ui-vue'
 
 ## 可访问性
 
-- **ARIA 属性**：`decorative` 为 `true` 时无语义角色；为 `false` 时自动设置 `role="separator"`
+- 默认的装饰线保留可见文字，线条本身不会被当作分组边界朗读。
+- 需要表达分组边界时，设置 `:decorative="false"`。分隔线会提供 `separator` 角色和方向，默认用插槽文字命名。
+- 可以用 `aria-labelledby` 引用现有标题，或用 `aria-label` 指定名称。把按钮和链接放在分隔线两侧。
