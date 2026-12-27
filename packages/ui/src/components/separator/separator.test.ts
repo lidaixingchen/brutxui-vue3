@@ -96,7 +96,7 @@ describe('Separator', () => {
             props: { variant: 'primary' },
             attachTo: document.body,
         })
-        expect(wrapper.classes()).toContain('bg-brutal-primary')
+        expect(wrapper.classes()).toContain('[--sep-primary-weight:55%]')
     })
 
     it('applies muted variant classes', () => {
@@ -104,7 +104,7 @@ describe('Separator', () => {
             props: { variant: 'muted' },
             attachTo: document.body,
         })
-        expect(wrapper.classes()).toContain('bg-brutal-muted')
+        expect(wrapper.classes()).toContain('bg-brutal-muted-foreground')
     })
 
     it('applies sm size via CSS variable', () => {
@@ -154,13 +154,15 @@ describe('Separator', () => {
         expect(wrapper.findAll('div.flex-1').length).toBe(0)
     })
 
-    it('renders plain separator with label slot when vertical', () => {
+    it('垂直方向在文字上下绘制两段线条', () => {
         const wrapper = mount(Separator, {
             props: { orientation: 'vertical' },
             slots: { default: 'OR' },
             attachTo: document.body,
         })
-        expect(wrapper.findAll('div.flex-1').length).toBe(0)
+        expect(wrapper.findAll('div.flex-1')).toHaveLength(2)
+        expect(wrapper.get('span').text()).toBe('OR')
+        expect(wrapper.classes()).toContain('flex-col')
     })
 
     it('applies variant to text separator lines', () => {
@@ -171,7 +173,7 @@ describe('Separator', () => {
         })
         const lines = wrapper.findAll('div.flex-1')
         lines.forEach(line => {
-            expect(line.classes()).toContain('bg-brutal-primary')
+            expect(line.classes()).toContain('[--sep-primary-weight:55%]')
         })
     })
 

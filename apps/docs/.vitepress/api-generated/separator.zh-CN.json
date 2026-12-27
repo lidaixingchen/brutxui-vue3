@@ -28,7 +28,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/separator/Separator.vue",
-            "line": 12
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -65,7 +65,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/separator/Separator.vue",
-            "line": 13
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -97,11 +97,11 @@
             ],
             "references": []
           },
-          "description": "选择水平或垂直方向；文字内容仅在水平方向居中显示在线段之间。",
+          "description": "选择水平或垂直方向，文字居中排列在线段之间。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/separator/Separator.vue",
-            "line": 14
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -132,11 +132,11 @@
             ],
             "references": []
           },
-          "description": "设为装饰元素时不暴露分隔线语义；关闭后设置 `role=\"separator\"` 及方向语义。",
+          "description": "装饰线保留可见文字。设为 false 时提供分隔线角色和方向，默认使用插槽文字命名。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/separator/Separator.vue",
-            "line": 15
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -168,7 +168,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/separator/Separator.vue",
-            "line": 16
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -188,6 +188,144 @@
           }
         },
         {
+          "id": "api-component_3Aseparator_2FSeparator-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "根元素的 DOM ID，用于标签关联、选择器和页面定位。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/separator/Separator.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aseparator_2FSeparator-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用为根元素提供补充描述的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/separator/Separator.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aseparator_2FSeparator-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/separator/Separator.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aseparator_2FSeparator-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用提供根元素无障碍名称的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/separator/Separator.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aseparator_2FSeparator-props-dir",
+          "name": "dir",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "设置根元素及其文本的书写方向，例如 ltr、rtl 或 auto。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/separator/Separator.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aseparator_2FSeparator-props-lang",
+          "name": "lang",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "标记根元素内容的语言，供读屏发音和浏览器文本处理使用。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/separator/Separator.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Aseparator_2FSeparator-slots-default",
           "name": "default",
           "kind": "slots",
@@ -196,7 +334,7 @@
             "literals": [],
             "references": []
           },
-          "description": "可选的分隔线内容；水平且插槽有内容时在线段间显示文字，否则作为内容传给底层 Reka UI 分隔线原语。",
+          "description": "两段线之间的简短标签。内容为空时显示一条连续线。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/separator/Separator.vue"

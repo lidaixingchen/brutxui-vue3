@@ -1216,6 +1216,7 @@
     "composables": [],
     "directives": [],
     "lib": [
+      "field-attributes.ts",
       "slot-utils.ts"
     ]
   },
