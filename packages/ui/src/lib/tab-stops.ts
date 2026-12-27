@@ -1,6 +1,6 @@
 import { getComputedStyle } from './env'
 
-const TAB_STOPS = 'a[href], area[href], button, input, textarea, select, summary, iframe, [contenteditable], [tabindex]'
+export const TAB_STOPS = 'a[href], area[href], button, input, textarea, select, summary, iframe, [contenteditable], [tabindex]'
 
 function isTabStop(element: HTMLElement): boolean {
     return (element.tabIndex >= 0 || (!element.hasAttribute('tabindex') && element.isContentEditable))

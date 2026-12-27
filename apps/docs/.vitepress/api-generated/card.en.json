@@ -37,7 +37,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card/Card.vue",
-            "line": 12
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -75,7 +75,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card/Card.vue",
-            "line": 13
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -112,7 +112,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card/Card.vue",
-            "line": 15
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -148,7 +148,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card/Card.vue",
-            "line": 17
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -183,7 +183,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card/Card.vue",
-            "line": 18
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -218,7 +218,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card/Card.vue",
-            "line": 20
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -250,7 +250,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card/Card.vue",
-            "line": 21
+            "line": 24
           },
           "origin": "declared",
           "required": false,

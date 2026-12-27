@@ -270,8 +270,11 @@ export const en: Locale = {
         readingInstructions: 'Use arrow keys to read items, Home and End to reach the first and last, Tab to leave, and Escape to dismiss the tooltip.',
         positionText: 'Item {position} of {count}',
     },
+    card: {
+        action: 'Card action',
+    },
     card3d: {
-        ariaLabel: '3D Interactive Card',
+        ariaLabel: '3D card',
     },
     avatar: {
         statusOnline: 'Online',

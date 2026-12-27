@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
-import { requestAnimationFrame } from '@/lib/env'
+import { useCardActivation, cardActionClasses } from '@/lib/card-activation'
+import Button from '../button/Button.vue'
 import { brutalHoverLiftNoX, brutalPress, brutalVerticalPressTarget } from '@/lib/brutal-interaction-variants'
 import { cardVariants } from './card-variants'
+
+defineOptions({ inheritAttrs: false })
 
 type CardVariantProps = VariantProps<typeof cardVariants>
 
@@ -37,6 +40,13 @@ const emit = defineEmits<{
 
 const isInteractive = computed(() => props.interactive || props.variant === 'interactive')
 
+const surface = ref<HTMLElement | null>(null)
+const { composite, surfaceAttrs, actionAttrs, listeners } = useCardActivation(surface, {
+    interactive: () => isInteractive.value,
+    disabled: () => props.disabled,
+    activate: event => emit('activate', event),
+})
+
 const classes = computed(() =>
     cn(
         // 禁用时剥离 interactive 变体的交互样式（悬停/按压/手型），保持视觉禁用
@@ -46,74 +56,26 @@ const classes = computed(() =>
             texture: props.texture,
             deco: props.deco,
         }),
-        isInteractive.value && !props.disabled && FOCUS_RING_CLASSES,
+        composite.value && 'relative isolate',
+        isInteractive.value && !props.disabled && !composite.value && FOCUS_RING_CLASSES,
         props.interactive && !props.disabled && props.variant !== 'interactive' &&
             ['cursor-pointer', brutalHoverLiftNoX, brutalPress, brutalVerticalPressTarget],
         props.class
     )
 )
-
-// 键盘激活（Enter keydown / Space keyup）后，浏览器会对 role="button" 的元素合成 click，
-// 用标志位吞掉这次合成 click，避免与键盘 emit 重复触发
-let suppressSyntheticClick = false
-
-// 事件目标是否为卡片内部的嵌套交互元素（如内部按钮/链接/输入框）。
-// 键盘 Enter/Space 与点击事件都会从子元素冒泡到卡片根节点，命中嵌套控件时须忽略，
-// 避免"子元素动作 + 卡片 activate"双重触发。
-// closest 的选择器包含 [role="button"]，会命中卡片自身（根 div 同为 role="button"），
-// 因此须排除 currentTarget——否则事件落在卡片内部普通元素（如 <span>）时也会被误判
-function isEventFromNestedInteractive(
-    target: EventTarget | null,
-    currentTarget: EventTarget | null,
-): boolean {
-    if (target === currentTarget || !(target instanceof Element)) return false
-    const nestedInteractive = target.closest('a, button, input, select, textarea, [role="button"]')
-    return !!nestedInteractive && nestedInteractive !== currentTarget
-}
-
-function onKeydown(e: KeyboardEvent) {
-    if (!isInteractive.value || props.disabled || e.repeat) return
-    if (isEventFromNestedInteractive(e.target, e.currentTarget)) return
-    if (e.key === 'Enter' || e.key === ' ') e.preventDefault()
-    if (e.key === 'Enter') {
-        suppressSyntheticClick = true
-        emit('activate', e)
-        requestAnimationFrame(() => { suppressSyntheticClick = false })
-    }
-}
-
-function onKeyup(e: KeyboardEvent) {
-    if (!isInteractive.value || props.disabled || e.repeat || e.key !== ' ') return
-    if (isEventFromNestedInteractive(e.target, e.currentTarget)) return
-    e.preventDefault()
-    suppressSyntheticClick = true
-    emit('activate', e)
-    requestAnimationFrame(() => { suppressSyntheticClick = false })
-}
-
-function onClick(e: MouseEvent) {
-    if (!isInteractive.value || props.disabled) return
-    // 忽略中键/右键激活
-    if (e.button !== 0) return
-    if (isEventFromNestedInteractive(e.target, e.currentTarget)) return
-    if (suppressSyntheticClick) {
-        suppressSyntheticClick = false
-        return
-    }
-    emit('activate', e)
-}
 </script>
 
 <template>
-    <div
-        :class="classes"
-        :role="isInteractive ? 'button' : undefined"
-        :tabindex="isInteractive ? (props.disabled ? -1 : 0) : undefined"
-        :aria-disabled="isInteractive && props.disabled ? true : undefined"
-        @click="onClick"
-        @keydown="onKeydown"
-        @keyup="onKeyup"
-    >
+    <div ref="surface" v-bind="surfaceAttrs($attrs)" :class="classes" v-on="listeners">
+        <Button
+            v-if="composite"
+            data-slot="card-primary-action"
+            type="button"
+            variant="link"
+            :disabled="props.disabled"
+            :class="cardActionClasses"
+            v-bind="actionAttrs($attrs)"
+        />
         <slot />
     </div>
 </template>

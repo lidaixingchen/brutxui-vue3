@@ -622,6 +622,7 @@ export interface Locale {
     chatBubble: ChatBubbleLocale
     scratchCard: ScratchCardLocale
     sketchyChart: SketchyChartLocale
+    card?: { action: string }
     card3d: Card3dLocale
     avatar: AvatarLocale
     hardcoreInput: HardcoreInputLocale

@@ -3,6 +3,8 @@ import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { getComputedStyle } from '@/lib/env'
+import { useCardActivation, cardActionClasses } from '@/lib/card-activation'
+import Button from '../button/Button.vue'
 import { useReducedMotion } from '@/composables/useReducedMotion'
 import { useLocale } from '@/composables/useLocale'
 import { card3dVariants, card3dShadowClasses, DEFAULT_CARD3D_OFFSET_PX } from './card-3d-variants'
@@ -42,6 +44,12 @@ const emit = defineEmits<{
 }>()
 
 const cardRef = ref<HTMLDivElement | null>(null)
+const { composite, surfaceAttrs, actionAttrs, listeners } = useCardActivation(cardRef, {
+    interactive: () => props.clickable,
+    disabled: () => props.disabled,
+    activate: event => emit('click', event),
+})
+const cardLabel = computed(() => props.clickable ? { 'aria-label': props.ariaLabel } : {})
 const rx = ref(0)
 const ry = ref(0)
 const isHovered = ref(false)
@@ -158,62 +166,17 @@ const shadowStyles = computed(() => {
 })
 
 const containerClasses = computed(() =>
-    cn('relative z-0 inline-block w-full', props.class)
+    cn('relative z-0 inline-block min-w-0 max-w-full w-full', props.class)
 )
 
 const cardClasses = computed(() =>
     cn(
         card3dVariants({ shadow: props.shadow, variant: props.variant }),
-        props.clickable && !props.disabled && FOCUS_RING_CLASSES,
-        props.clickable && 'cursor-pointer',
+        composite.value && 'isolate',
+        props.clickable && !props.disabled && !composite.value && FOCUS_RING_CLASSES,
+        props.clickable && !props.disabled && 'cursor-pointer',
     )
 )
-
-const cardAttrs = computed(() => props.clickable
-    ? {
-        tabindex: props.disabled ? -1 : 0,
-        role: 'button' as const,
-        'aria-disabled': props.disabled || undefined,
-        // 仅显式提供 ariaLabel 时设置；未提供则由 slot 内容充当可访问名称，
-        // 避免通用文案覆盖卡片实际内容（外层 role="group" 已带通用组标签）
-        'aria-label': props.ariaLabel,
-    }
-    : {})
-
-// 标记键盘激活即将合成的 click：Enter keydown / Space keyup 的 emit 之后，浏览器会对
-// role="button" 元素再派发一个 detail 恒为 0 的合成 click。仅当此标志位置位时才吞掉
-// 那一次 click，避免把程序化 .click() / 辅助技术合成 click（detail 同为 0）一并误吞。
-let suppressSyntheticClick = false
-
-const handleClick = (event: MouseEvent) => {
-    if (props.disabled || !props.clickable) return
-    // 先清标志位：无论是否吞掉本次 click，键盘 emit 产生的合成 click 只应被吞一次
-    const swallowSynthetic = event.detail === 0 && suppressSyntheticClick
-    suppressSyntheticClick = false
-    if (swallowSynthetic) return
-    emit('click', event)
-}
-
-const handleKeydown = (event: KeyboardEvent) => {
-    if (props.disabled || !props.clickable) return
-    if (event.key === 'Enter') {
-        event.preventDefault()
-        // 长按触发的重复 keydown 仍要阻止默认行为，但跳过 emit 避免重复触发
-        if (event.repeat) return
-        suppressSyntheticClick = true
-        emit('click', event)
-    } else if (event.key === ' ') {
-        // 阻止页面滚动；激活移到 keyup，符合 WAI-ARIA button 模式（可移开焦点取消）
-        event.preventDefault()
-    }
-}
-
-const handleKeyup = (event: KeyboardEvent) => {
-    if (props.disabled || !props.clickable || event.repeat || event.key !== ' ') return
-    event.preventDefault()
-    suppressSyntheticClick = true
-    emit('click', event)
-}
 
 const shadowClasses = computed(() =>
     cn(card3dShadowClasses)
@@ -226,13 +189,21 @@ const shadowClasses = computed(() =>
             ref="cardRef"
             :class="cardClasses"
             :style="cardStyles"
-            v-bind="cardAttrs"
+            v-bind="surfaceAttrs(cardLabel)"
             @pointermove="handlePointerMove"
             @pointerleave="handlePointerLeave"
-            @click="handleClick"
-            @keydown="handleKeydown"
-            @keyup="handleKeyup"
+            @pointercancel="handlePointerLeave"
+            v-on="listeners"
         >
+            <Button
+                v-if="composite"
+                data-slot="card-primary-action"
+                type="button"
+                variant="link"
+                :disabled="props.disabled"
+                :class="cardActionClasses"
+                v-bind="actionAttrs(cardLabel)"
+            />
             <slot />
         </div>
         <!-- 绝对定位的底色 div 模拟物理阴影 -->

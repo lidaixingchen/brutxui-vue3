@@ -223,6 +223,7 @@
     "directives": [],
     "lib": [
       "brutal-interaction-variants.ts",
+      "card-activation.ts",
       "env.ts"
     ]
   },
@@ -237,6 +238,7 @@
     ],
     "directives": [],
     "lib": [
+      "card-activation.ts",
       "defaults.ts",
       "env.ts"
     ]

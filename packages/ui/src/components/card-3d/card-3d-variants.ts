@@ -12,7 +12,7 @@ export const DEFAULT_CARD3D_OFFSET_PX = CARD3D_SHADOW_OFFSETS.default
 
 export const card3dVariants = cva(
     [
-        'relative',
+        'relative min-w-0 wrap-anywhere',
         'border-3 border-brutal',
         'rounded-brutal',
         'transition-transform duration-200 motion-reduce:transition-none ease-out',

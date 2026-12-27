@@ -270,8 +270,11 @@ export const zhCN: Locale = {
         readingInstructions: '方向键逐项读取，Home 和 End 跳至首尾，Tab 离开，Esc 关闭提示。',
         positionText: '第 {position} 项，共 {count} 项',
     },
+    card: {
+        action: '卡片操作',
+    },
     card3d: {
-        ariaLabel: '3D 交互卡片',
+        ariaLabel: '3D 卡片',
     },
     avatar: {
         statusOnline: '在线',
