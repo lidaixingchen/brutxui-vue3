@@ -23,57 +23,25 @@ description: 新粗野主义风格的数据表格组件，支持排序、筛选�
 
 ```vue
 <script setup lang="ts">
-import { ref } from 'vue'
-import { DataTable } from 'brutx-ui-vue'
-import type { DataTableColumn } from 'brutx-ui-vue'
+import { DataTable, type DataTableColumn } from 'brutx-ui-vue/data-table'
 
-interface User {
-    id: number
-    name: string
-    email: string
-    role: string
-    status: string
-}
-
-const columns: DataTableColumn<User>[] = [
-    {
-        id: 'name',
-        header: '姓名',
-        accessorKey: 'name',
-        sortable: true,
-    },
-    {
-        id: 'email',
-        header: '邮箱',
-        accessorKey: 'email',
-        sortable: true,
-    },
-    {
-        id: 'role',
-        header: '角色',
-        accessorKey: 'role',
-    },
-    {
-        id: 'status',
-        header: '状态',
-        accessorKey: 'status',
-        align: 'center',
-    },
+const members = [
+    { id: 1, name: '李妍', role: '管理员' },
+    { id: 2, name: '林宁', role: '编辑' },
 ]
-
-const data = ref<User[]>([
-    { id: 1, name: '张三', email: 'zhangsan@example.com', role: '管理员', status: '活跃' },
-    { id: 2, name: '李四', email: 'lisi@example.com', role: '编辑', status: '活跃' },
-    { id: 3, name: '王五', email: 'wangwu@example.com', role: '访客', status: '未激活' },
-])
+const columns: DataTableColumn<(typeof members)[number]>[] = [
+    { id: 'name', header: '姓名', accessorKey: 'name' },
+    { id: 'role', header: '角色', accessorKey: 'role' },
+]
 </script>
 
 <template>
     <DataTable
-        :data="data"
+        :data="members"
         :columns="columns"
-        :sortable="true"
         row-key="id"
+        title="团队成员"
+        description="查看成员姓名和角色。"
     />
 </template>
 ```
@@ -85,14 +53,21 @@ const data = ref<User[]>([
 ### 启用排序
 
 ```vue
+<script setup lang="ts">
+import { DataTable, type DataTableColumn } from 'brutx-ui-vue/data-table'
+
+const members = [
+    { id: 1, name: '李妍', role: '管理员' },
+    { id: 2, name: '林宁', role: '编辑' },
+]
+const columns: DataTableColumn<(typeof members)[number]>[] = [
+    { id: 'name', header: '姓名', accessorKey: 'name' },
+    { id: 'role', header: '角色', accessorKey: 'role', sortable: false },
+]
+</script>
+
 <template>
-    <DataTable
-        :data="data"
-        :columns="columns"
-        :sortable="true"
-        row-key="id"
-        @sort="handleSort"
-    />
+    <DataTable :data="members" :columns="columns" row-key="id" sortable />
 </template>
 ```
 
@@ -107,13 +82,26 @@ const data = ref<User[]>([
 ### 启用筛选
 
 ```vue
+<script setup lang="ts">
+import { DataTable, type DataTableColumn } from 'brutx-ui-vue/data-table'
+
+const members = [
+    { id: 1, name: '李妍', role: '管理员' },
+    { id: 2, name: '林宁', role: '编辑' },
+]
+const columns: DataTableColumn<(typeof members)[number]>[] = [
+    { id: 'name', header: '姓名', accessorKey: 'name' },
+    { id: 'role', header: '角色', accessorKey: 'role' },
+]
+</script>
+
 <template>
     <DataTable
-        :data="data"
+        :data="members"
         :columns="columns"
-        :filterable="true"
         row-key="id"
-        @filter="handleFilter"
+        filterable
+        filter-placeholder="搜索姓名或角色"
     />
 </template>
 ```
@@ -123,32 +111,72 @@ const data = ref<User[]>([
 ### 启用选择
 
 ```vue
+<script setup lang="ts">
+import { DataTable, type DataTableColumn } from 'brutx-ui-vue/data-table'
+
+const members = [
+    { id: 1, name: '李妍', role: '管理员' },
+    { id: 2, name: '林宁', role: '编辑' },
+]
+const columns: DataTableColumn<(typeof members)[number]>[] = [
+    { id: 'name', header: '姓名', accessorKey: 'name' },
+    { id: 'role', header: '角色', accessorKey: 'role' },
+]
+
+function exportMembers(format: 'csv' | 'json', selected: typeof members = []) {
+    if (format !== 'csv') return
+    const rows = [['姓名', '角色'], ...selected.map(row => [row.name, row.role])]
+    const csv = rows.map(row => row.map(value => `"${value.replaceAll('"', '""')}"`).join(',')).join('\r\n')
+    const link = document.createElement('a')
+    link.download = 'members.csv'
+    link.href = `data:text/csv;charset=utf-8,${encodeURIComponent('\uFEFF' + csv)}`
+    link.click()
+}
+</script>
+
 <template>
     <DataTable
-        :data="data"
+        :data="members"
         :columns="columns"
-        :selectable="true"
         row-key="id"
-        @select="handleSelect"
+        selectable
+        :row-label="member => member.name"
+        @export="exportMembers"
     />
 </template>
 ```
 
-启用 `selectable` 后，每行左侧会显示复选框，表头复选框支持全选 / 取消全选。选中行后底部会显示已选行数，并可导出 CSV。
+启用 `selectable` 后，表头复选框控制当前页。关闭分页后，它控制当前筛选结果或全部数据。切换页码和筛选条件会保留已选记录。底部显示选中总数和清空按钮。监听 `@export` 后，导出按钮会把格式和全部已选记录传给处理函数。示例将固定的成员数据下载为 UTF-8 CSV。
 
 ### 启用分页
 
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { DataTable, type DataTableColumn } from 'brutx-ui-vue/data-table'
+
+const members = [
+    { id: 1, name: '李妍', role: '管理员' },
+    { id: 2, name: '林宁', role: '编辑' },
+    { id: 3, name: '何雨', role: '管理员' },
+    { id: 4, name: '周越', role: '编辑' },
+]
+const columns: DataTableColumn<(typeof members)[number]>[] = [
+    { id: 'name', header: '姓名', accessorKey: 'name' },
+    { id: 'role', header: '角色', accessorKey: 'role' },
+]
+const sizes = [2, 4]
+const pageSize = ref(sizes[0])
+</script>
+
 <template>
     <DataTable
-        :data="data"
+        :data="members"
         :columns="columns"
-        :paginated="true"
-        :default-page-size="10"
-        :page-size-options="[10, 20, 50]"
         row-key="id"
-        @page-change="handlePageChange"
-        @page-size-change="handlePageSizeChange"
+        paginated
+        v-model:page-size="pageSize"
+        :page-size-options="sizes"
     />
 </template>
 ```
@@ -161,7 +189,7 @@ const data = ref<User[]>([
 
 ### 列筛选
 
-支持在每一列头部添加 Popover 筛选器。支持文本搜索、单选（Select）、多选（Multi-Select）以及日期范围（Date Range）筛选。
+开启 `filterable`，再为需要筛选的列指定 `filterType`。筛选生效时，表头图标高亮，按钮的辅助说明也会提示当前状态。支持文本搜索、单选（Select）、多选（Multi-Select）以及日期范围（Date Range）筛选。
 
 隐藏或移除列会清除该列的筛选条件，其他可见列的条件继续保留。
 
@@ -169,44 +197,32 @@ const data = ref<User[]>([
 
 ```vue
 <script setup lang="ts">
-const columns = [
+import { DataTable, type DataTableColumn } from 'brutx-ui-vue/data-table'
+
+const members = [
+    { id: 1, name: '李妍', role: '管理员', status: '活跃', joined: '2026-01-15' },
+    { id: 2, name: '林宁', role: '编辑', status: '离开', joined: '2026-02-15' },
+    { id: 3, name: '何雨', role: '管理员', status: '活跃', joined: '2026-03-15' },
+    { id: 4, name: '周越', role: '编辑', status: '离开', joined: '2026-04-15' },
+]
+const columns: DataTableColumn<(typeof members)[number]>[] = [
     { id: 'name', header: '姓名', accessorKey: 'name', filterType: 'text' },
     {
-        id: 'role',
-        header: '角色',
-        accessorKey: 'role',
+        id: 'role', header: '角色', accessorKey: 'role',
         filterType: 'select',
-        filterOptions: [
-            { label: '管理员', value: '管理员' },
-            { label: '编辑', value: '编辑' }
-        ]
+        filterOptions: ['管理员', '编辑'].map(value => ({ label: value, value })),
     },
     {
-        id: 'status',
-        header: '状态',
-        accessorKey: 'status',
+        id: 'status', header: '状态', accessorKey: 'status',
         filterType: 'multi-select',
-        filterOptions: [
-            { label: '活跃', value: '活跃' },
-            { label: '未激活', value: '未激活' }
-        ]
+        filterOptions: ['活跃', '离开'].map(value => ({ label: value, value })),
     },
-    {
-        id: 'date',
-        header: '入职日期',
-        accessorKey: 'date',
-        filterType: 'date-range'
-    }
+    { id: 'joined', header: '入职日期', accessorKey: 'joined', filterType: 'date-range' },
 ]
 </script>
 
 <template>
-    <DataTable
-        :data="data"
-        :columns="columns"
-        :filterable="true"
-        row-key="id"
-    />
+    <DataTable :data="members" :columns="columns" row-key="id" filterable />
 </template>
 ```
 
@@ -215,21 +231,27 @@ const columns = [
 ```vue
 <script setup lang="ts">
 import { h } from 'vue'
-import { Badge } from 'brutx-ui-vue'
-import type { DataTableColumn } from 'brutx-ui-vue'
+import { Badge } from 'brutx-ui-vue/badge'
+import { DataTable, type DataTableColumn } from 'brutx-ui-vue/data-table'
 
-const columns: DataTableColumn<User>[] = [
+const members = [
+    { id: 1, name: '李妍', role: '管理员' },
+    { id: 2, name: '林宁', role: '编辑' },
+]
+const columns: DataTableColumn<(typeof members)[number]>[] = [
     { id: 'name', header: '姓名', accessorKey: 'name' },
     {
-        id: 'status',
-        header: '状态',
-        accessorKey: 'status',
-        cell: ({ value }) => {
-            return h(Badge, { variant: value === '活跃' ? 'success' : 'danger' }, () => String(value))
-        },
+        id: 'role', header: '角色', accessorKey: 'role',
+        cell: ({ row }) => h(Badge, {
+            variant: row.role === '管理员' ? 'primary' : 'secondary',
+        }, () => row.role),
     },
 ]
 </script>
+
+<template>
+    <DataTable :data="members" :columns="columns" row-key="id" />
+</template>
 ```
 
 通过 `cell` 函数可自定义单元格渲染，支持返回 VNode 或字符串。也可使用具名插槽 `#cell-{columnId}` 进行渲染。
@@ -237,29 +259,37 @@ const columns: DataTableColumn<User>[] = [
 ### 使用插槽
 
 ```vue
-<template>
-    <DataTable
-        :data="data"
-        :columns="columns"
-        row-key="id"
-    >
-        <template #cell-status="{ row, value }">
-            <Badge :variant="value === '活跃' ? 'success' : 'danger'">
-                {{ value }}
-            </Badge>
-        </template>
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Badge } from 'brutx-ui-vue/badge'
+import { Button } from 'brutx-ui-vue/button'
+import { DataTable, type DataTableColumn } from 'brutx-ui-vue/data-table'
 
+const members = [
+    { id: 1, name: '李妍', role: '管理员', status: '活跃', joined: '2026-01-15' },
+    { id: 2, name: '林宁', role: '编辑', status: '离开', joined: '2026-02-15' },
+]
+const columns: DataTableColumn<(typeof members)[number]>[] = [
+    { id: 'name', header: '姓名', accessorKey: 'name' },
+    { id: 'status', header: '状态', accessorKey: 'status' },
+]
+const empty = ref(false)
+</script>
+
+<template>
+    <DataTable :data="empty ? [] : members" :columns="columns" row-key="id">
         <template #toolbar>
-            <Button variant="primary" size="sm">
-                添加用户
+            <Button @click="empty = !empty">
+                {{ empty ? '恢复成员' : '清空列表' }}
             </Button>
         </template>
-
+        <template #cell-status="{ row }">
+            <Badge :variant="row.status === '活跃' ? 'success' : 'accent'">
+                {{ row.status }}
+            </Badge>
+        </template>
         <template #empty>
-            <div class="text-center py-8">
-                <p class="text-lg font-bold">暂无数据</p>
-                <p class="text-sm text-brutal-fg/60">点击上方按钮添加第一条记录</p>
-            </div>
+            <p>列表已清空。使用“恢复成员”重新显示。</p>
         </template>
     </DataTable>
 </template>
@@ -268,39 +298,55 @@ const columns: DataTableColumn<User>[] = [
 ### 加载状态
 
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button } from 'brutx-ui-vue/button'
+import { DataTable, type DataTableColumn } from 'brutx-ui-vue/data-table'
+
+const members = [
+    { id: 1, name: '李妍', role: '管理员' },
+    { id: 2, name: '林宁', role: '编辑' },
+]
+const columns: DataTableColumn<(typeof members)[number]>[] = [
+    { id: 'name', header: '姓名', accessorKey: 'name' },
+    { id: 'role', header: '角色', accessorKey: 'role' },
+]
+const busy = ref(false)
+</script>
+
 <template>
-    <DataTable
-        :data="data"
-        :columns="columns"
-        :loading="isLoading"
-        row-key="id"
-    />
+    <Button :disabled="busy" @click="busy = true">加载成员</Button>
+    <DataTable :data="members" :columns="columns" row-key="id" :loading="busy">
+        <template #loading>
+            <Button @click="busy = false">取消加载</Button>
+        </template>
+    </DataTable>
 </template>
 ```
 
-设置 `loading` 为 `true` 时，表格上方会显示旋转加载动画遮罩。也可通过 `loading` 具名插槽自定义加载态内容。
+`loading` 开启时，表格关闭筛选弹层与分页菜单，暂停表格内的交互。默认显示加载指示器。需要允许取消操作时，在 `#loading` 中放置取消按钮。
 
 ## 尺寸
 
 ```vue
-<template>
-    <!-- 小尺寸 + 紧凑密度，适合信息密集型表格 -->
-    <DataTable
-        :data="data"
-        :columns="columns"
-        :sortable="true"
-        size="sm"
-        :dense="true"
-        row-key="id"
-    />
+<script setup lang="ts">
+import { DataTable, type DataTableColumn } from 'brutx-ui-vue/data-table'
 
-    <!-- 大尺寸，适合展示型表格 -->
-    <DataTable
-        :data="data"
-        :columns="columns"
-        size="lg"
-        row-key="id"
-    />
+const members = [
+    { id: 1, name: '李妍', role: '管理员' },
+    { id: 2, name: '林宁', role: '编辑' },
+]
+const columns: DataTableColumn<(typeof members)[number]>[] = [
+    { id: 'name', header: '姓名', accessorKey: 'name' },
+    { id: 'role', header: '角色', accessorKey: 'role' },
+]
+</script>
+
+<template>
+    <div class="grid min-w-0 gap-6">
+        <DataTable :data="members" :columns="columns" row-key="id" size="sm" dense title="紧凑" />
+        <DataTable :data="members" :columns="columns" row-key="id" size="lg" title="大号" />
+    </div>
 </template>
 ```
 
@@ -309,21 +355,25 @@ const columns: DataTableColumn<User>[] = [
 ### 条纹控制
 
 ```vue
-<template>
-    <!-- 默认开启条纹（偶数行 bg-brutal-muted/50） -->
-    <DataTable
-        :data="data"
-        :columns="columns"
-        row-key="id"
-    />
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button } from 'brutx-ui-vue/button'
+import { DataTable, type DataTableColumn } from 'brutx-ui-vue/data-table'
 
-    <!-- 显式关闭条纹 -->
-    <DataTable
-        :data="data"
-        :columns="columns"
-        :striped="false"
-        row-key="id"
-    />
+const members = [
+    { id: 1, name: '李妍', role: '管理员' },
+    { id: 2, name: '林宁', role: '编辑' },
+]
+const columns: DataTableColumn<(typeof members)[number]>[] = [
+    { id: 'name', header: '姓名', accessorKey: 'name' },
+    { id: 'role', header: '角色', accessorKey: 'role' },
+]
+const striped = ref(true)
+</script>
+
+<template>
+    <Button @click="striped = !striped">{{ striped ? '隐藏条纹' : '显示条纹' }}</Button>
+    <DataTable :data="members" :columns="columns" row-key="id" :striped="striped" />
 </template>
 ```
 
@@ -332,17 +382,59 @@ const columns: DataTableColumn<User>[] = [
 ### 粘性表头
 
 ```vue
+<script setup lang="ts">
+import { DataTable, type DataTableColumn } from 'brutx-ui-vue/data-table'
+
+const memberCount = 100
+const members = Array.from({ length: memberCount }, (_, index) => ({
+    id: index + 1,
+    name: `成员 ${index + 1}`,
+}))
+const columns: DataTableColumn<(typeof members)[number]>[] = [
+    { id: 'id', header: '编号', accessorKey: 'id' },
+    { id: 'name', header: '姓名', accessorKey: 'name' },
+]
+</script>
+
 <template>
-    <DataTable
-        :data="largeData"
-        :columns="columns"
-        :sticky-header="true"
-        row-key="id"
-    />
+    <div class="max-h-64 overflow-auto">
+        <DataTable :data="members" :columns="columns" row-key="id" sticky-header />
+    </div>
 </template>
 ```
 
 启用 `stickyHeader` 后，表头会在页面或外层垂直滚动容器滚动时停留在可视区域顶部。表头与表格主体保持横向滚动同步；虚拟滚动仍由其行滚动区域负责纵向滚动。
+
+### 虚拟滚动
+
+为每一列指定像素宽度，并用稳定的 `row-key` 关联数据与行高。表格按可见范围和预渲染缓冲区挂载行。换行、放大字号或展开详情时，行高随内容增长。虚拟滚动会忽略 `span-method`。
+
+```vue
+<script setup lang="ts">
+import { DataTable, type DataTableColumn } from 'brutx-ui-vue/data-table'
+
+const idWidth = 120
+const nameWidth = 240
+const memberCount = 100
+const members = Array.from({ length: memberCount }, (_, index) => ({
+    id: index + 1,
+    name: `成员 ${index + 1}`,
+}))
+const columns: DataTableColumn<(typeof members)[number]>[] = [
+    { id: 'id', header: '编号', accessorKey: 'id', width: idWidth, fixed: 'left' },
+    { id: 'name', header: '姓名', accessorKey: 'name', width: nameWidth },
+]
+</script>
+
+<template>
+    <DataTable
+        :data="members"
+        :columns="columns"
+        row-key="id"
+        :virtual-scroll="{ enabled: true, rowHeight: 'auto' }"
+    />
+</template>
+```
 
 ## 数据类型
 
@@ -360,9 +452,11 @@ const columns: DataTableColumn<User>[] = [
 | `width` | `number \| 'auto'` | 列宽度 |
 | `minWidth` | `number` | 最小宽度 |
 | `maxWidth` | `number` | 最大宽度 |
-| `align` | `'left' \| 'center' \| 'right'` | 对齐方式 |
+| `align` | `'left' \| 'center' \| 'right'` | 默认随阅读方向对齐到行首。指定 `left` 或 `right` 时固定到对应一侧。 |
+| `fixed` | `'left' \| 'right'` | 按实测宽度固定到左侧或右侧。空间不足时先解除数据列固定，再按需解除行首操作列固定。 |
+| `type` | `'default' \| 'expand'` | 默认显示数据。`expand` 在单元格内显示展开按钮。 |
 | `filterType` | `'text' \| 'select' \| 'multi-select' \| 'date-range'` | 筛选类型，开启后表头会显示对应筛选 Popover |
-| `filterOptions` | `Array<{ label: string; value: any }>` | 筛选可选项，供 `select` 和 `multi-select` 筛选使用 |
+| `filterOptions` | `Array<{ label: string; value: string \| number }>` | 筛选可选项，供 `select` 和 `multi-select` 筛选使用 |
 
 ### DataTableColumnHeaderContext
 
@@ -373,7 +467,7 @@ const columns: DataTableColumn<User>[] = [
 | `id` | `string` | 当前列的 ID |
 | `sortable` | `boolean` | 当前列是否可排序 |
 | `direction` | `'asc' \| 'desc' \| null` | 当前列的排序方向（`null` 表示未排序） |
-| `accessorKey` | `PropertyKey` | 当前列的 accessorKey（如果有） |
+| `accessorKey` | `string` | 当前列的 accessorKey（如果有） |
 | `align` | `'left' \| 'center' \| 'right'` | 当前列的对齐方式 |
 
 ### DataTableVirtualScroll
@@ -381,7 +475,7 @@ const columns: DataTableColumn<User>[] = [
 | 字段 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `enabled` | `boolean` | — | 是否启用虚拟滚动 |
-| `rowHeight` | `number \| 'auto'` | `48` | 每行预估高度（像素），`'auto'` 为根据 DOM 自动测量动态高度（要求所有列必须显式配置宽度） |
+| `rowHeight` | `number \| 'auto'` | `'auto'` | 实测内容高度。传入数字时按像素设置预估高度和最小行高。省略或传入 `'auto'` 时以 48 像素开始估算。 |
 
 ### DataTableFilterState
 
@@ -394,76 +488,56 @@ const columns: DataTableColumn<User>[] = [
 
 ## 程序化控制
 
-DataTable 通过 `defineExpose` 暴露了排序、筛选、选择、分页四组方法与状态，可通过组件 `ref` 在父组件中直接调用，实现"工具栏外置"、"外部按钮触发排序"、"批量操作按钮"等场景。
+用 `useTemplateRef` 获取表格实例，访问排序、筛选、选择、分页和行展开五组状态与方法。下面的外部工具栏和表格共用同一份状态。
 
 ```vue
 <script setup lang="ts">
-import { ref } from 'vue'
-import { DataTable, Button } from 'brutx-ui-vue'
-import type { DataTableColumn } from 'brutx-ui-vue'
+import { computed, useTemplateRef } from 'vue'
+import { Button } from 'brutx-ui-vue/button'
+import { DataTable, type DataTableColumn } from 'brutx-ui-vue/data-table'
 
-interface User {
-    id: number
-    name: string
-    email: string
-    role: string
-    status: string
-}
-
-const tableRef = ref<InstanceType<typeof DataTable> | null>(null)
-
-const columns: DataTableColumn<User>[] = [
-    { id: 'name', header: '姓名', accessorKey: 'name', sortable: true },
-    { id: 'email', header: '邮箱', accessorKey: 'email' },
+const members = [
+    { id: 1, name: '李妍', role: '管理员' },
+    { id: 2, name: '林宁', role: '编辑' },
+    { id: 3, name: '何雨', role: '管理员' },
+    { id: 4, name: '周越', role: '编辑' },
+]
+const columns: DataTableColumn<(typeof members)[number]>[] = [
+    { id: 'name', header: '姓名', accessorKey: 'name' },
     { id: 'role', header: '角色', accessorKey: 'role' },
-    { id: 'status', header: '状态', accessorKey: 'status' },
 ]
+const sizes = [2, 4]
+const table = useTemplateRef('table')
+const atEnd = computed((): boolean => {
+    const page = table.value?.pagination
+    return !page || page.pageIndex.value >= page.pageCount.value
+})
 
-const data: User[] = [
-    { id: 1, name: '张三', email: 'zhangsan@example.com', role: '管理员', status: '活跃' },
-    { id: 2, name: '李四', email: 'lisi@example.com', role: '编辑', status: '未激活' },
-    { id: 3, name: '王五', email: 'wangwu@example.com', role: '访客', status: '活跃' },
-]
-
-// 程序化触发按 name 升序
-function sortByNameAsc() {
-    tableRef.value?.sort.toggleSort('name')
-}
-
-// 程序化设置全局筛选关键字
-function filterByAdmin() {
-    tableRef.value?.filter.setGlobalFilter('管理员')
-}
-
-// 全选当前页
-function selectAll() {
-    tableRef.value?.selection.toggleAllRows()
-}
-
-// 跳转到下一页
-function goNextPage() {
-    tableRef.value?.pagination.nextPage()
+function toggleFilter() {
+    const filter = table.value?.filter
+    filter?.setGlobalFilter(filter.filterState.value.global ? '' : '管理员')
 }
 </script>
 
 <template>
-    <div class="flex flex-wrap items-center gap-2 mb-4">
-        <Button variant="primary" size="sm" @click="sortByNameAsc">按姓名排序</Button>
-        <Button variant="default" size="sm" @click="filterByAdmin">筛选"管理员"</Button>
-        <Button variant="default" size="sm" @click="selectAll">全选当前页</Button>
-        <Button variant="default" size="sm" @click="goNextPage">下一页</Button>
+    <div class="mb-4 flex flex-wrap gap-2">
+        <Button @click="table?.sort.toggleSort('name')">切换姓名排序</Button>
+        <Button @click="toggleFilter">{{ table?.filter.filterState.value.global ? '清除筛选' : '只看管理员' }}</Button>
+        <Button @click="table?.selection.toggleAllRows()">{{ table?.selection.isAllSelected.value ? '取消本页全选' : '全选本页' }}</Button>
+        <Button :disabled="atEnd" @click="table?.pagination.nextPage()">下一页</Button>
     </div>
-
     <DataTable
-        ref="tableRef"
-        :data="data"
+        :data="members"
         :columns="columns"
-        :sortable="true"
-        :filterable="true"
-        :selectable="true"
-        :paginated="true"
-        :default-page-size="2"
         row-key="id"
+        ref="table"
+        :row-label="(member: (typeof members)[number]) => member.name"
+        sortable
+        filterable
+        selectable
+        paginated
+        :default-page-size="sizes[0]"
+        :page-size-options="sizes"
     />
 </template>
 ```
@@ -486,30 +560,11 @@ function goNextPage() {
 
 <ComponentApi name="data-table" />
 
-## DataTableColumn 类型
-
-### DataTableColumn 属性
-
-| 属性 | 类型 | 默认值 | 说明 |
-| --- | --- | --- | --- |
-| `id` | `string` | —（必填） | 列唯一标识 |
-| `header` | `string \| ((ctx) => string)` | —（必填） | 列头文本或渲染函数 |
-| `accessorKey` | `keyof T & string` | — | 数据字段键 |
-| `accessorFn` | `(row: T) => unknown` | — | 自定义取值函数 |
-| `cell` | `(props) => VNode \| string` | — | 自定义单元格渲染函数 |
-| `sortable` | `boolean` | — | 该列是否可排序 |
-| `hidden` | `boolean` | — | 是否隐藏该列 |
-| `width` | `number \| 'auto'` | — | 列宽 |
-| `minWidth` | `number` | — | 最小列宽 |
-| `maxWidth` | `number` | — | 最大列宽 |
-| `align` | `'left' \| 'center' \| 'right'` | 行首 | 表头和单元格默认按阅读方向对齐到行首。指定 `left` 或 `right` 时固定在对应一侧，`center` 表示居中。 |
-| `fixed` | `'left' \| 'right'` | — | 将列固定在指定的左边或右边，展开和选择列始终贴靠行首。偏移量按实际列宽计算，需要稳定宽度时可设置 `width`。 |
-| `type` | `'default' \| 'expand'` | `'default'` | 列类型（`expand` 为展开列） |
-
 ## 可访问性
 
 表格通过 `role="grid"` 标识数据区，筛选框与分页导航各自独立。常规、吸顶和虚拟滚动布局共用以下操作。
 
+- 表头和表体各自滚动时，`Tab` 可进入有溢出的纯文本表体。行内有可操作控件时，`Tab` 直接进入控件。聚焦或打开列筛选时，表格优先露出完整列名和按钮，列宽超过可用空间时保留按钮可见。
 - 用 `Tab` 到达表头或其他控件。表头或单元格获得焦点后，方向键按行列移动，`Home` 和 `End` 到达本行首尾。按住 `Ctrl` 或 `Command` 再按 `Home` 或 `End` 可到达整个网格的首尾。
 - 在可排序的表头按 `Enter` 或空格键切换排序，`aria-sort` 标明当前方向。单元格中的输入框和按钮保留自己的键盘操作。
 - 为可编辑数据配置稳定的 `row-key`。编辑值触发排序时，只要该行仍在当前结果中，表格会把焦点和选区保留在该行的编辑控件上。使用 `Tab` 进入单元格控件时，表格会横向滚动，让控件避开固定列。
@@ -527,4 +582,4 @@ A: 组件内部按"筛选 → 排序 → 分页"的顺序处理数据。即先�
 
 **Q: 数据量很大时如何优化表格性能？**
 
-A: 当数据量超过数百行时，建议启用虚拟滚动功能。通过配置 `:virtual-scroll="{ enabled: true }"` 属性，表格将只渲染可视区域内的行，大幅减少 DOM 节点数量。同时可以设置 `:dense="true"` 来压缩行高，进一步提升可视区域内的信息密度。
+A: 先用分页控制每页行数。长列表连续浏览时，可启用[虚拟滚动](#虚拟滚动)。设置 `dense` 可压缩单元格的纵向留白。
