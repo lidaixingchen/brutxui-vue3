@@ -13,6 +13,9 @@ describe('patchBrutalistCss', () => {
         const compiler = new TokenStyleCompiler()
         const patched = patchBrutalistCss(template, compiler)
 
+        const animations = readFileSync(resolve(process.cwd(), '../shared/src/tokens/animation-utilities.css'), 'utf8')
+        expect(patched).toContain(animations.trimEnd())
+        expect(patched).toBe(template)
         expect(patched).toContain(`${THEME_START}\n@theme inline {`)
         expect(patched.match(/^@theme inline \{/gm)).toHaveLength(1)
         expect(patched.match(/^@theme \{/gm)).toHaveLength(1)

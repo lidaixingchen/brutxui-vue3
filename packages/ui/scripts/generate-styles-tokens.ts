@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import {
     compareGeneratedOutputs,
+    patchAnimationUtilities,
     type GeneratedOutput,
     withGenerateLock,
     writeGeneratedOutputs,
@@ -47,7 +48,7 @@ export function patchStylesCss(content: string, compiler: TokenStyleCompiler): s
         compiler.compilePatternUtilityBlock(INDENT_SPACES_PATTERNS),
         'styles.css',
     );
-    return current;
+    return patchAnimationUtilities(current, 'styles.css');
 }
 
 export function patchPreflightCss(content: string, compiler: TokenStyleCompiler): string {

@@ -1,9 +1,16 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { ANIMATION_UTILS_END, ANIMATION_UTILS_START, replaceBetweenMarkers } from './tokens/markers.js'
 
 export type { GenerateLockOptions } from './lock.js'
 export { acquireGenerateLock, withGenerateLock } from './lock.js'
+
+/** 组件包和源码安装共用动效层，保留工具类的层叠顺序和减少动态效果偏好。 */
+export function patchAnimationUtilities(content: string, sourceLabel: string): string {
+    const styles = fs.readFileSync(path.join(import.meta.dirname, 'tokens', 'animation-utilities.css'), 'utf8').trimEnd()
+    return replaceBetweenMarkers(content, ANIMATION_UTILS_START, ANIMATION_UTILS_END, styles, sourceLabel)
+}
 
 export interface GeneratedOutput {
     relativePath: string

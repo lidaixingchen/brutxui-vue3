@@ -14,6 +14,8 @@ export const CLI_UTILS_START: string = '/* @brutx:cli-utils-template:start */';
 export const CLI_UTILS_END: string = '/* @brutx:cli-utils-template:end */';
 export const PATTERN_UTILS_START: string = '/* @brutx:pattern-utilities:start */';
 export const PATTERN_UTILS_END: string = '/* @brutx:pattern-utilities:end */';
+export const ANIMATION_UTILS_START: string = '/* @brutx:animation-utilities:start */';
+export const ANIMATION_UTILS_END: string = '/* @brutx:animation-utilities:end */';
 export const CLI_UTIL_RULES_START: string = '/* @brutx:utility-rules:start */';
 export const CLI_UTIL_RULES_END: string = '/* @brutx:utility-rules:end */';
 

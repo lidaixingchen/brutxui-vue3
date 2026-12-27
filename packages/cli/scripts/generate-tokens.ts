@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import {
     compareGeneratedOutputs,
+    patchAnimationUtilities,
     type GeneratedOutput,
     withGenerateLock,
     writeGeneratedOutputs,
@@ -128,7 +129,7 @@ export function patchBrutalistCss(content: string, compiler: TokenStyleCompiler)
         compiler.compileCliUtilityRules(),
         'brutalist.css',
     );
-    return current;
+    return patchAnimationUtilities(current, 'brutalist.css');
 }
 
 export function patchConstantsTs(content: string): string {

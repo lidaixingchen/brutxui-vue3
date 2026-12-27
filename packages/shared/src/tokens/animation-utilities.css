@@ -1,0 +1,448 @@
+@layer utilities {
+    @keyframes nb-shrink {
+        from {
+            width: 100%;
+        }
+        to {
+            width: 0%;
+        }
+    }
+
+    .animate-nb-shrink {
+        animation: nb-shrink var(--speed, 3s) linear forwards;
+    }
+
+    @keyframes indeterminate {
+        0% {
+            inset-inline-start: -50%;
+        }
+        100% {
+            inset-inline-start: 100%;
+        }
+    }
+
+    .animate-indeterminate {
+        animation: indeterminate 1.5s ease-in-out infinite;
+    }
+
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+        }
+
+        to {
+            opacity: 1;
+        }
+    }
+
+    @keyframes fadeOut {
+        from {
+            opacity: 1;
+        }
+
+        to {
+            opacity: 0;
+        }
+    }
+
+    @keyframes zoomIn {
+        from {
+            opacity: 0;
+            transform: scale(0.95);
+        }
+
+        to {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+    @keyframes zoomOut {
+        from {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        to {
+            opacity: 0;
+            transform: scale(0.95);
+        }
+    }
+
+    @keyframes slideIn {
+        from {
+            transform: translateY(-4px);
+            opacity: 0;
+        }
+
+        to {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    }
+
+    @keyframes slideOut {
+        from {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        to {
+            transform: translateY(-4px);
+            opacity: 0;
+        }
+    }
+
+    @keyframes accordion-down {
+        from {
+            height: 0;
+        }
+        to {
+            height: var(--reka-accordion-content-height);
+        }
+    }
+
+    @keyframes accordion-up {
+        from {
+            height: var(--reka-accordion-content-height);
+        }
+        to {
+            height: 0;
+        }
+    }
+
+    .animate-accordion-down {
+        animation: accordion-down 0.2s ease-out;
+    }
+
+    .animate-accordion-up {
+        animation: accordion-up 0.2s ease-out;
+    }
+
+    @keyframes marquee-left {
+        from {
+            transform: translateX(0%);
+        }
+        to {
+            transform: translateX(-100%);
+        }
+    }
+
+    @keyframes marquee-right {
+        from {
+            transform: translateX(-100%);
+        }
+        to {
+            transform: translateX(0%);
+        }
+    }
+
+    .animate-marquee-left {
+        animation: marquee-left var(--speed, 20s) linear infinite;
+    }
+
+    .animate-marquee-right {
+        animation: marquee-right var(--speed, 20s) linear infinite;
+    }
+
+    .animate-in {
+        animation-name: enter;
+        animation-duration: 150ms;
+        --tw-enter-opacity: initial;
+        --tw-enter-scale: initial;
+        --tw-enter-translate-x: initial;
+        --tw-enter-translate-y: initial;
+    }
+
+    .animate-out {
+        animation-name: exit;
+        animation-duration: 150ms;
+        --tw-exit-opacity: initial;
+        --tw-exit-scale: initial;
+        --tw-exit-translate-x: initial;
+        --tw-exit-translate-y: initial;
+    }
+
+    @keyframes enter {
+        from {
+            opacity: var(--tw-enter-opacity, 1);
+            transform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1));
+        }
+    }
+
+    @keyframes exit {
+        to {
+            opacity: var(--tw-exit-opacity, 1);
+            transform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1));
+        }
+    }
+
+    .fade-in-0 {
+        --tw-enter-opacity: 0;
+    }
+
+    .fade-out-0 {
+        --tw-exit-opacity: 0;
+    }
+
+    .zoom-in-95 {
+        --tw-enter-scale: 0.95;
+    }
+
+    .zoom-out-95 {
+        --tw-exit-scale: 0.95;
+    }
+
+    .slide-in-from-top,
+    .slide-in-from-top-2 {
+        --tw-enter-translate-y: -0.5rem;
+    }
+
+    .slide-in-from-bottom,
+    .slide-in-from-bottom-2 {
+        --tw-enter-translate-y: 0.5rem;
+    }
+
+    .slide-in-from-left,
+    .slide-in-from-left-2 {
+        --tw-enter-translate-x: -0.5rem;
+    }
+
+    .slide-in-from-right,
+    .slide-in-from-right-2 {
+        --tw-enter-translate-x: 0.5rem;
+    }
+
+    .slide-in-from-left-1\/2 {
+        --tw-enter-translate-x: -50%;
+    }
+
+    .slide-in-from-top-\[48\%\] {
+        --tw-enter-translate-y: -48%;
+    }
+
+    .slide-out-to-top {
+        --tw-exit-translate-y: -0.5rem;
+    }
+
+    .slide-out-to-bottom {
+        --tw-exit-translate-y: 0.5rem;
+    }
+
+    .slide-out-to-left {
+        --tw-exit-translate-x: -0.5rem;
+    }
+
+    .slide-out-to-right {
+        --tw-exit-translate-x: 0.5rem;
+    }
+
+    .slide-out-to-right-full {
+        --tw-exit-translate-x: 100%;
+    }
+
+    .slide-out-to-left-1\/2 {
+        --tw-exit-translate-x: -50%;
+    }
+
+    .slide-out-to-top-\[48\%\] {
+        --tw-exit-translate-y: -48%;
+    }
+
+    .data-\[state\=instant-open\]\:animate-in[data-state="instant-open"],
+    .data-\[state\=delayed-open\]\:animate-in[data-state="delayed-open"],
+    .data-\[state\=open\]\:animate-in[data-state="open"] {
+        animation-name: enter;
+        animation-duration: 150ms;
+    }
+
+    .data-\[state\=closed\]\:animate-out[data-state="closed"] {
+        animation-name: exit;
+        animation-duration: 150ms;
+    }
+
+    .data-\[state\=open\]\:animate-accordion-down[data-state="open"] {
+        animation: accordion-down 0.2s ease-out;
+    }
+
+    .data-\[state\=closed\]\:animate-accordion-up[data-state="closed"] {
+        animation: accordion-up 0.2s ease-out;
+    }
+
+    .data-\[state\=open\]\:fade-in-0[data-state="open"] {
+        --tw-enter-opacity: 0;
+    }
+
+    .data-\[state\=closed\]\:fade-out-0[data-state="closed"] {
+        --tw-exit-opacity: 0;
+    }
+
+    .data-\[state\=open\]\:zoom-in-95[data-state="open"] {
+        --tw-enter-scale: 0.95;
+    }
+
+    .data-\[state\=closed\]\:zoom-out-95[data-state="closed"] {
+        --tw-exit-scale: 0.95;
+    }
+
+    .data-\[state\=open\]\:slide-in-from-top[data-state="open"],
+    .data-\[side\=bottom\]\:slide-in-from-top-2[data-side="bottom"] {
+        --tw-enter-translate-y: -0.5rem;
+    }
+
+    .data-\[state\=open\]\:slide-in-from-bottom[data-state="open"],
+    .data-\[side\=top\]\:slide-in-from-bottom-2[data-side="top"] {
+        --tw-enter-translate-y: 0.5rem;
+    }
+
+    .data-\[state\=open\]\:slide-in-from-left[data-state="open"],
+    .data-\[side\=right\]\:slide-in-from-left-2[data-side="right"] {
+        --tw-enter-translate-x: -0.5rem;
+    }
+
+    .data-\[state\=open\]\:slide-in-from-right[data-state="open"],
+    .data-\[side\=left\]\:slide-in-from-right-2[data-side="left"] {
+        --tw-enter-translate-x: 0.5rem;
+    }
+
+    .data-\[state\=open\]\:slide-in-from-left-1\/2[data-state="open"] {
+        --tw-enter-translate-x: -50%;
+    }
+
+    .data-\[state\=open\]\:slide-in-from-top-\[48\%\][data-state="open"] {
+        --tw-enter-translate-y: -48%;
+    }
+
+    .data-\[state\=closed\]\:slide-out-to-top[data-state="closed"] {
+        --tw-exit-translate-y: -0.5rem;
+    }
+
+    .data-\[state\=closed\]\:slide-out-to-bottom[data-state="closed"] {
+        --tw-exit-translate-y: 0.5rem;
+    }
+
+    .data-\[state\=closed\]\:slide-out-to-left[data-state="closed"] {
+        --tw-exit-translate-x: -0.5rem;
+    }
+
+    .data-\[state\=closed\]\:slide-out-to-right[data-state="closed"] {
+        --tw-exit-translate-x: 0.5rem;
+    }
+
+    .data-\[state\=closed\]\:slide-out-to-left-1\/2[data-state="closed"] {
+        --tw-exit-translate-x: -50%;
+    }
+
+    .data-\[state\=closed\]\:slide-out-to-top-\[48\%\][data-state="closed"] {
+        --tw-exit-translate-y: -48%;
+    }
+
+    /* ============================================
+       Brutalism Animation Presets
+       ============================================ */
+
+    .animate-brutal-badge-pulse {
+        animation: brutal-badge-pulse 1.2s ease-in-out infinite;
+    }
+
+    .animate-brutal-stamp {
+        animation: brutal-stamp-impact 260ms var(--ease-brutal-bounce);
+    }
+
+    .animate-brutal-drum {
+        animation: brutal-drum-tick 140ms var(--ease-brutal-snap);
+    }
+
+    .animate-brutal-hazard {
+        animation: brutal-hazard-slide 900ms linear infinite;
+    }
+
+    /* 工业 LED 脉冲光晕：status-success 色扩散后消散 */
+    .animate-brutal-led {
+        animation: brutal-led-pulse 1.6s ease-out infinite;
+    }
+
+    /* 百叶窗入场：clip-path 分段快速拉开（时长严控 140~180ms）。
+       以转义选择器实现 data-[state=open] 变体——手写 @layer utilities 类不带变体修饰符支持 */
+    .data-\[state\=open\]\:animate-brutal-shutter[data-state="open"] {
+        animation: brutal-shutter-in 160ms var(--ease-brutal-snap);
+    }
+
+    /* ============================================
+       Brutalism Keyframes
+       ============================================ */
+
+    @keyframes brutal-badge-pulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.6); }
+    }
+
+    /* 敲印回弹：瞬间放大带微旋转后回弹归位（Stamp Impact） */
+    @keyframes brutal-stamp-impact {
+        0% { transform: scale(1) rotate(0deg); }
+        35% { transform: scale(1.3) rotate(-4deg); }
+        60% { transform: scale(0.92) rotate(2deg); }
+        100% { transform: scale(1) rotate(0deg); }
+    }
+
+    /* 滚轮翻页：数字自上滑入归位（Drum Ticker） */
+    @keyframes brutal-drum-tick {
+        0% { transform: translateY(-45%); opacity: 0.2; }
+        100% { transform: translateY(0); opacity: 1; }
+    }
+
+    /* 警戒斜纹平移：x 位移 = 轴向周期 20px / cos45°，保证 -45° 纹理循环无缝 */
+    @keyframes brutal-hazard-slide {
+        from { background-position-x: 0; }
+        to { background-position-x: 28.2842712475px; }
+    }
+
+    /* 百叶窗展开（Shutter Reveal）：水平中缝向上下两端快速拉开 */
+    @keyframes brutal-shutter-in {
+        0% { clip-path: polygon(0 50%, 100% 50%, 100% 50%, 0 50%); opacity: 0.6; }
+        60% { clip-path: polygon(0 12%, 100% 12%, 100% 88%, 0 88%); opacity: 1; }
+        100% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; }
+    }
+
+    /* 工业 LED 脉冲：光晕扩散消散循环 */
+    @keyframes brutal-led-pulse {
+        0% { box-shadow: 0 0 0 0 var(--brutal-status-success, #22c55e); }
+        70% { box-shadow: 0 0 0 8px transparent; }
+        100% { box-shadow: 0 0 0 0 transparent; }
+    }
+
+    /* ============================================
+       Reduced Motion Support
+       ============================================ */
+    @media (prefers-reduced-motion: reduce) {
+        /* 静止时居中显示待定色块，避免与完成一半的进度混淆。 */
+        html:not([data-allow-motion="true"]) .animate-indeterminate {
+            margin-inline: auto;
+        }
+
+        /* 与 preflight 全局兜底保持同一 opt-out 语义：html[data-allow-motion="true"] 时恢复动画 */
+        html:not([data-allow-motion="true"]) .animate-brutal-badge-pulse,
+        html:not([data-allow-motion="true"]) .animate-brutal-stamp,
+        html:not([data-allow-motion="true"]) .animate-brutal-drum,
+        html:not([data-allow-motion="true"]) .animate-brutal-hazard,
+        /* 百叶窗入场为 animation（经转义选择器实现 state 变体），纳入白名单 */
+        html:not([data-allow-motion="true"]) .data-\[state\=open\]\:animate-brutal-shutter[data-state="open"],
+        html:not([data-allow-motion="true"]) .animate-brutal-led,
+        html:not([data-allow-motion="true"]) .animate-indeterminate,
+        html:not([data-allow-motion="true"]) .animate-marquee-left,
+        html:not([data-allow-motion="true"]) .animate-marquee-right,
+        html:not([data-allow-motion="true"]) .animate-nb-shrink,
+        html:not([data-allow-motion="true"]) .animate-accordion-down,
+        html:not([data-allow-motion="true"]) .animate-accordion-up,
+        html:not([data-allow-motion="true"]) .animate-in,
+        html:not([data-allow-motion="true"]) .animate-out,
+        html:not([data-allow-motion="true"]) .data-\[state\=instant-open\]\:animate-in[data-state="instant-open"],
+        html:not([data-allow-motion="true"]) .data-\[state\=delayed-open\]\:animate-in[data-state="delayed-open"],
+        html:not([data-allow-motion="true"]) .data-\[state\=open\]\:animate-in[data-state="open"],
+        html:not([data-allow-motion="true"]) .data-\[state\=closed\]\:animate-out[data-state="closed"],
+        html:not([data-allow-motion="true"]) .data-\[state\=open\]\:animate-accordion-down[data-state="open"],
+        html:not([data-allow-motion="true"]) .data-\[state\=closed\]\:animate-accordion-up[data-state="closed"] {
+            animation: none !important;
+        }
+    }
+}
