@@ -20,36 +20,36 @@ description: 数据表格，拥有高对比度表头、斑马纹行和硬边缘�
 ## 用法
 
 ```vue
-<script setup>
-import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell, TableCaption, TableFooter } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell, TableCaption, TableFooter } from 'brutx-ui-vue/table'
 </script>
 
 <template>
     <Table>
-        <TableCaption>A list of your recent invoices.</TableCaption>
+        <TableCaption>近期发票</TableCaption>
         <TableHeader>
             <TableRow>
-                <TableHead class="w-[100px]">Invoice</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead class="text-right">Amount</TableHead>
+                <TableHead class="whitespace-nowrap">发票编号</TableHead>
+                <TableHead>状态</TableHead>
+                <TableHead class="text-end tabular-nums">金额</TableHead>
             </TableRow>
         </TableHeader>
         <TableBody>
             <TableRow>
-                <TableCell class="font-medium">INV001</TableCell>
-                <TableCell>Paid</TableCell>
-                <TableCell class="text-right">$250.00</TableCell>
+                <TableHead scope="row" class="whitespace-nowrap">INV001</TableHead>
+                <TableCell>已支付</TableCell>
+                <TableCell class="text-end tabular-nums">$250.00</TableCell>
             </TableRow>
             <TableRow>
-                <TableCell class="font-medium">INV002</TableCell>
-                <TableCell>Pending</TableCell>
-                <TableCell class="text-right">$150.00</TableCell>
+                <TableHead scope="row" class="whitespace-nowrap">INV002</TableHead>
+                <TableCell>待处理</TableCell>
+                <TableCell class="text-end tabular-nums">$150.00</TableCell>
             </TableRow>
         </TableBody>
         <TableFooter>
             <TableRow>
-                <TableCell colspan="2">Total</TableCell>
-                <TableCell class="text-right">$400.00</TableCell>
+                <TableCell :colspan="2">合计</TableCell>
+                <TableCell class="text-end tabular-nums">$400.00</TableCell>
             </TableRow>
         </TableFooter>
     </Table>
@@ -60,7 +60,7 @@ import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell, TableCap
 
 | 组件 | 说明 |
 |------|------|
-| `Table` | 根表格容器，带边框和阴影 |
+| `Table` | 带网格线与横向滚动区域的表格 |
 | `TableHeader` | 表头区域（`<thead>`） |
 | `TableBody` | 表体区域（`<tbody>`） |
 | `TableFooter` | 表尾区域（`<tfoot>`） |
@@ -80,15 +80,17 @@ import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell, TableCap
 
 ## 可访问性
 
-- **ARIA 属性**：通过 `ariaLabel` 为表格提供可读名称，便于屏幕阅读器识别表格用途，对于无可见标题（`TableCaption`）的表格尤为重要。`ariaLabel` 仅作用于 `Table` 根组件。
+当列宽超出容器时，按 `Tab` 聚焦滚动区域，再用左右方向键查看其余列。完整显示所有列时，滚动区域自动退出 Tab 顺序。
+
+使用 `TableCaption` 显示表格标题。省略可见标题时可用 `aria-label` 为表格命名。`TableHead` 默认标注列，设置 `scope="row"` 可标注行。
 
 ```vue
-<script setup>
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from 'brutx-ui-vue/table'
 </script>
 
 <template>
-    <Table ariaLabel="近期发票列表">
+    <Table aria-label="近期发票列表">
         <TableHeader>
             <TableRow>
                 <TableHead>名称</TableHead>

@@ -1,10 +1,18 @@
 import type { ApiContent } from '../api-types'
 
+const cellAttributes = {
+    id: { zh: '单元格的 ID，可由其他单元格的 headers 引用。', en: 'Cell ID that other cells can reference with headers.' },
+    colspan: { zh: '单元格所占的列数。', en: 'Number of columns spanned by the cell.' },
+    rowspan: { zh: '单元格所占的行数。', en: 'Number of rows spanned by the cell.' },
+    headers: { zh: '与此单元格关联的表头 ID，以空格分隔。', en: 'Space-separated IDs of the headers associated with the cell.' },
+}
+
 const content = {
     "complete": true,
     "members": {
         "Table": {
             "props": {
+                'aria-label': { zh: '为表格命名，与 ariaLabel 对应。超宽时滚动区域沿用此名称。', en: 'Names the table, equivalent to ariaLabel. The scroll area uses the same name when the table overflows.' },
                 "class": {
                     "zh": "追加到原生 table 元素的自定义 CSS 类。",
                     "en": "Custom CSS classes appended to the native table element."
@@ -51,6 +59,7 @@ const content = {
         },
         "TableCell": {
             "props": {
+                ...cellAttributes,
                 "class": {
                     "zh": "追加到原生 td 元素的自定义 CSS 类。",
                     "en": "Custom CSS classes appended to the native td element."
@@ -83,6 +92,9 @@ const content = {
         },
         "TableHead": {
             "props": {
+                ...cellAttributes,
+                scope: { zh: '指定表头标注列、行、列组或行组，默认为 col。', en: 'Associates the header with a column, row, column group, or row group. Defaults to col.' },
+                abbr: { zh: '表头的简短名称。', en: 'Short form of the header text.' },
                 "variant": {
                     "zh": "选择表头单元格的默认、主色或次要色样式。",
                     "en": "Selects the default, primary, or secondary style for a header cell."

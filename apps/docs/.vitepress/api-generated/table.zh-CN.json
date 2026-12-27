@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/table/Table.vue",
-            "line": 7
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -47,9 +47,32 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/table/Table.vue",
-            "line": 9
+            "line": 13
           },
           "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTable-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "为表格命名，与 ariaLabel 对应。超宽时滚动区域沿用此名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/Table.vue"
+          },
+          "origin": "fallthrough",
           "required": false,
           "nullable": false,
           "default": {
@@ -200,6 +223,98 @@
             "line": 7
           },
           "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTableCell-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "单元格的 ID，可由其他单元格的 headers 引用。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/TableCell.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTableCell-props-colspan",
+          "name": "colspan",
+          "kind": "props",
+          "type": {
+            "text": "Numberish | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "单元格所占的列数。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/TableCell.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTableCell-props-rowspan",
+          "name": "rowspan",
+          "kind": "props",
+          "type": {
+            "text": "Numberish | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "单元格所占的行数。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/TableCell.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTableCell-props-headers",
+          "name": "headers",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "与此单元格关联的表头 ID，以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/TableCell.vue"
+          },
+          "origin": "fallthrough",
           "required": false,
           "nullable": false,
           "default": {
@@ -395,6 +510,144 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTableHead-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "单元格的 ID，可由其他单元格的 headers 引用。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/TableHead.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTableHead-props-colspan",
+          "name": "colspan",
+          "kind": "props",
+          "type": {
+            "text": "Numberish | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "单元格所占的列数。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/TableHead.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTableHead-props-rowspan",
+          "name": "rowspan",
+          "kind": "props",
+          "type": {
+            "text": "Numberish | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "单元格所占的行数。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/TableHead.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTableHead-props-headers",
+          "name": "headers",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "与此单元格关联的表头 ID，以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/TableHead.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTableHead-props-scope",
+          "name": "scope",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "指定表头标注列、行、列组或行组，默认为 col。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/TableHead.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTableHead-props-abbr",
+          "name": "abbr",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "表头的简短名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/TableHead.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },

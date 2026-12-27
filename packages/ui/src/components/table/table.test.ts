@@ -124,7 +124,7 @@ describe('TableBody', () => {
     it('applies default classes from tableBodyVariants', () => {
         const wrapper = mount(TableBody)
         expect(wrapper.classes()).toContain('[&>tr:last-child]:border-0')
-        expect(wrapper.classes()).toContain('[&>tr:nth-child(even)]:bg-brutal-muted')
+        expect(wrapper.classes()).toContain('[&>tr:nth-child(even):not([data-state=selected])]:bg-brutal-muted')
     })
 
     it('applies custom class', () => {
@@ -229,14 +229,14 @@ describe('TableHead', () => {
         const wrapper = mount(TableHead)
         expect(wrapper.classes()).toContain('h-12')
         expect(wrapper.classes()).toContain('px-4')
-        expect(wrapper.classes()).toContain('text-left')
+        expect(wrapper.classes()).toContain('text-start')
         expect(wrapper.classes()).toContain('align-middle')
         expect(wrapper.classes()).toContain('font-black')
         expect(wrapper.classes()).toContain('tracking-wide')
-        expect(wrapper.classes()).toContain('[&:has([role=checkbox])]:pr-0')
-        expect(wrapper.classes()).toContain('border-r-3')
+        expect(wrapper.classes()).toContain('[&:has([role=checkbox])]:pe-0')
+        expect(wrapper.classes()).toContain('border-e-3')
         expect(wrapper.classes()).toContain('border-brutal')
-        expect(wrapper.classes()).toContain('last:border-r-0')
+        expect(wrapper.classes()).toContain('last:border-e-0')
         expect(wrapper.classes()).not.toContain('bg-brutal-accent')
         expect(wrapper.classes()).not.toContain('text-brutal-accent-foreground')
     })
@@ -279,10 +279,10 @@ describe('TableCell', () => {
         expect(wrapper.classes()).toContain('p-4')
         expect(wrapper.classes()).toContain('align-middle')
         expect(wrapper.classes()).toContain('font-medium')
-        expect(wrapper.classes()).toContain('[&:has([role=checkbox])]:pr-0')
-        expect(wrapper.classes()).toContain('border-r-3')
+        expect(wrapper.classes()).toContain('[&:has([role=checkbox])]:pe-0')
+        expect(wrapper.classes()).toContain('border-e-3')
         expect(wrapper.classes()).toContain('border-brutal')
-        expect(wrapper.classes()).toContain('last:border-r-0')
+        expect(wrapper.classes()).toContain('last:border-e-0')
     })
 
     it('applies custom class and correctly overrides conflicting classes', () => {

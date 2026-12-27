@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, type ThHTMLAttributes } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 import { tableHeadVariants } from './table-variants'
 
 type TableHeadVariantProps = VariantProps<typeof tableHeadVariants>
 
-interface TableHeadProps {
+interface TableHeadProps extends /* @vue-ignore */ Pick<ThHTMLAttributes, 'colspan' | 'rowspan' | 'headers' | 'id' | 'scope' | 'abbr'> {
     variant?: NonNullable<TableHeadVariantProps['variant']>
     class?: string
 }

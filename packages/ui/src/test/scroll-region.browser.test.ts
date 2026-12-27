@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { defineComponent, h, ref } from 'vue'
+import Table from '@/components/table/Table.vue'
+import TableBody from '@/components/table/TableBody.vue'
+import TableRow from '@/components/table/TableRow.vue'
+import TableCell from '@/components/table/TableCell.vue'
 import Timeline from '@/components/timeline/Timeline.vue'
 import TimelineItem from '@/components/timeline/TimelineItem.vue'
 import VirtualScroll from '@/components/virtual-scroll/VirtualScroll.vue'
@@ -55,6 +59,55 @@ describe('滚动区域键盘访问', () => {
         if (kind === 'scroll-area') {
             expect(parseFloat(getComputedStyle(viewport).outlineOffset)).toBeLessThan(0)
         }
+    })
+
+    it('横向表格只在内容超宽时加入 Tab 顺序，并保留原生表格名称', async () => {
+        const width = ref(COMPACT_WIDTH)
+        const columns = ref(['发票'])
+        const name = '付款记录'
+        mounted = mount(defineComponent({
+            setup: () => () => h('div', { style: { width: width.value } }, [
+                h('button', '开始'),
+                h(Table, { ariaLabel: name }, () => h(TableBody, () => h(TableRow, () =>
+                    columns.value.map(text => h(TableCell, { key: text, class: 'whitespace-nowrap' }, () => text))))),
+            ]),
+        }))
+        const table = mounted.element.querySelector('table')!
+        const viewport = table.parentElement!
+        expect(viewport.hasAttribute('tabindex')).toBe(false)
+        expect(table.getAttribute('aria-label')).toBe(name)
+        columns.value.push('INV-2026-0319', '等待支付', '待收金额')
+        await enterRegion(viewport)
+        expect(viewport.getAttribute('role')).toBe('group')
+        expect(viewport.getAttribute('aria-label')).toBe(name)
+        await userEvent.keyboard('{ArrowRight}')
+        await expect.poll(() => viewport.scrollLeft).toBeGreaterThan(0)
+        width.value = FULL_WIDTH
+        await expect.element(viewport).not.toHaveAttribute('tabindex')
+        expect(viewport.hasAttribute('role')).toBe(false)
+        expect(viewport.hasAttribute('aria-label')).toBe(false)
+        width.value = COMPACT_WIDTH
+        await expect.element(viewport).toHaveAttribute('tabindex', '0')
+        columns.value = ['金额']
+        await expect.element(viewport).not.toHaveAttribute('tabindex')
+    })
+
+    it('斑马纹与悬停效果保留奇偶行的选中配色', async () => {
+        const selected = { 'data-state': 'selected' }
+        mounted = mount(defineComponent({
+            setup: () => () => h(Table, () => h(TableBody, () =>
+                [selected, selected, {}, {}].map(attrs =>
+                    h(TableRow, attrs, () => h(TableCell, () => '发票'))))),
+        }))
+        const [odd, even, , stripe] = mounted.element.querySelectorAll('tr')
+        const colors = (row: Element) => {
+            const style = getComputedStyle(row)
+            return [style.backgroundColor, style.color]
+        }
+        expect(colors(even!)).toEqual(colors(odd!))
+        expect(colors(even!)).not.toEqual(colors(stripe!))
+        await userEvent.hover(even!)
+        await expect.poll(() => colors(even!)).toEqual(colors(odd!))
     })
 
     it('横向时间线随条目和宽度变化提供方向键滚动入口', async () => {

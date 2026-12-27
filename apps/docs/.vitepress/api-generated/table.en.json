@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/table/Table.vue",
-            "line": 7
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -47,9 +47,32 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/table/Table.vue",
-            "line": 9
+            "line": 13
           },
           "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTable-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Names the table, equivalent to ariaLabel. The scroll area uses the same name when the table overflows.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/Table.vue"
+          },
+          "origin": "fallthrough",
           "required": false,
           "nullable": false,
           "default": {
@@ -200,6 +223,98 @@
             "line": 7
           },
           "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTableCell-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Cell ID that other cells can reference with headers.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/TableCell.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTableCell-props-colspan",
+          "name": "colspan",
+          "kind": "props",
+          "type": {
+            "text": "Numberish | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Number of columns spanned by the cell.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/TableCell.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTableCell-props-rowspan",
+          "name": "rowspan",
+          "kind": "props",
+          "type": {
+            "text": "Numberish | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Number of rows spanned by the cell.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/TableCell.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTableCell-props-headers",
+          "name": "headers",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Space-separated IDs of the headers associated with the cell.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/TableCell.vue"
+          },
+          "origin": "fallthrough",
           "required": false,
           "nullable": false,
           "default": {
@@ -395,6 +510,144 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTableHead-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Cell ID that other cells can reference with headers.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/TableHead.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTableHead-props-colspan",
+          "name": "colspan",
+          "kind": "props",
+          "type": {
+            "text": "Numberish | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Number of columns spanned by the cell.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/TableHead.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTableHead-props-rowspan",
+          "name": "rowspan",
+          "kind": "props",
+          "type": {
+            "text": "Numberish | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Number of rows spanned by the cell.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/TableHead.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTableHead-props-headers",
+          "name": "headers",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Space-separated IDs of the headers associated with the cell.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/TableHead.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTableHead-props-scope",
+          "name": "scope",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Associates the header with a column, row, column group, or row group. Defaults to col.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/TableHead.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atable_2FTableHead-props-abbr",
+          "name": "abbr",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Short form of the header text.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/table/TableHead.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },

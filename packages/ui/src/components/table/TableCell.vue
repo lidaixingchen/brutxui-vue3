@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, type TdHTMLAttributes } from 'vue'
 import { cn } from '@/lib/utils'
 import { tableCellVariants } from './table-variants'
 
-interface TableCellProps {
+interface TableCellProps extends /* @vue-ignore */ Pick<TdHTMLAttributes, 'colspan' | 'rowspan' | 'headers' | 'id'> {
     class?: string
 }
 

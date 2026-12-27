@@ -343,8 +343,8 @@
     ],
     "directives": [],
     "lib": [
-      "env.ts",
-      "focus-visibility.ts"
+      "focus-visibility.ts",
+      "horizontal-overflow.ts"
     ]
   },
   "color-mode-switcher": {
@@ -1295,9 +1295,15 @@
       "TableRow.vue",
       "table-variants.ts"
     ],
-    "composables": [],
+    "composables": [
+      "useLocale.ts"
+    ],
     "directives": [],
-    "lib": []
+    "lib": [
+      "field-attributes.ts",
+      "focus-visibility.ts",
+      "horizontal-overflow.ts"
+    ]
   },
   "tabs": {
     "files": [
@@ -1372,7 +1378,8 @@
     ],
     "directives": [],
     "lib": [
-      "env.ts"
+      "focus-visibility.ts",
+      "horizontal-overflow.ts"
     ]
   },
   "toast": {

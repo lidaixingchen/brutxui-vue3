@@ -21,36 +21,36 @@ Neo-brutalist data table with 8 composable sub-components for structured tabular
 ## Usage
 
 ```vue
-<script setup>
-import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell, TableCaption, TableFooter } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell, TableCaption, TableFooter } from 'brutx-ui-vue/table'
 </script>
 
 <template>
     <Table>
-        <TableCaption>A list of your recent invoices.</TableCaption>
+        <TableCaption>Recent invoices</TableCaption>
         <TableHeader>
             <TableRow>
-                <TableHead class="w-[100px]">Invoice</TableHead>
+                <TableHead class="whitespace-nowrap">Invoice</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead class="text-right">Amount</TableHead>
+                <TableHead class="text-end tabular-nums">Amount</TableHead>
             </TableRow>
         </TableHeader>
         <TableBody>
             <TableRow>
-                <TableCell class="font-medium">INV001</TableCell>
+                <TableHead scope="row" class="whitespace-nowrap">INV001</TableHead>
                 <TableCell>Paid</TableCell>
-                <TableCell class="text-right">$250.00</TableCell>
+                <TableCell class="text-end tabular-nums">$250.00</TableCell>
             </TableRow>
             <TableRow>
-                <TableCell class="font-medium">INV002</TableCell>
+                <TableHead scope="row" class="whitespace-nowrap">INV002</TableHead>
                 <TableCell>Pending</TableCell>
-                <TableCell class="text-right">$150.00</TableCell>
+                <TableCell class="text-end tabular-nums">$150.00</TableCell>
             </TableRow>
         </TableBody>
         <TableFooter>
             <TableRow>
-                <TableCell colspan="2">Total</TableCell>
-                <TableCell class="text-right">$400.00</TableCell>
+                <TableCell :colspan="2">Total</TableCell>
+                <TableCell class="text-end tabular-nums">$400.00</TableCell>
             </TableRow>
         </TableFooter>
     </Table>
@@ -61,7 +61,7 @@ import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell, TableCap
 
 | Component | Description |
 |------|------|
-| `Table` | Root table container with border and shadow |
+| `Table` | Table with a bordered grid and horizontal scrolling |
 | `TableHeader` | Header area (`<thead>`) |
 | `TableBody` | Body area (`<tbody>`) |
 | `TableFooter` | Footer area (`<tfoot>`) |
@@ -81,15 +81,17 @@ import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell, TableCap
 
 ## Accessibility
 
-- **ARIA Attributes**: Use `ariaLabel` to provide a readable name for the table, helping screen readers identify the table's purpose. This is especially important for tables without a visible caption (`TableCaption`). `ariaLabel` only applies to the `Table` root component.
+When the columns exceed the available width, press `Tab` to focus the scroll area and use the left and right arrow keys to view the remaining columns. The scroll area leaves the tab order when the table fits.
+
+Use `TableCaption` for a visible title or `aria-label` to name a table that has no visible caption. `TableHead` labels a column by default. Set `scope="row"` to label a row.
 
 ```vue
-<script setup>
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from 'brutx-ui-vue/table'
 </script>
 
 <template>
-    <Table ariaLabel="Recent invoices list">
+    <Table aria-label="Recent invoices list">
         <TableHeader>
             <TableRow>
                 <TableHead>Name</TableHead>

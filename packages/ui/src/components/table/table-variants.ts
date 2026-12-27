@@ -48,9 +48,9 @@ export const tableHeaderVariants = cva(
 
 export const tableHeadVariants = cva(
     [
-        'h-12 px-4 text-left align-middle font-black tracking-wide',
-        '[&:has([role=checkbox])]:pr-0',
-        'border-r-3 border-brutal last:border-r-0',
+        'h-12 px-4 text-start align-middle font-black tracking-wide',
+        '[&:has([role=checkbox])]:pe-0',
+        'border-e-3 border-brutal last:border-e-0',
     ],
     {
         variants: {
@@ -62,7 +62,7 @@ export const tableHeadVariants = cva(
 export const tableBodyVariants = cva(
     [
         '[&>tr:last-child]:border-0',
-        '[&>tr:nth-child(even)]:bg-brutal-muted',
+        '[&>tr:nth-child(even):not([data-state=selected])]:bg-brutal-muted',
     ]
 )
 
@@ -86,24 +86,25 @@ export const tableFooterVariants = cva(
 
 export const tableRowVariants = cva(
     [
-        'border-b-3 border-brutal transition-colors text-brutal-fg',
-        'hover:bg-brutal-muted',
+        'border-b-3 border-brutal transition-colors motion-reduce:transition-none text-brutal-fg',
+        'hover:bg-brutal-muted data-[state=selected]:hover:bg-brutal-accent',
         /* 选中行：荧光色块 + 粗黑框选（ring-inset 黑环），accent 黄底黑字对比度满足 AA */
         'data-[state=selected]:bg-brutal-accent data-[state=selected]:text-brutal-accent-foreground',
         'data-[state=selected]:ring-2 data-[state=selected]:ring-brutal-ring data-[state=selected]:ring-inset',
+        'forced-colors:data-[state=selected]:outline-2 forced-colors:data-[state=selected]:-outline-offset-2 forced-colors:data-[state=selected]:outline-[Highlight]',
     ]
 )
 
 export const tableCellVariants = cva(
     [
         'p-4 align-middle font-medium',
-        '[&:has([role=checkbox])]:pr-0',
-        'border-r-3 border-brutal last:border-r-0',
+        '[&:has([role=checkbox])]:pe-0',
+        'border-e-3 border-brutal last:border-e-0',
     ]
 )
 
 export const tableCaptionVariants = cva(
     [
-        'mt-4 text-sm font-bold text-brutal-muted-foreground',
+        'mt-4 text-sm leading-relaxed font-bold text-brutal-muted-foreground',
     ]
 )

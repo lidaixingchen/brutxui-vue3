@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { provide, computed, ref, useSlots, useTemplateRef, watch, cloneVNode, Fragment, type VNode } from 'vue'
+import { provide, computed, useSlots, useTemplateRef, cloneVNode, Fragment, type VNode } from 'vue'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
-import { getMutationObserverCtor, getResizeObserverCtor } from '@/lib/env'
+import { useHorizontalOverflow } from '@/lib/horizontal-overflow'
+import { revealKeyboardFocus } from '@/lib/focus-visibility'
 import { timelineOrientationKey, timelineAlternateKey, type TimelineOrientation } from './timeline-key'
 import { useLocale } from '@/composables/useLocale'
 import TimelineItem from './TimelineItem.vue'
@@ -25,35 +26,7 @@ provide(timelineAlternateKey, computed(() => props.alternate && props.orientatio
 
 const slots = useSlots()
 const viewport = useTemplateRef('viewport')
-const hasOverflow = ref(false)
-
-watch([viewport, () => props.orientation], ([root, orientation], _, onCleanup) => {
-    if (!root || orientation !== 'horizontal') {
-        hasOverflow.value = false
-        return
-    }
-
-    const measure = () => {
-        hasOverflow.value = root.scrollWidth > root.clientWidth
-    }
-    const ResizeObserver = getResizeObserverCtor()
-    const MutationObserver = getMutationObserverCtor()
-    const sizes = ResizeObserver && new ResizeObserver(measure)
-    // 横向项目可以在容器宽度不变时增减或改变最小宽度。
-    const observeItems = () => {
-        sizes?.disconnect()
-        sizes?.observe(root)
-        for (const item of root.children) sizes?.observe(item)
-        measure()
-    }
-    const items = MutationObserver && new MutationObserver(observeItems)
-    items?.observe(root, { childList: true })
-    observeItems()
-    onCleanup(() => {
-        sizes?.disconnect()
-        items?.disconnect()
-    })
-}, { flush: 'post' })
+const hasOverflow = useHorizontalOverflow(viewport, () => props.orientation === 'horizontal')
 
 function flattenVNodes(vnodes: VNode[]): VNode[] {
     const result: VNode[] = []
@@ -95,7 +68,14 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <div ref="viewport" :class="classes" role="list" :aria-label="t('timeline.label')" :tabindex="hasOverflow ? 0 : undefined">
+    <div
+        ref="viewport"
+        :class="classes"
+        role="list"
+        :aria-label="t('timeline.label')"
+        :tabindex="hasOverflow ? 0 : undefined"
+        @focus="revealKeyboardFocus"
+    >
         <RenderItems />
     </div>
 </template>
