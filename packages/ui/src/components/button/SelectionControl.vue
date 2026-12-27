@@ -11,13 +11,13 @@ const emit = defineEmits<{ clear: [event: MouseEvent] }>()
 
 <template>
     <div
-        data-selection-control
+        v-bind="{ 'data-selection-control': '' }"
         class="relative flex w-full min-w-0 items-center gap-x-1"
     >
         <slot />
         <SelectionClearButton
             v-if="showClear"
-            data-select-clear
+            v-bind="{ 'data-select-clear': '' }"
             class="shrink-0"
             :aria-label="clearLabel"
             @click="emit('clear', $event)"

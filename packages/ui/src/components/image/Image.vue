@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { ref, shallowRef, computed, nextTick, watch, onMounted, onUnmounted, type HTMLAttributes } from 'vue'
 import type { ClassValue } from 'clsx'
 import { ImageFeedback } from '@/lib/image-feedback'
@@ -397,6 +398,19 @@ onUnmounted(() => {
     endDrag()
 })
 
+const viewerAttrs = computed(() => ({
+    'data-brutx-portal': 'image',
+    dir: 'ltr',
+    'aria-modal': true,
+    'aria-label': t('image.preview'),
+    'aria-labelledby': undefined,
+    'aria-describedby': undefined,
+    onClick: (event: MouseEvent) => {
+        if (event.target === event.currentTarget) handleMaskClick()
+    },
+    onKeydown: handleKeyDown,
+}) satisfies NativeElementAttributes)
+
 const rootClasses = computed(() =>
     cn(
         'relative inline-block h-full w-full min-w-0 max-w-full overflow-hidden border-3 border-brutal bg-brutal-bg rounded-brutal shadow-brutal',
@@ -449,18 +463,11 @@ const rootClasses = computed(() =>
                 :style="{ zIndex: Z_INDEX.IMAGE_PREVIEW_OVERLAY }"
             />
             <DialogContent
-                data-brutx-portal="image"
-                dir="ltr"
                 class="fixed inset-0 grid grid-cols-[var(--viewer-control)_var(--viewer-control)_minmax(0,1fr)_var(--viewer-control)] grid-rows-[auto_minmax(0,1fr)_auto] landscape:grid-cols-[minmax(var(--viewer-control),max-content)_minmax(0,1fr)_var(--viewer-control)] place-items-center gap-2 p-3 select-none [--viewer-control:min(calc(var(--spacing)*10),12.5vw)]"
                 :style="{ zIndex: Z_INDEX.IMAGE_PREVIEW_OVERLAY }"
-                aria-modal="true"
-                :aria-label="t('image.preview')"
-                :aria-labelledby="undefined"
-                :aria-describedby="undefined"
+                v-bind="viewerAttrs"
                 @close-auto-focus="restorePreviewFocus"
                 @pointer-down-outside.prevent
-                @click.self="handleMaskClick"
-                @keydown="handleKeyDown"
             >
                 <DialogTitle class="sr-only">{{ t('image.preview') }}</DialogTitle>
                 <!-- 关闭按钮 -->
@@ -471,7 +478,7 @@ const rootClasses = computed(() =>
                     class="col-start-4 row-start-1 size-(--viewer-control) landscape:col-start-3"
                     :style="{ zIndex: Z_INDEX.IMAGE_PREVIEW_CONTROL }"
                     :aria-label="t('image.close')"
-                    data-testid="image-viewer-close"
+                    v-bind="{ 'data-testid': 'image-viewer-close' }"
                     @click="closeViewer"
                 >
                     <X class="w-6 h-6 stroke-[3]" />
@@ -499,7 +506,7 @@ const rootClasses = computed(() =>
                     class="col-start-1 row-start-1 size-(--viewer-control) landscape:row-start-2"
                     :style="{ zIndex: Z_INDEX.IMAGE_PREVIEW_CONTROL }"
                     :aria-label="t('image.prev')"
-                    data-testid="image-viewer-prev"
+                    v-bind="{ 'data-testid': 'image-viewer-prev' }"
                     @click="prevImage"
                 >
                     <ChevronLeft class="w-6 h-6 stroke-[3]" />
@@ -514,7 +521,7 @@ const rootClasses = computed(() =>
                     class="col-start-2 row-start-1 size-(--viewer-control) justify-self-start landscape:col-start-3 landscape:row-start-2"
                     :style="{ zIndex: Z_INDEX.IMAGE_PREVIEW_CONTROL }"
                     :aria-label="t('image.next')"
-                    data-testid="image-viewer-next"
+                    v-bind="{ 'data-testid': 'image-viewer-next' }"
                     @click="nextImage"
                 >
                     <ChevronRight class="w-6 h-6 stroke-[3]" />
@@ -525,14 +532,14 @@ const rootClasses = computed(() =>
                     <div
                         class="pointer-events-auto relative flex box-content shrink-0 items-center justify-center border-4 border-brutal bg-brutal-bg rounded-brutal shadow-brutal-xl overflow-hidden p-2 [--viewer-width:min(100cqw,80vw)] [--viewer-height:min(100cqh,70dvh)]"
                         :style="previewCanvasStyle"
-                        data-testid="image-viewer-canvas"
+                        v-bind="{ 'data-testid': 'image-viewer-canvas' }"
                     >
                         <img
                             v-show="!previewFailed"
                             ref="previewImageRef"
                             :src="currentPreviewSrc || undefined"
                             :alt="currentPreviewAlt"
-                            data-testid="image-viewer-img"
+                            v-bind="{ 'data-testid': 'image-viewer-img' }"
                             :class="previewImageClasses"
                             :style="previewImageStyle"
                             draggable="false"
@@ -565,7 +572,7 @@ const rootClasses = computed(() =>
                         class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
                         :disabled="previewFailed"
                         :aria-label="t('image.zoomOut')"
-                        data-testid="image-viewer-zoom-out"
+                        v-bind="{ 'data-testid': 'image-viewer-zoom-out' }"
                         @click="zoomOut"
                     >
                         <ZoomOut class="w-5 h-5 stroke-[2.5]" />
@@ -577,7 +584,7 @@ const rootClasses = computed(() =>
                         class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
                         :disabled="previewFailed"
                         :aria-label="t('image.zoomIn')"
-                        data-testid="image-viewer-zoom-in"
+                        v-bind="{ 'data-testid': 'image-viewer-zoom-in' }"
                         @click="zoomIn"
                     >
                         <ZoomIn class="w-5 h-5 stroke-[2.5]" />
@@ -589,7 +596,7 @@ const rootClasses = computed(() =>
                         class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
                         :disabled="previewFailed"
                         :aria-label="t('image.rotateLeft')"
-                        data-testid="image-viewer-rotate-left"
+                        v-bind="{ 'data-testid': 'image-viewer-rotate-left' }"
                         @click="rotateLeft"
                     >
                         <RotateCcw class="w-5 h-5 stroke-[2.5]" />
@@ -601,7 +608,7 @@ const rootClasses = computed(() =>
                         class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
                         :disabled="previewFailed"
                         :aria-label="t('image.rotateRight')"
-                        data-testid="image-viewer-rotate-right"
+                        v-bind="{ 'data-testid': 'image-viewer-rotate-right' }"
                         @click="rotateRight"
                     >
                         <RotateCw class="w-5 h-5 stroke-[2.5]" />
@@ -613,7 +620,7 @@ const rootClasses = computed(() =>
                         class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
                         :disabled="previewFailed"
                         :aria-label="t('image.flip')"
-                        data-testid="image-viewer-flip"
+                        v-bind="{ 'data-testid': 'image-viewer-flip' }"
                         @click="flipHorizontal"
                     >
                         <FlipHorizontal class="w-5 h-5 stroke-[2.5]" />

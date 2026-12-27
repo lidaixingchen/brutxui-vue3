@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, type ButtonHTMLAttributes } from 'vue'
 import { X } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { clearableButtonClasses } from '@/lib/clearable-trigger-variants'
 import Button from './Button.vue'
 
-const props = defineProps<{ iconClass?: string }>()
+interface SelectionClearButtonProps extends /* @vue-ignore */ Pick<ButtonHTMLAttributes, 'aria-label' | 'onClick' | 'onPointerdown'> {
+    iconClass?: string
+}
+
+const props = defineProps<SelectionClearButtonProps>()
 const iconClasses = computed(() => cn('size-3.5 stroke-3', props.iconClass))
 </script>
 

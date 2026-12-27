@@ -188,7 +188,8 @@
       "clearable-trigger-variants.ts",
       "defaults.ts",
       "env.ts",
-      "icon-size-variants.ts"
+      "icon-size-variants.ts",
+      "native-element-attributes.ts"
     ]
   },
   "calendar": {
@@ -779,6 +780,7 @@
       "env.ts",
       "image-feedback.ts",
       "image-request.ts",
+      "native-element-attributes.ts",
       "pointer-gesture.ts",
       "z-index.ts"
     ]

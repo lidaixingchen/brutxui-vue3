@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, onUpdated, ref, watch, type ButtonHTMLAttributes } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
@@ -148,6 +149,19 @@ function handleClick() {
     if (props.effect === 'glitch') onClick()
 }
 
+const nativeAttrs = computed(() => ({
+    type: props.type,
+    disabled: props.asChild ? undefined : isDisabled.value,
+    'aria-disabled': props.asChild && isDisabled.value ? true : undefined,
+    'aria-busy': props.loading || undefined,
+    'aria-pressed': props.pressed,
+    'aria-expanded': props.expanded,
+    onClickCapture: props.asChild && isDisabled.value ? guardClick : undefined,
+    onMouseenter: handleMouseEnter,
+    onMouseleave: handleMouseLeave,
+    onClick: handleClick,
+}) satisfies NativeElementAttributes<ButtonHTMLAttributes>)
+
 const rootEl = ref<{ $el: HTMLElement | null } | null>(null)
 let textObserver: MutationObserver | null = null
 
@@ -223,18 +237,9 @@ defineExpose({
         :as="asChild ? undefined : 'button'"
         :as-child="asChild"
         :class="classes"
-        :type="type"
-        :disabled="asChild ? undefined : isDisabled"
-        :aria-disabled="asChild && isDisabled ? true : undefined"
-        :aria-busy="loading || undefined"
-        :aria-pressed="pressed"
-        :aria-expanded="expanded"
-        :on-click-capture.camel="asChild && isDisabled ? guardClick : undefined"
-        @mouseenter="handleMouseEnter"
-        @mouseleave="handleMouseLeave"
-        @click="handleClick"
+        v-bind="nativeAttrs"
     >
-        <Loader2 v-if="loading && !asChild" data-slot="button-loader" :class="loaderClasses" aria-hidden="true" />
+        <Loader2 v-if="loading && !asChild" v-bind="{ 'data-slot': 'button-loader' }" :class="loaderClasses" aria-hidden="true" />
         <slot>
             <template v-if="showPendingText">{{ resolvedPendingText }}</template>
         </slot>
