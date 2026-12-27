@@ -70,7 +70,7 @@ it('图片宽度不足以循环时按轨道实际边界启用按钮', async () =
     }
 })
 
-function mountIndicators(type: 'fraction' | 'dots', position: 'top' | 'bottom', width = narrowFrame) {
+function mountIndicators(type: 'fraction' | 'dots' | 'progress', position: 'top' | 'bottom', width = narrowFrame) {
     return mount({
         setup() {
             provideLocale(en)
@@ -83,6 +83,26 @@ function mountIndicators(type: 'fraction' | 'dots', position: 'top' | 'bottom', 
         },
     })
 }
+
+it.each(['top', 'bottom'] as const)('窄栏独立显示进度条并留出操作区（%s）', async (position) => {
+    const wrapper = mountIndicators('progress', position)
+    try {
+        const track = () => wrapper.element.querySelector('[data-slot="carousel-progress"]')
+        await expect.poll(track).not.toBeNull()
+        const rect = track()!.getBoundingClientRect()
+        expect(rect.height).toBeGreaterThan(0)
+        const firstSlide = page.getByText('1', { exact: true }).element().getBoundingClientRect()
+        expect(rect.width).toBeCloseTo(firstSlide.width)
+        const buttons = Array.from(wrapper.element.querySelectorAll('button'))
+        expect(buttons.length).toBeGreaterThan(0)
+        for (const box of [firstSlide, ...buttons.map(button => button.getBoundingClientRect())]) {
+            if (position === 'top') expect(rect.bottom).toBeLessThanOrEqual(box.top)
+            else expect(rect.top).toBeGreaterThanOrEqual(box.bottom)
+        }
+    } finally {
+        wrapper.unmount()
+    }
+})
 
 it('两位数页码与当前页点在窄栏里都能完整显示', async () => {
     const compactWidth = 192

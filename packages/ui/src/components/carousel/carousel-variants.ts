@@ -39,6 +39,15 @@ export const carouselFrameClasses = [
     'bg-brutal-bg text-brutal-fg',
 ]
 
+export const carouselProgressVariants = cva('pointer-events-none col-span-full border-brutal bg-brutal-bg', {
+    variants: {
+        bottom: {
+            true: 'row-start-5 border-t-3',
+            false: 'row-start-1 border-b-3',
+        },
+    },
+})
+
 const navigationButtonClasses = [
     'm-1.5 size-9 cursor-pointer transition-[translate,box-shadow,background-color]',
     '@max-3xs/carousel:m-1 @max-3xs/carousel:size-8',

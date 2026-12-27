@@ -257,20 +257,17 @@ describe('Carousel indicators and thumbnails', () => {
         expect(wrapper.findAll('[data-slot="carousel-indicator"] > div')).toHaveLength(0)
     })
 
-    it('positions progress indicator at bottom when position=bottom', async () => {
+    it('根据播放配置将进度显示在画面上方或底栏下方', async () => {
         const wrapper = mount(Carousel, {
             ...localeProvide,
-            props: {
-                autoplay: true,
-                autoplayIndicator: { type: 'progress', position: 'bottom' },
-            },
+            props: { autoplay: true, autoplayIndicator: { type: 'progress' } },
         })
         await nextTick()
-        const track = wrapper.findAll('div').find(el =>
-            el.classes().includes('bg-brutal-fg/20') && el.classes().includes('h-1')
-        )
-        const container = track?.element.parentElement as HTMLElement | null
-        expect(container?.className).toContain('bottom-0')
+        const track = wrapper.get('[data-slot="carousel-progress"]')
+        expect(track.attributes('aria-hidden')).toBe('true')
+        expect(track.classes()).toContain('row-start-1')
+        await wrapper.setProps({ autoplayIndicator: { type: 'progress', position: 'bottom' } })
+        expect(track.classes()).toContain('row-start-5')
         wrapper.unmount()
     })
 

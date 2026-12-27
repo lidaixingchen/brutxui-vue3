@@ -10,6 +10,7 @@ import { useActiveItemVisibility } from '@/lib/active-item-visibility';
 import {
     carouselDotButtonClasses, carouselRootVariants, carouselThumbnailVariants, carouselStripVariants,
     carouselPlaybackVariants, carouselArrowVariants, carouselFractionVariants, carouselFrameClasses, carouselDotStripVariants,
+    carouselProgressVariants,
 } from './carousel-variants';
 import { dotActiveClasses, dotInactiveClasses, selectedDotClasses } from './carousel-shared';
 import { useLocale } from '@/composables/useLocale';
@@ -150,6 +151,9 @@ const parallaxStyle = computed(() => {
 })
 
 const indicator = computed(() => props.autoplay && hasPages.value ? props.autoplayIndicator?.type : undefined)
+const progressClasses = computed(() => cn(carouselProgressVariants({
+    bottom: props.autoplayIndicator?.position === 'bottom',
+})))
 const fractionAtBottom = computed(() => indicator.value === 'fraction' && props.autoplayIndicator?.position === 'bottom')
 const showDotButtons = computed(() =>
     props.showDots && hasPages.value && !props.thumbnails?.show && indicator.value !== 'dots'
@@ -291,10 +295,10 @@ defineExpose({
             <div
                 v-if="indicator === 'progress'"
                 aria-hidden="true"
-                class="pointer-events-none absolute inset-x-0 z-10"
-                :class="autoplayIndicator?.position === 'bottom' ? 'bottom-0' : 'top-0'"
+                data-slot="carousel-progress"
+                :class="progressClasses"
             >
-                <div class="h-1 bg-brutal-fg/20 forced-colors:bg-[Canvas]">
+                <div class="h-1 forced-colors:bg-[Canvas]">
                     <div
                         class="h-full bg-brutal-primary forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight]"
                         :style="{ width: `${autoplayProgress}%` }"
