@@ -77,8 +77,10 @@ it.each(previewScreens)('$width × $height 旋转和翻转后保留整张图片�
     try {
         await page.getByRole('button', { name: '图片预览' }).click()
         const canvas = page.getByTestId('image-viewer-canvas').element()
-        const image = page.getByTestId('image-viewer-img').element() as HTMLImageElement
+        const preview = page.getByTestId('image-viewer-img')
         async function expectFullImage(portrait: boolean) {
+            await expect.element(preview).toBeVisible()
+            const image = preview.element() as HTMLImageElement
             await image.decode()
             await Promise.allSettled(image.getAnimations().map(animation => animation.finished))
             await expect.poll(() => {
@@ -97,7 +99,7 @@ it.each(previewScreens)('$width × $height 旋转和翻转后保留整张图片�
         await page.getByTestId('image-viewer-flip').click()
         await expectFullImage(true)
         await userEvent.keyboard('{ArrowRight}')
-        await expect.element(image).toHaveAttribute('src', tall)
+        await expect.element(preview).toHaveAttribute('src', tall)
         await expectFullImage(true)
         await page.getByTestId('image-viewer-rotate-left').click()
         await expectFullImage(false)
@@ -122,11 +124,13 @@ it.each(previewScreens)('$width × $height 下完整露出图片与预览操作'
         await page.getByRole('button', { name: '图片预览' }).click()
         const dialog = page.getByRole('dialog').element()
         const canvas = page.getByTestId('image-viewer-canvas').element()
-        const image = page.getByTestId('image-viewer-img').element() as HTMLImageElement
+        const preview = page.getByTestId('image-viewer-img')
         const controls = [...dialog.querySelectorAll('button')]
         for (const src of [wide, tall]) {
             if (src === tall) await page.getByTestId('image-viewer-next').click()
-            await expect.element(image).toHaveAttribute('src', src)
+            await expect.element(preview).toHaveAttribute('src', src)
+            await expect.element(preview).toBeVisible()
+            const image = preview.element() as HTMLImageElement
             await image.decode()
             const frame = canvas.getBoundingClientRect()
             const photo = image.getBoundingClientRect()

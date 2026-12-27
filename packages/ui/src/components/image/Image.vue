@@ -72,7 +72,6 @@ let observer: IntersectionObserver | null = null
 
 // 大图预览状态
 const showViewer = ref(false)
-const previewFailed = ref(false)
 const closeButton = ref<InstanceType<typeof Button> | null>(null)
 const previousButton = ref<InstanceType<typeof Button> | null>(null)
 const nextButton = ref<InstanceType<typeof Button> | null>(null)
@@ -153,6 +152,12 @@ const activeSource = computed(() => {
 const currentPreviewSrc = computed(() =>
     activeSource.value === props.src ? currentSrc.value : activeSource.value.trim(),
 )
+const { imageAttrs: previewAttrs, isLoading: previewLoading, hasError: previewFailed } = useImageRequest(
+    previewImageRef,
+    () => showViewer.value ? currentPreviewSrc.value : undefined,
+    { owner: () => containerRef.value?.ownerDocument },
+)
+const toolsDisabled = computed(() => previewLoading.value || previewFailed.value)
 const positionLabel = computed(() => t('image.position', {
     current: currentIndex.value + 1, total: previewCount.value,
 }))
@@ -191,22 +196,17 @@ watch(
 )
 
 // 用户切图、父级调整索引和替换原图都从当前图片的初始视角开始。
-watch([showViewer, currentIndex, currentPreviewSrc], ([open, , source], [wasOpen, , oldSource]) => {
+watch([showViewer, currentIndex, currentPreviewSrc], () => {
     endDrag()
     resetTransform()
-    if (!open || !wasOpen || source !== oldSource) {
-        previewSize.value = undefined
-        previewFailed.value = false
-        if (open && !source) handlePreviewError()
-    }
 })
 
-function handlePreviewError() {
-    endDrag()
-    resetTransform()
-    if (previewTools.value?.matches(':focus-within')) closeButton.value?.$el.focus()
-    previewFailed.value = true
-}
+watch([showViewer, currentPreviewSrc], () => { previewSize.value = undefined })
+watch(toolsDisabled, (disabled) => {
+    if (disabled && showViewer.value && previewTools.value?.matches(':focus-within')) {
+        closeButton.value?.$el.focus({ preventScroll: true })
+    }
+})
 
 const handlePreview = (event: MouseEvent) => {
     const matchingIndex = props.previewSrcList.findIndex(entry => entrySrc(entry) === props.src)
@@ -297,7 +297,7 @@ function constrainCurrentOffset() {
     if (next.x !== current.x || next.y !== current.y) offset.value = next
 }
 
-watch(isSideways, measurePreview, { flush: 'post' })
+watch([isSideways, previewLoading], measurePreview, { flush: 'post' })
 watch([scale, rotate, previewSize], constrainCurrentOffset, { flush: 'post' })
 
 watch(previewImageRef, (image, _, onCleanup) => {
@@ -535,20 +535,24 @@ const rootClasses = computed(() =>
                         v-bind="{ 'data-testid': 'image-viewer-canvas' }"
                     >
                         <img
-                            v-show="!previewFailed"
+                            v-if="previewAttrs"
+                            v-show="!previewLoading"
                             ref="previewImageRef"
-                            :src="currentPreviewSrc || undefined"
                             :alt="currentPreviewAlt"
-                            v-bind="{ 'data-testid': 'image-viewer-img' }"
+                            v-bind="{ ...previewAttrs, 'data-testid': 'image-viewer-img' }"
                             :class="previewImageClasses"
                             :style="previewImageStyle"
                             draggable="false"
                             @pointerdown="handleDragStart"
-                            @load="measurePreview"
-                            @error="handlePreviewError"
                         >
                         <div
-                            v-if="previewFailed"
+                            v-if="previewLoading"
+                            class="h-32 w-56 max-h-(--viewer-height) max-w-(--viewer-width)"
+                        >
+                            <ImageFeedback state="loading" :label="t('image.loading')" />
+                        </div>
+                        <div
+                            v-else-if="showViewer && previewFailed"
                             role="status"
                             :aria-label="currentPreviewAlt"
                             class="flex max-h-(--viewer-height) max-w-(--viewer-width) items-center gap-2 overflow-y-auto border-2 border-brutal bg-brutal-status-error p-3 font-black text-brutal-status-error-foreground"
@@ -570,7 +574,7 @@ const rootClasses = computed(() =>
                         variant="default"
                         size="icon"
                         class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
-                        :disabled="previewFailed"
+                        :disabled="toolsDisabled"
                         :aria-label="t('image.zoomOut')"
                         v-bind="{ 'data-testid': 'image-viewer-zoom-out' }"
                         @click="zoomOut"
@@ -582,7 +586,7 @@ const rootClasses = computed(() =>
                         variant="default"
                         size="icon"
                         class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
-                        :disabled="previewFailed"
+                        :disabled="toolsDisabled"
                         :aria-label="t('image.zoomIn')"
                         v-bind="{ 'data-testid': 'image-viewer-zoom-in' }"
                         @click="zoomIn"
@@ -594,7 +598,7 @@ const rootClasses = computed(() =>
                         variant="default"
                         size="icon"
                         class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
-                        :disabled="previewFailed"
+                        :disabled="toolsDisabled"
                         :aria-label="t('image.rotateLeft')"
                         v-bind="{ 'data-testid': 'image-viewer-rotate-left' }"
                         @click="rotateLeft"
@@ -606,7 +610,7 @@ const rootClasses = computed(() =>
                         variant="default"
                         size="icon"
                         class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
-                        :disabled="previewFailed"
+                        :disabled="toolsDisabled"
                         :aria-label="t('image.rotateRight')"
                         v-bind="{ 'data-testid': 'image-viewer-rotate-right' }"
                         @click="rotateRight"
@@ -618,7 +622,7 @@ const rootClasses = computed(() =>
                         variant="default"
                         size="icon"
                         class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
-                        :disabled="previewFailed"
+                        :disabled="toolsDisabled"
                         :aria-label="t('image.flip')"
                         v-bind="{ 'data-testid': 'image-viewer-flip' }"
                         @click="flipHorizontal"

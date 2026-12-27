@@ -455,6 +455,70 @@ describe('Image Component', () => {
         expect(document.body.querySelector('[data-testid="image-viewer-canvas"]')).toBe(modal)
     })
 
+    const previewImage = () => document.body.querySelector<HTMLImageElement>('[data-testid="image-viewer-img"]')!
+    const loadPreview = async () => {
+        const image = previewImage()
+        image.dispatchEvent(new Event('load'))
+        await nextTick()
+        return image
+    }
+
+    it('切图加载时只呈现新图的进度，旧请求完成后仍保留当前图片', async () => {
+        const previewSrcList = ['/cover.jpg', '/inside.jpg', '/back.jpg']
+        wrapper = mount(Image, { props: { src: previewSrcList[0], preview: true, previewSrcList } })
+        await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
+        const dialog = document.body.querySelector('[role="dialog"]')!
+        const zoom = dialog.querySelector<HTMLButtonElement>('[data-testid="image-viewer-zoom-in"]')!
+        const next = dialog.querySelector<HTMLButtonElement>('[data-testid="image-viewer-next"]')!
+        const loading = () => dialog.querySelector('[data-state="loading"]')
+
+        const first = await loadPreview()
+        expect(loading()).toBeNull()
+        expect(zoom.disabled).toBe(false)
+        next.click()
+        await nextTick()
+        const slow = previewImage()
+        expect(first.isConnected).toBe(false)
+        expect(slow.getAttribute('src')).toBe(previewSrcList[1])
+        expect(slow.style.display).toBe('none')
+        expect(loading()?.getAttribute('aria-label')).toBe('加载中...')
+        expect(zoom.disabled).toBe(true)
+        expect(next.disabled).toBe(false)
+
+        next.click()
+        await nextTick()
+        slow.dispatchEvent(new Event('load'))
+        await nextTick()
+        expect(loading()).toBeTruthy()
+        const last = await loadPreview()
+        slow.dispatchEvent(new Event('error'))
+        await nextTick()
+        expect(previewImage()).toBe(last)
+        expect(last.getAttribute('src')).toBe(previewSrcList[2])
+        expect(last.style.display).toBe('')
+        expect(loading()).toBeNull()
+        expect(zoom.disabled).toBe(false)
+        expect(wrapper.emitted('error')).toBeUndefined()
+    })
+
+    it('预览加载失败后，重新打开会重试同一地址', async () => {
+        wrapper = mount(Image, { props: { src: '/cover.jpg', preview: true, previewSrcList: ['/inside.jpg'] } })
+        const trigger = wrapper.get('button[aria-haspopup="dialog"]')
+        await trigger.trigger('click')
+        const failed = previewImage()
+        failed.dispatchEvent(new Event('error'))
+        await nextTick()
+        expect(document.body.querySelector('[role="dialog"] [role="status"]')?.textContent).toContain('加载失败')
+        document.body.querySelector<HTMLButtonElement>('[data-testid="image-viewer-close"]')!.click()
+        await nextTick()
+        await trigger.trigger('click')
+        expect(previewImage()).not.toBe(failed)
+        expect(previewImage().getAttribute('src')).toBe('/inside.jpg')
+        await loadPreview()
+        expect(document.body.querySelector('[role="dialog"] [role="status"]')).toBeNull()
+        expect(wrapper.emitted('error')).toBeUndefined()
+    })
+
     it('performs transformation operations in viewer', async () => {
         wrapper = mount(Image, {
             props: {
@@ -465,7 +529,7 @@ describe('Image Component', () => {
         })
 
         await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
-        const previewImg = document.body.querySelector('[data-testid="image-viewer-img"]') as HTMLImageElement
+        const previewImg = await loadPreview()
         expect(previewImg.style.transform).toContain('scale(1, 1)')
 
         // 放大
@@ -508,17 +572,16 @@ describe('Image Component', () => {
         })
         await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
         const dialog = document.body.querySelector('[role="dialog"]')!
-        const img = dialog.querySelector('img')!
-        expect(img.alt).toBe(cover.alt)
-        expect(img.getAttribute('src')).toBe(cover.src)
+        expect(previewImage().alt).toBe(cover.alt)
+        expect(previewImage().getAttribute('src')).toBe(cover.src)
         expect(dialog.querySelector('[aria-live="polite"]')?.textContent).toContain('第 2 张，共 3 张')
         dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
         await nextTick()
-        expect(img.alt).toBe(page.alt)
-        expect(img.getAttribute('src')).toBe(page.src)
+        expect(previewImage().alt).toBe(page.alt)
+        expect(previewImage().getAttribute('src')).toBe(page.src)
         dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
         await nextTick()
-        expect(img.alt).toBe('第 1 张，共 3 张')
+        expect(previewImage().alt).toBe('第 1 张，共 3 张')
         expect(wrapper.emitted('switch')).toEqual([[2], [0]])
     })
 
@@ -530,24 +593,26 @@ describe('Image Component', () => {
         })
         await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
         const dialog = document.body.querySelector('[role="dialog"]')!
-        const img = dialog.querySelector('img')!
+        await loadPreview()
         const zoom = dialog.querySelector<HTMLButtonElement>('[data-testid="image-viewer-zoom-in"]')!
         const flip = dialog.querySelector<HTMLButtonElement>('[data-testid="image-viewer-flip"]')!
-        const original = img.style.transform
+        const original = previewImage().style.transform
 
         zoom.click()
         flip.click()
         await nextTick()
-        expect(img.style.transform).not.toBe(original)
+        expect(previewImage().style.transform).not.toBe(original)
         await wrapper.setProps({ initialIndex: 1 })
-        expect(img.style.transform).toBe(original)
+        const secondImage = await loadPreview()
+        expect(previewImage().style.transform).toBe(original)
         zoom.click()
         await nextTick()
         await wrapper.setProps({ previewSrcList: [first, { ...second, alt: '新说明' }] })
-        expect(img.style.transform).not.toBe(original)
-        expect(img.alt).toBe('新说明')
+        expect(previewImage().style.transform).not.toBe(original)
+        expect(previewImage()).toBe(secondImage)
+        expect(previewImage().alt).toBe('新说明')
         await wrapper.setProps({ previewSrcList: [first, '/third.jpg'] })
-        expect(img.style.transform).toBe(original)
+        expect(previewImage().style.transform).toBe(original)
         expect(wrapper.emitted('switch')).toBeUndefined()
     })
 
@@ -555,7 +620,7 @@ describe('Image Component', () => {
         wrapper = mount(Image, { props: { src: '/poster.jpg', preview: true, zoomRate } })
         await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
         const dialog = document.body.querySelector('[role="dialog"]')!
-        const img = dialog.querySelector('img')!
+        const img = await loadPreview()
         dialog.querySelector<HTMLButtonElement>('[data-testid="image-viewer-zoom-in"]')!.click()
         await nextTick()
         expect(img.style.transform).toContain('scale(1.2, 1.2)')
@@ -593,20 +658,19 @@ describe('Image Component', () => {
         })
 
         await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
-        const previewImg = document.body.querySelector('[data-testid="image-viewer-img"]') as HTMLImageElement
-        expect(previewImg.src).toBe('https://example.com/img1.jpg')
+        expect(previewImage().src).toBe('https://example.com/img1.jpg')
 
         // 下一张
         const nextBtn = document.body.querySelector('[data-testid="image-viewer-next"]') as HTMLButtonElement
         nextBtn.click()
         await nextTick()
-        expect(previewImg.src).toBe('https://example.com/img2.jpg')
+        expect(previewImage().src).toBe('https://example.com/img2.jpg')
 
         // 上一张
         const prevBtn = document.body.querySelector('[data-testid="image-viewer-prev"]') as HTMLButtonElement
         prevBtn.click()
         await nextTick()
-        expect(previewImg.src).toBe('https://example.com/img1.jpg')
+        expect(previewImage().src).toBe('https://example.com/img1.jpg')
     })
 
     it('supports keyboard navigation and actions', async () => {
@@ -619,18 +683,17 @@ describe('Image Component', () => {
         })
 
         await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
-        const previewImg = document.body.querySelector('[data-testid="image-viewer-img"]') as HTMLImageElement
         const overlay = document.body.querySelector('[role="dialog"]') as HTMLElement
 
         // ArrowRight 切下一张
         overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
         await nextTick()
-        expect(previewImg.src).toBe('https://example.com/img2.jpg')
+        expect(previewImage().src).toBe('https://example.com/img2.jpg')
 
         // ArrowLeft 切上一张
         overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
         await nextTick()
-        expect(previewImg.src).toBe('https://example.com/img1.jpg')
+        expect(previewImage().src).toBe('https://example.com/img1.jpg')
 
         // Escape 关闭
         overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
@@ -646,12 +709,11 @@ describe('Image Component', () => {
 
             await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
             const overlay = document.body.querySelector('[role="dialog"]')!
-            const preview = overlay.querySelector('img')!
-            expect(preview.getAttribute('src')).toBe(previewSrcList[openedIndex])
+            expect(previewImage().getAttribute('src')).toBe(previewSrcList[openedIndex])
 
             overlay.dispatchEvent(new KeyboardEvent('keydown', { key }))
             await nextTick()
-            expect(preview.getAttribute('src')).toBe(previewSrcList[switchedIndex])
+            expect(previewImage().getAttribute('src')).toBe(previewSrcList[switchedIndex])
             expect(wrapper.emitted('switch')).toEqual([[switchedIndex]])
 
             overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
@@ -667,18 +729,17 @@ describe('Image Component', () => {
         wrapper = mount(Image, { props: { src, preview: true, previewSrcList, initialIndex: 2 } })
 
         await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
-        const preview = document.body.querySelector('[role="dialog"] img')!
-        expect(preview.getAttribute('src')).toBe(previewSrcList[2])
+        expect(previewImage().getAttribute('src')).toBe(previewSrcList[2])
 
         await wrapper.setProps({ previewSrcList: [] })
-        expect(preview.getAttribute('src')).toBe(src)
+        expect(previewImage().getAttribute('src')).toBe(src)
         await wrapper.setProps({ previewSrcList })
-        expect(preview.getAttribute('src')).toBe(previewSrcList[0])
+        expect(previewImage().getAttribute('src')).toBe(previewSrcList[0])
 
         const next = document.body.querySelector<HTMLButtonElement>('[data-testid="image-viewer-next"]')!
         next.click()
         await nextTick()
-        expect(preview.getAttribute('src')).toBe(previewSrcList[1])
+        expect(previewImage().getAttribute('src')).toBe(previewSrcList[1])
         expect(wrapper.emitted('switch')).toEqual([[1]])
     })
 
