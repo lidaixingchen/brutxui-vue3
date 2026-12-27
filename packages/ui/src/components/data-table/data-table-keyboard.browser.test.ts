@@ -136,6 +136,34 @@ it.each(gridLayouts)('在 $name 中用方向键移动，并到达网格首尾', 
     await expect.element(editor).toHaveFocus()
 })
 
+it.each(gridLayouts)('$name 选择列在紧凑布局为第一列留出阅读空间', async ({ name: _, ...layout }) => {
+    const compactWidth = '10rem'
+    const wideWidth = '32rem'
+    const columnWidth = 112
+    const width = ref(compactWidth)
+    const wrapper = mount(defineComponent(() => () => h('div', { style: { width: width.value } }, h(DataTable<Row>, {
+        ...layout, data: rows, rowKey: 'id', selectable: true,
+        columns: [
+            { id: 'name', header: '姓名', accessorKey: 'name', width: columnWidth, minWidth: columnWidth },
+            { id: 'id', header: '编号', accessorKey: 'id', width: columnWidth, minWidth: columnWidth },
+        ],
+    }))))
+    unmount = wrapper.unmount
+    const grid = page.getByRole('grid')
+    const first = grid.getByRole('gridcell', { name: 'Bob' })
+    await expect.element(first).toBeVisible()
+    const control = grid.getByRole('checkbox').first().element()
+    const controlBounds = () => control.closest('[role="columnheader"]')!.getBoundingClientRect()
+    await expect.poll(() => first.element().getBoundingClientRect().right)
+        .toBeLessThanOrEqual(grid.element().getBoundingClientRect().right + LAYOUT_TOLERANCE_PX)
+    const compact = controlBounds().width
+    expect(compact).toBeGreaterThan(control.getBoundingClientRect().width)
+    expect(isCellCenterExposed(control)).toBe(true)
+    width.value = wideWidth
+    await expect.poll(() => controlBounds().width).toBeGreaterThan(compact)
+    expect(isCellCenterExposed(control)).toBe(true)
+})
+
 it.each(gridLayouts)('$name 窄栏为中间列留出可操作空间，变宽后恢复固定列', async ({ name: _, ...layout }) => {
     const columnWidth = 120
     const narrowWidth = columnWidth * 2

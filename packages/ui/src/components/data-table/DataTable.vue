@@ -19,6 +19,7 @@ import {
     dataTableTitleVariants,
     dataTableDescriptionVariants,
     dataTableColumnAlignmentVariants,
+    dataTableControlCellVariants,
     dataTableHeadVariants,
     dataTableRowVariants,
     dataTableCellVariants,
@@ -433,6 +434,9 @@ watchEffect(() => {
     }
 })
 
+const expandColumnClasses = computed(() => dataTableControlCellVariants({ kind: 'expand', virtual: props.virtualScroll?.enabled }))
+const selectColumnClasses = computed(() => dataTableControlCellVariants({ kind: 'select', virtual: props.virtualScroll?.enabled }))
+
 const rootClasses = computed(() =>
     cn(
         dataTableRootVariants({ size: props.size }),
@@ -601,7 +605,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
         <!-- Table / Virtual Scroll -->
         <div
             ref="gridRef"
-            class="min-w-0"
+            class="min-w-0 @container/table-grid"
             role="grid"
             v-bind="getGridName($attrs)"
             :aria-rowcount="virtualRows?.count"
@@ -631,10 +635,10 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                             role="row"
                             :aria-rowindex="HEADER_ROW_INDEX"
                         >
-                            <div v-if="expandable" class="w-10 bg-brutal-muted px-2 py-3 text-center flex items-center justify-center font-bold" role="columnheader" v-bind="getHeaderFocusAttrs(true)" data-table-width-key="expand" :style="columnLayout.expandStyle">
+                            <div v-if="expandable" :class="[expandColumnClasses, 'bg-brutal-muted']" role="columnheader" v-bind="getHeaderFocusAttrs(true)" data-table-width-key="expand" :style="columnLayout.expandStyle">
                                 <span class="sr-only">{{ t('dataTable.expandColumn') }}</span>
                             </div>
-                            <div v-if="selectable" class="w-12 bg-brutal-muted px-4 py-3 text-center flex items-center justify-center" role="columnheader" v-bind="getHeaderFocusAttrs(!expandable)" data-table-width-key="select" :style="columnLayout.selectStyle">
+                            <div v-if="selectable" :class="[selectColumnClasses, 'bg-brutal-muted']" role="columnheader" v-bind="getHeaderFocusAttrs(!expandable)" data-table-width-key="select" :style="columnLayout.selectStyle">
                                 <Checkbox
                                     :checked="selection.isIndeterminate.value ? 'indeterminate' : selection.isAllSelected.value"
                                     :aria-label="selectAllLabel"
@@ -716,7 +720,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                     @click="handleRowClick(displayData[rowIndex], $event)"
                                     @keydown.enter="handleRowClick(displayData[rowIndex], $event)"
                                 >
-                                    <div v-if="expandable" :class="['w-10 px-2 py-3 text-center flex items-center justify-center', getFixedCellClasses(displayData[rowIndex], rowIndex, false)]" role="gridcell" v-bind="gridCellAttrs()" :style="columnLayout.expandStyle">
+                                    <div v-if="expandable" :class="[expandColumnClasses, getFixedCellClasses(displayData[rowIndex], rowIndex, false)]" role="gridcell" v-bind="gridCellAttrs()" :style="columnLayout.expandStyle">
                                         <Button
                                             variant="ghost"
                                             size="sm"
@@ -736,7 +740,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                             />
                                         </Button>
                                     </div>
-                                    <div v-if="selectable" :class="['w-12 px-4 py-3 text-center flex items-center justify-center', getFixedCellClasses(displayData[rowIndex], rowIndex, false)]" role="gridcell" v-bind="gridCellAttrs()" :style="columnLayout.selectStyle">
+                                    <div v-if="selectable" :class="[selectColumnClasses, getFixedCellClasses(displayData[rowIndex], rowIndex, false)]" role="gridcell" v-bind="gridCellAttrs()" :style="columnLayout.selectStyle">
                                         <Checkbox
                                             :checked="selection.selectedRows.value.has(selection.getRowKey(displayData[rowIndex]))"
                                             :aria-label="t('dataTable.selectRow', { row: getRowLabel(displayData[rowIndex]) })"
@@ -814,10 +818,10 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                             </colgroup>
                             <thead role="rowgroup">
                                 <tr role="row">
-                                    <th v-if="expandable" role="columnheader" v-bind="getHeaderFocusAttrs(true)" class="w-10 bg-brutal-muted px-2 py-3 text-center" :style="columnLayout.expandStyle">
+                                    <th v-if="expandable" role="columnheader" v-bind="getHeaderFocusAttrs(true)" :class="[expandColumnClasses, 'bg-brutal-muted']" :style="columnLayout.expandStyle">
                                         <span class="sr-only">{{ t('dataTable.expandColumn') }}</span>
                                     </th>
-                                    <th v-if="selectable" role="columnheader" v-bind="getHeaderFocusAttrs(!expandable)" class="w-12 bg-brutal-muted px-4 py-3 text-center" :style="columnLayout.selectStyle">
+                                    <th v-if="selectable" role="columnheader" v-bind="getHeaderFocusAttrs(!expandable)" :class="[selectColumnClasses, 'bg-brutal-muted']" :style="columnLayout.selectStyle">
                                         <Checkbox
                                             :checked="selection.isIndeterminate.value ? 'indeterminate' : selection.isAllSelected.value"
                                             :aria-label="selectAllLabel"
@@ -879,10 +883,10 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                     :style="stickyHeader ? { visibility: 'collapse' } : undefined"
                 >
                     <tr role="row">
-                        <th v-if="expandable" role="columnheader" data-table-width-key="expand" v-bind="getHeaderFocusAttrs(true)" class="w-10 bg-brutal-muted px-2 py-3 text-center" :style="columnLayout.expandStyle">
+                        <th v-if="expandable" role="columnheader" data-table-width-key="expand" v-bind="getHeaderFocusAttrs(true)" :class="[expandColumnClasses, 'bg-brutal-muted']" :style="columnLayout.expandStyle">
                             <span class="sr-only">{{ t('dataTable.expandColumn') }}</span>
                         </th>
-                        <th v-if="selectable" role="columnheader" data-table-width-key="select" v-bind="getHeaderFocusAttrs(!expandable)" class="w-12 bg-brutal-muted px-4 py-3 text-center" :style="columnLayout.selectStyle">
+                        <th v-if="selectable" role="columnheader" data-table-width-key="select" v-bind="getHeaderFocusAttrs(!expandable)" :class="[selectColumnClasses, 'bg-brutal-muted']" :style="columnLayout.selectStyle">
                             <Checkbox
                                 :checked="selection.isIndeterminate.value ? 'indeterminate' : selection.isAllSelected.value"
                                 :aria-label="selectAllLabel"
@@ -951,7 +955,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                 @click="handleRowClick(row, $event)"
                                 @keydown.enter="handleRowClick(row, $event)"
                             >
-                                <td v-if="expandable" :class="['w-10 px-2 py-3 text-center', getFixedCellClasses(row, rowIndex, false)]" role="gridcell" v-bind="gridCellAttrs()" :style="columnLayout.expandStyle">
+                                <td v-if="expandable" :class="[expandColumnClasses, getFixedCellClasses(row, rowIndex, false)]" role="gridcell" v-bind="gridCellAttrs()" :style="columnLayout.expandStyle">
                                     <Button
                                         variant="ghost"
                                         size="sm"
@@ -971,7 +975,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                         />
                                     </Button>
                                 </td>
-                                <td v-if="selectable" :class="['w-12 px-4 py-3 text-center', getFixedCellClasses(row, rowIndex, false)]" role="gridcell" v-bind="gridCellAttrs()" :style="columnLayout.selectStyle">
+                                <td v-if="selectable" :class="[selectColumnClasses, getFixedCellClasses(row, rowIndex, false)]" role="gridcell" v-bind="gridCellAttrs()" :style="columnLayout.selectStyle">
                                     <Checkbox
                                         :checked="selection.selectedRows.value.has(selection.getRowKey(row))"
                                         :aria-label="t('dataTable.selectRow', { row: getRowLabel(row) })"

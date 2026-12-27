@@ -49,9 +49,22 @@ export const dataTableColumnAlignmentVariants = cva('', {
     defaultVariants: { align: 'start' },
 })
 
+export const dataTableControlCellVariants = cva('w-9 px-1 py-3 text-center', {
+    variants: {
+        kind: {
+            expand: '@sm/table-grid:w-10 @sm/table-grid:px-2',
+            select: '@sm/table-grid:w-12 @sm/table-grid:px-4',
+        },
+        virtual: { true: 'flex items-center justify-center' },
+    },
+})
+
+const columnSpacing = 'px-2 @sm/table-grid:px-4'
+
 export const dataTableHeadVariants = cva(
     [
-        'px-4 py-3 text-start',
+        columnSpacing,
+        'py-3 text-start',
     ],
     {
         variants: {
@@ -105,7 +118,8 @@ export const dataTableRowVariants = cva(
 
 export const dataTableCellVariants = cva(
     [
-        'px-4 py-3',
+        columnSpacing,
+        'py-3',
     ],
     {
         variants: {
