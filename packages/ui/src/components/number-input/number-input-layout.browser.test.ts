@@ -10,6 +10,7 @@ const VIEWPORT_HEIGHT = 844
 const PAGE_MARGIN = 16
 const GRID_PADDING = 14
 const GRID_BORDER = 3
+const MIN_STEP_TARGET = 24
 
 let host: HTMLDivElement | null = null
 let wrapper: ReturnType<typeof mount> | null = null
@@ -27,6 +28,30 @@ afterEach(async () => {
 })
 
 describe('NumberInput responsive layout', () => {
+    it.each(['split', 'stacked'] as const)('步进按钮在 %s 布局中保留点击高度和双向分隔边框', async layout => {
+        host = document.createElement('div')
+        document.body.appendChild(host)
+        wrapper = mount(NumberInput, { props: { layout, dir: 'rtl', defaultValue: 4 }, attachTo: host })
+        await nextTick()
+        const input = host.querySelector<HTMLInputElement>('[role="spinbutton"]')!
+        const buttons = Array.from(host.querySelectorAll('button'))
+        expect(buttons).toHaveLength(2)
+        for (const button of buttons) {
+            const rect = button.getBoundingClientRect()
+            expect(rect.width).toBeGreaterThanOrEqual(MIN_STEP_TARGET)
+            expect(button.clientHeight).toBeGreaterThanOrEqual(MIN_STEP_TARGET)
+        }
+        const field = input.getBoundingClientRect()
+        const controls = layout === 'stacked' ? buttons[0].parentElement! : buttons[1]
+        expect(controls.getBoundingClientRect().right).toBeLessThanOrEqual(field.left)
+        expect(getComputedStyle(controls).borderInlineStartWidth).toBe(`${GRID_BORDER}px`)
+        if (layout === 'split') {
+            expect(buttons[0].getBoundingClientRect().left).toBeGreaterThanOrEqual(field.right)
+            expect(getComputedStyle(buttons[0]).borderInlineEndWidth).toBe(`${GRID_BORDER}px`)
+        }
+        expect(input.hasAttribute('aria-roledescription')).toBe(false)
+    })
+
     it('shows a grouped decimal value in a 220px split control', async () => {
         host = document.createElement('div')
         host.style.width = '220px'

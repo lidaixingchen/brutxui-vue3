@@ -43,12 +43,12 @@ export const numberInputButtonVariants = cva(
             },
             layout: {
                 split: 'shrink-0 border-brutal px-4 @max-3xs/number-input:px-2',
-                stacked: 'flex-1 border-brutal',
+                stacked: 'min-h-7 border-brutal',
             },
         },
         compoundVariants: [
-            { position: 'decrement', layout: 'split', class: 'border-r-3' },
-            { position: 'increment', layout: 'split', class: 'border-l-3' },
+            { position: 'decrement', layout: 'split', class: 'border-e-3' },
+            { position: 'increment', layout: 'split', class: 'border-s-3' },
             { position: 'decrement', layout: 'stacked', class: 'border-t-3' },
         ],
         defaultVariants: {

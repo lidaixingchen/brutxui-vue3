@@ -36,6 +36,37 @@ function mountField(props: InstanceType<typeof NumberInput>['$props']) {
     }
 }
 
+it.each(['split', 'stacked'] as const)('从 %s 切换布局时保留编辑焦点、光标和未提交的草稿', async initial => {
+    const layout = ref<'split' | 'stacked'>(initial)
+    const update = vi.fn()
+    const onInput = vi.fn()
+    const onBlur = vi.fn()
+    const { field, input, formValue } = mountField({
+        get layout() { return layout.value },
+        defaultValue: 3,
+        onInput,
+        onBlur,
+        'onUpdate:modelValue': update,
+    })
+    await field.fill('85')
+    const position = 1
+    input.setSelectionRange(position, position)
+    expect(onInput).toHaveBeenCalledTimes(1)
+    layout.value = initial === 'split' ? 'stacked' : 'split'
+    await nextTick()
+    expect(field.element()).toBe(input)
+    expect(document.activeElement).toBe(input)
+    expect(input.selectionStart).toBe(position)
+    expect(input.selectionEnd).toBe(position)
+    expect(input.value).toBe('85')
+    expect(formValue()).toBe('3')
+    expect(update).not.toHaveBeenCalled()
+    expect(onBlur).not.toHaveBeenCalled()
+    await userEvent.keyboard('{ArrowUp}')
+    expect(update).toHaveBeenCalledExactlyOnceWith(86)
+    expect(formValue()).toBe('86')
+})
+
 it.each(['接受', '拒绝', '忽略', '非受控'] as const)('确认清空后保持数值、文本和原生表单一致（%s）', async (mode) => {
     const initialValue = 5
     const defaultValue = 3

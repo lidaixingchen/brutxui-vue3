@@ -7,7 +7,8 @@ const content = {
         NumberInput: {
             props: {
                 ...fieldAttributes,
-                layout: { zh: '设置加减按钮相对输入框的布局方式。', en: 'Sets how the increment and decrement buttons are arranged around the input.' },
+                dir: { zh: '同时设置编辑区和步进按钮的书写方向，支持 ltr、rtl 或 auto。', en: 'Sets the direction of the field and step buttons to ltr, rtl, or auto.' },
+                layout: { zh: '将加减按钮分置在两端，或叠放在行尾。切换布局时保留编辑焦点和草稿。', en: 'Places the step buttons on either side or stacks them at the inline end. Switching layouts preserves focus and the current draft.' },
                 variant: { zh: '设置默认、成功或错误边框状态。', en: 'Sets the default, success, or error border state.' },
                 errorMessage: { zh: '错误变体下显示并关联到输入控件的错误说明。', en: 'Error text shown and associated with the input in the error variant.' },
                 placeholder: { zh: '输入值为空时显示的占位文本；未提供时使用当前语言的默认文案。', en: 'Placeholder shown when the input is empty; the current locale text is used when omitted.' },

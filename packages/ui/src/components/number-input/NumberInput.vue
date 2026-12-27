@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, toRef, useId, useTemplateRef, watch } from 'vue'
+import {
+    computed, mergeProps, nextTick, onBeforeUnmount, ref, toRef, useAttrs, useId, useTemplateRef, watch,
+    type ButtonHTMLAttributes, type InputHTMLAttributes,
+} from 'vue'
 import {
     NumberFieldRoot,
     type NumberFieldRootProps,
@@ -13,6 +16,7 @@ import {
 import { Plus, Minus, ChevronUp, ChevronDown } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { fieldDescriptionIds, type NativeFieldAttributes } from '@/lib/field-attributes'
+import { nativeFormInputAttrs } from '@/lib/native-form-fields'
 import { useNativeFormReset, vNativeFormValue } from '@/lib/native-form-reset'
 import { inputErrorMessageClasses } from '@/lib/semantic-text-variants'
 import { numberInputRootVariants, numberInputButtonVariants, numberInputFieldVariants } from './number-input-variants'
@@ -48,6 +52,7 @@ const props = withDefaults(defineProps<NumberInputProps>(), {
 })
 
 defineOptions({ inheritAttrs: false })
+const attrs: InputHTMLAttributes = useAttrs()
 
 const emit = defineEmits<{
     'update:modelValue': [value: number | null]
@@ -212,10 +217,31 @@ const fieldClasses = computed(() =>
 const iconClasses = computed(() =>
     cn(iconSizeVariants({ size: props.iconSize }), 'stroke-[3]')
 )
+
+function inputAttrs(textValue: string) {
+    return mergeProps({ 'aria-roledescription': undefined, ...attrs }, {
+        value: draftText.value ?? textValue,
+        placeholder: resolvedPlaceholder.value,
+        'aria-label': props.ariaLabelledby ? undefined : props.ariaLabel,
+        'aria-labelledby': props.ariaLabelledby,
+        'aria-required': props.required || undefined,
+        'aria-invalid': props.variant === 'error' ? true : attrs['aria-invalid'],
+        'aria-describedby': fieldDescriptionIds(errorTextId.value, attrs['aria-describedby']),
+        onAnimationend: () => { isDrumming.value = false },
+        onInput,
+    } satisfies InputHTMLAttributes)
+}
+
+function stepAttrs(action: 'increase' | 'decrease', onStep: (event: MouseEvent, direction: 1 | -1) => void) {
+    return {
+        'aria-label': t(`numberInput.${action}`),
+        onClick: event => onStep(event, action === 'increase' ? 1 : -1),
+    } satisfies ButtonHTMLAttributes
+}
 </script>
 
 <template>
-    <div class="grid w-full min-w-0 grid-cols-1">
+    <div :dir="attrs.dir" class="grid w-full min-w-0 grid-cols-1">
         <NumberFieldRoot
             v-slot="{ textValue }"
             v-bind="forwarded"
@@ -237,76 +263,35 @@ const iconClasses = computed(() =>
                 @restore="restoreCommittedText"
                 @step-click="haptics.click()"
             >
-                <template v-if="layout === 'split'">
-                    <NumberFieldDecrement
-                        :class="decrementClasses"
-                        :aria-label="t('numberInput.decrease')"
-                        @click="stepOnClick($event, -1)"
-                    >
-                        <Minus :class="iconClasses" aria-hidden="true" />
-                    </NumberFieldDecrement>
-
-                    <NumberFieldInput
-                        v-native-form-value="{ current: textValue, initial: resetText, preserveCurrent: true, resetField: textResetField }"
-                        v-bind="$attrs"
-                        :value="draftText ?? textValue"
-                        :placeholder="resolvedPlaceholder"
-                        :aria-label="ariaLabelledby ? undefined : ariaLabel"
-                        :aria-labelledby="ariaLabelledby"
-                        :aria-required="required || undefined"
-                        :aria-invalid="variant === 'error' ? true : $attrs['aria-invalid']"
-                        :aria-describedby="fieldDescriptionIds(errorTextId, $attrs['aria-describedby'])"
-                        :class="fieldClasses"
-                        @animationend="isDrumming = false"
-                        @input="onInput"
-                        @vue:mounted="bindFormReset"
-                        @vue:updated="bindFormReset"
-                    />
-
-                    <NumberFieldIncrement
-                        :class="incrementClasses"
-                        :aria-label="t('numberInput.increase')"
-                        @click="stepOnClick($event, 1)"
-                    >
-                        <Plus :class="iconClasses" aria-hidden="true" />
+                <NumberFieldDecrement
+                    v-if="layout === 'split'"
+                    v-bind="stepAttrs('decrease', stepOnClick)"
+                    :class="decrementClasses"
+                >
+                    <Minus :class="iconClasses" aria-hidden="true" />
+                </NumberFieldDecrement>
+                <NumberFieldInput
+                    v-native-form-value="{ current: textValue, initial: resetText, preserveCurrent: true, resetField: textResetField }"
+                    v-bind="inputAttrs(textValue)"
+                    :class="fieldClasses"
+                    @vue:mounted="bindFormReset"
+                    @vue:updated="bindFormReset"
+                />
+                <NumberFieldIncrement
+                    v-if="layout === 'split'"
+                    v-bind="stepAttrs('increase', stepOnClick)"
+                    :class="incrementClasses"
+                >
+                    <Plus :class="iconClasses" aria-hidden="true" />
+                </NumberFieldIncrement>
+                <div v-else class="grid w-10 shrink-0 grid-rows-2 border-s-3 border-brutal">
+                    <NumberFieldIncrement v-bind="stepAttrs('increase', stepOnClick)" :class="incrementClasses">
+                        <ChevronUp :class="iconClasses" aria-hidden="true" />
                     </NumberFieldIncrement>
-                </template>
-
-                <template v-else>
-                    <NumberFieldInput
-                        v-native-form-value="{ current: textValue, initial: resetText, preserveCurrent: true, resetField: textResetField }"
-                        v-bind="$attrs"
-                        :value="draftText ?? textValue"
-                        :placeholder="resolvedPlaceholder"
-                        :aria-label="ariaLabelledby ? undefined : ariaLabel"
-                        :aria-labelledby="ariaLabelledby"
-                        :aria-required="required || undefined"
-                        :aria-invalid="variant === 'error' ? true : $attrs['aria-invalid']"
-                        :aria-describedby="fieldDescriptionIds(errorTextId, $attrs['aria-describedby'])"
-                        :class="fieldClasses"
-                        @animationend="isDrumming = false"
-                        @input="onInput"
-                        @vue:mounted="bindFormReset"
-                        @vue:updated="bindFormReset"
-                    />
-
-                    <div class="flex flex-col border-l-3 border-brutal w-10 shrink-0">
-                        <NumberFieldIncrement
-                            :class="incrementClasses"
-                            :aria-label="t('numberInput.increase')"
-                            @click="stepOnClick($event, 1)"
-                        >
-                            <ChevronUp :class="iconClasses" aria-hidden="true" />
-                        </NumberFieldIncrement>
-                        <NumberFieldDecrement
-                            :class="decrementClasses"
-                            :aria-label="t('numberInput.decrease')"
-                            @click="stepOnClick($event, -1)"
-                        >
-                            <ChevronDown :class="iconClasses" aria-hidden="true" />
-                        </NumberFieldDecrement>
-                    </div>
-                </template>
+                    <NumberFieldDecrement v-bind="stepAttrs('decrease', stepOnClick)" :class="decrementClasses">
+                        <ChevronDown :class="iconClasses" aria-hidden="true" />
+                    </NumberFieldDecrement>
+                </div>
             </NumberInputControls>
             <VisuallyHidden
                 v-if="name"
@@ -317,17 +302,15 @@ const iconClasses = computed(() =>
                     bubble: !resetting,
                     resetField: submittedResetField,
                 }"
-                as="input"
-                feature="fully-hidden"
-                type="text"
-                :form="$attrs.form"
-                :name="name"
-                :value="currentValue"
-                :disabled="disabled"
-                :readonly="readonly"
-                :required="required"
-                aria-hidden="true"
-                @focus="focusControl"
+                v-bind="nativeFormInputAttrs(attrs.form, {
+                    type: 'text',
+                    name,
+                    value: currentValue,
+                    disabled,
+                    readonly,
+                    required,
+                    onFocus: focusControl,
+                })"
             />
         </NumberFieldRoot>
         <p
