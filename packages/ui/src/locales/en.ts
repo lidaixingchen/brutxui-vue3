@@ -383,7 +383,7 @@ export const en: Locale = {
         perLifetime: '/ lifetime',
         emptyTitle: 'No pricing plans available',
         perMonth: '/mo',
-        perMonthBilledAnnually: 'mo (billed annually)',
+        perMonthBilledAnnually: '/mo (billed annually)',
         billingPeriod: 'Billing period',
         monthly: 'Monthly',
         annually: 'Annually',

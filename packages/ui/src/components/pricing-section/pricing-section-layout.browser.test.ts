@@ -215,6 +215,24 @@ describe('PricingSection responsive badge layout', () => {
 })
 
 describe('PricingSection billing and plan activation', () => {
+    it('放大根字号时英文计费选项各自保持一行', async () => {
+        const root = document.documentElement
+        const fontSize = root.style.fontSize
+        const zoomedFontSize = '150%'
+        try {
+            root.style.fontSize = zoomedFontSize
+            mountPricingSection(LAYOUT_CASES[0].containerWidth, POPULAR_TEXT)
+            await nextTick()
+            for (const name of ['Monthly', 'Annually']) {
+                const tab = page.getByRole('tab', { name }).element()
+                expect(getTextRects(tab).filter(rect => rect.width > 0)).toHaveLength(1)
+                expect(tab.scrollWidth).toBeLessThanOrEqual(tab.clientWidth)
+            }
+        } finally {
+            root.style.fontSize = fontSize
+        }
+    })
+
     it('窄容器完整容纳长标题、计费选项、推荐标记和购买按钮', async () => {
         const narrowWidth = 185
         const longWord = 'StudioMembershipInternational'

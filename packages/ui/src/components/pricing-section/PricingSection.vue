@@ -164,7 +164,10 @@ const showBillingToggle = computed(() =>
 
 const billingPeriods = ['monthly', 'annually'] as const
 const billingTabs = ref<HTMLDivElement | null>(null)
-const billingButtonClasses = 'h-auto min-h-11 min-w-0 border-0 px-3 py-2 text-sm tracking-normal whitespace-normal wrap-anywhere'
+const billingButtonClasses = [
+    'h-auto min-h-11 min-w-0 border-0 px-1 py-2 text-xs tracking-normal whitespace-normal wrap-anywhere',
+    '@3xs/pricing-section:px-3 @3xs/pricing-section:text-sm',
+]
 const selectedBillingButtonClasses = computed(() => cn(
     billingButtonClasses,
     'bg-brutal-accent text-brutal-accent-foreground shadow-brutal-sm',

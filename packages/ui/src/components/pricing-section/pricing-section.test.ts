@@ -81,7 +81,7 @@ describe('PricingSection', () => {
         expect(wrapper.find('[role="tablist"]').exists()).toBe(false)
         const cards = wrapper.findAll('[role="listitem"]')
         expect(cards.map(card => card.find('span.text-sm').exists() ? card.get('span.text-sm').text() : '')).toEqual([
-            'mo (billed annually)', '/mo', 'mo (billed annually)', '/ lifetime', '',
+            '/mo (billed annually)', '/mo', '/mo (billed annually)', '/ lifetime', '',
         ])
         expect(cards[2].text()).toContain('$28')
         expect(cards[3].text()).toContain('$180')
@@ -109,7 +109,7 @@ describe('PricingSection', () => {
             await tab.trigger('click')
             expect(panel.attributes('aria-labelledby')).toBe(tab.attributes('id'))
         }
-        expect(description()).toEqual(['Ink', '$15mo (billed annually)'])
+        expect(description()).toEqual(['Ink', '$15/mo (billed annually)'])
         await button.trigger('click')
         expect(wrapper.emitted('plan-select')).toEqual([['Ink']])
     })
