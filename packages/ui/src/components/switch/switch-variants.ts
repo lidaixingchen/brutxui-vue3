@@ -11,6 +11,8 @@ export const switchRootVariants = cva(
         '[--switch-thumb-size:calc(var(--switch-track-height)-var(--brutal-border-width)*2-var(--switch-thumb-gap)*2)]',
         '[--switch-thumb-space:calc(var(--switch-track-width)-var(--switch-thumb-size)-var(--brutal-border-width)*2)]',
         'h-[var(--switch-track-height)] w-max',
+        // 轨道独立预留滑动空间，滑钮位移时滚动边界保持固定。
+        'after:w-[var(--switch-thumb-space)] after:shrink-0',
         'border-3 border-brutal shadow-brutal-sm',
         'transition-[background-color,color] duration-[var(--switch-track-duration)] ease-out motion-reduce:transition-none',
         'text-brutal-fg',
@@ -42,7 +44,7 @@ export const switchRootVariants = cva(
 export const switchThumbVariants = cva(
     [
         'pointer-events-none flex items-center justify-center',
-        'h-[var(--switch-thumb-size)] min-w-[var(--switch-thumb-size)] me-[var(--switch-thumb-space)] bg-current rounded-brutal',
+        'h-[var(--switch-thumb-size)] min-w-[var(--switch-thumb-size)] bg-current rounded-brutal',
         '[--switch-thumb-offset:var(--switch-thumb-gap)]',
         'data-[state=checked]:[--switch-thumb-offset:calc(var(--switch-thumb-space)-var(--switch-thumb-gap))]',
         'relative [inset-inline-start:var(--switch-thumb-offset)]',

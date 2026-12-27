@@ -45,6 +45,7 @@ it.each(['ltr', 'rtl'] as const)('开关和进度条遵循最近的 %s 排版方
         const right = track.right - rect.right
         return dir === 'rtl' ? [right, left] : [left, right]
     }
+    expect(toggle.scrollWidth).toBe(toggle.clientWidth)
     const [start, end] = gaps()
     expect(start).toBeGreaterThan(0)
     expect(start).toBeLessThan(end)
@@ -52,6 +53,7 @@ it.each(['ltr', 'rtl'] as const)('开关和进度条遵循最近的 %s 排版方
     await userEvent.keyboard('[Space]')
     await expect.element(toggle).toHaveAttribute('aria-checked', 'true')
     await expect.poll(gaps).toEqual([end, start])
+    expect(toggle.scrollWidth).toBe(toggle.clientWidth)
 
     const bar = wrapper.element.querySelector<HTMLElement>('[role="progressbar"]')!
     const track = bar.getBoundingClientRect()
@@ -79,6 +81,7 @@ it.each(['sm', 'default', 'lg'] as const)('开关 %s 为两种状态预留相同
     const label = thumb.querySelector<HTMLElement>('[aria-hidden="true"]')!
     const width = toggle!.offsetWidth
     const expectLabel = (text: string) => {
+        expect(toggle!.scrollWidth).toBe(toggle!.clientWidth)
         expect(label.textContent).toBe(text)
         expect(label.scrollWidth).toBe(label.clientWidth)
         expect(label.scrollHeight).toBeLessThanOrEqual(thumb.clientHeight)
