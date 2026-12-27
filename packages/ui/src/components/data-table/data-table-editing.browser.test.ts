@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount } from '@/test/browser-mount'
+import { recordResizeObserverErrors } from '@/test/resize-observer-errors'
 import Button from '../button/Button.vue'
 import Input from '../input/Input.vue'
 import Slider from '../slider/Slider.vue'
@@ -66,6 +67,7 @@ describe.each(layouts)('DataTable $name 布局', ({ stickyHeader, virtualScroll 
     })
 
     it('排序编辑保持同一行的焦点和输入光标，移出虚拟窗口时继续编辑', async () => {
+        const resizeErrors = recordResizeObserverErrors()
         const data = ref<Row[]>([
             { id: 1, name: 'Alpha' },
             ...Array.from({ length: LONG_DATA_SIZE }, (_, index) => ({ id: index + 2, name: 'Beta' })),
@@ -111,6 +113,7 @@ describe.each(layouts)('DataTable $name 布局', ({ stickyHeader, virtualScroll 
         outside.focus()
         await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
         expect(document.activeElement).toBe(outside)
+        expect(resizeErrors).toEqual([])
     })
 
     it.each(['left', 'right'] as const)('Tab 聚焦的控件避开 %s 固定列', async (side) => {

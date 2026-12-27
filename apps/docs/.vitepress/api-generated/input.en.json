@@ -108,7 +108,7 @@
           "name": "variant",
           "kind": "props",
           "type": {
-            "text": "NonNullable<\"default\" | \"success\" | \"error\" | \"inset\" | null | undefined> | undefined",
+            "text": "NonNullable<\"default\" | \"success\" | \"inset\" | \"error\" | null | undefined> | undefined",
             "displayText": "\"default\" | \"error\" | \"inset\" | \"success\" | undefined",
             "literals": [
               "\"default\"",

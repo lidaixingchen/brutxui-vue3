@@ -136,6 +136,54 @@ it.each(gridLayouts)('在 $name 中用方向键移动，并到达网格首尾', 
     await expect.element(editor).toHaveFocus()
 })
 
+it.each(gridLayouts)('$name 窄栏为中间列留出可操作空间，变宽后恢复固定列', async ({ name: _, ...layout }) => {
+    const columnWidth = 120
+    const narrowWidth = columnWidth * 2
+    const width = ref(narrowWidth)
+    const wrapper = mount(defineComponent(() => () => h('div', {
+        style: { width: `${width.value}px` },
+    }, h(DataTable<Row>, {
+        ...layout, data: rows, rowKey: 'id',
+        columns: [
+            { id: 'left', header: '左', accessorKey: 'id', width: columnWidth, minWidth: columnWidth, fixed: 'left' },
+            { id: 'name', header: '名', accessorKey: 'name', width: columnWidth, minWidth: columnWidth },
+            { id: 'right', header: '右', accessorKey: 'id', width: columnWidth, minWidth: columnWidth, fixed: 'right' },
+        ],
+    }))))
+    unmount = wrapper.unmount
+    const grid = page.getByRole('grid')
+    const first = grid.getByRole('columnheader', { name: '左' })
+    const name = grid.getByRole('columnheader', { name: '名' })
+    const cell = grid.getByRole('gridcell', { name: 'Bob' })
+    await expect.element(first).toBeVisible()
+    const pinning = () => getComputedStyle(first.element()).position
+    await expect.poll(pinning).toBe('static')
+    first.element().focus()
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(name).toHaveFocus()
+    expect(isCellCenterExposed(name.element())).toBe(true)
+    await userEvent.keyboard('{ArrowDown}')
+    await expect.element(cell).toHaveFocus()
+    expect(isCellCenterExposed(cell.element())).toBe(true)
+
+    width.value += columnWidth
+    await expect.poll(pinning).toBe('sticky')
+    width.value = columnWidth + columnWidth / 2
+    await expect.poll(pinning).toBe('static')
+    await expect.element(cell).toHaveFocus()
+    await expect.poll(() => {
+        const viewport = grid.element().getBoundingClientRect()
+        const bounds = cell.element().getBoundingClientRect()
+        return bounds.left >= viewport.left && bounds.right <= viewport.right
+    }).toBe(true)
+})
+
+function isCellCenterExposed(target: Element) {
+    const bounds = target.getBoundingClientRect()
+    const hit = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)
+    return target.contains(hit)
+}
+
 it.each(gridLayouts)('$name 在固定列之间始终露出方向键抵达的单元格', async (layout) => {
     const width = 100
     const visibleColumns = 3
@@ -157,18 +205,12 @@ it.each(gridLayouts)('$name 在固定列之间始终露出方向键抵达的单�
     const first = grid.getByRole('columnheader', { name: '左' })
     await expect.element(first).toBeVisible()
     first.element().focus()
-    const activeCellIsExposed = () => {
-        const target = document.activeElement!
-        const bounds = target.getBoundingClientRect()
-        const hit = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)
-        return target.contains(hit)
-    }
     await userEvent.keyboard('{ArrowRight}{ArrowRight}')
     await expect.element(grid.getByRole('columnheader', { name: '号' })).toHaveFocus()
-    expect(activeCellIsExposed()).toBe(true)
+    expect(isCellCenterExposed(document.activeElement!)).toBe(true)
     await userEvent.keyboard('{ArrowDown}{ArrowLeft}')
     await expect.poll(() => document.activeElement?.textContent).toContain('Bob')
-    expect(activeCellIsExposed()).toBe(true)
+    expect(isCellCenterExposed(document.activeElement!)).toBe(true)
 })
 
 it.each(['ArrowLeft', 'ArrowUp'])('虚拟行挂载期间接续 %s 定位单元格', async key => {

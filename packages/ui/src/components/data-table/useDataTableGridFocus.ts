@@ -1,10 +1,11 @@
-import { nextTick, type ComputedRef, type Ref } from 'vue'
+import { nextTick, watch, type ComputedRef, type Ref } from 'vue'
 import { getComputedStyle } from '@/lib/env'
 
 export const HEADER_ROW_INDEX = 1
 export const FIRST_BODY_ROW_INDEX = HEADER_ROW_INDEX + 1
 
 interface GridFocusOptions {
+    gridRef: Readonly<Ref<HTMLElement | null>>
     visibleColumnCount: ComputedRef<number>
     fixedColumnWidths: ComputedRef<{ left: number; right: number }>
     syncStickyHeaderScroll: (source: HTMLElement) => void
@@ -55,7 +56,7 @@ function getGridCellAt(row: HTMLElement, column: number) {
     return undefined
 }
 
-export function useDataTableGridFocus({ visibleColumnCount, fixedColumnWidths, virtualRows, virtualScrollRef, syncStickyHeaderScroll }: GridFocusOptions) {
+export function useDataTableGridFocus({ gridRef, visibleColumnCount, fixedColumnWidths, virtualRows, virtualScrollRef, syncStickyHeaderScroll }: GridFocusOptions) {
     let pendingGridFocus: PendingGridFocus | undefined
 
     let gridPosition: { cell: HTMLElement; row: HTMLElement; column: number } | undefined
@@ -86,13 +87,16 @@ export function useDataTableGridFocus({ visibleColumnCount, fixedColumnWidths, v
         syncStickyHeaderScroll(scroller)
     }
 
-    function revealFocusedGridControl(event: FocusEvent) {
-        const target = event.target
-        const grid = event.currentTarget
+    function revealFocusedGridControl() {
+        const grid = gridRef.value
+        const target = grid?.ownerDocument.activeElement
         if (!(target instanceof HTMLElement) || target.closest(GRID_ROOT) !== grid) return
         const cell = target.closest<HTMLElement>(GRID_CELL)
-        if (cell && cell !== target) revealGridCell(cell, target)
+        if (cell && (cell !== target || target.matches(':focus-visible'))) revealGridCell(cell, target)
     }
+
+    // 列宽或固定范围改变时，浏览器会保留原来的滚动位置。
+    watch(fixedColumnWidths, revealFocusedGridControl, { flush: 'post' })
 
     function clearGridPosition() {
         gridPosition = undefined

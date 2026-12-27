@@ -514,6 +514,7 @@
       "DataTableColumnFilter.vue",
       "data-table-variants.ts",
       "types.ts",
+      "useDataTableColumnLayout.ts",
       "useDataTableEditorFocus.ts",
       "useDataTableGridFocus.ts",
       "useDataTablePipeline.ts"

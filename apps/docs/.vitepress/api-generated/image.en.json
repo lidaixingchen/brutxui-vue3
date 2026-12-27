@@ -71,7 +71,7 @@
           "name": "fit",
           "kind": "props",
           "type": {
-            "text": "\"fill\" | \"none\" | \"cover\" | \"contain\" | \"scale-down\" | undefined",
+            "text": "\"fill\" | \"none\" | \"contain\" | \"cover\" | \"scale-down\" | undefined",
             "literals": [
               "\"contain\"",
               "\"cover\"",
