@@ -116,9 +116,6 @@ export const GLITCH_MIN_INTERVAL_MS = 50
 
 // ── Canvas Interaction ────────────────────────────────────────
 
-/** Grid size (samples per axis) for canvas hover progress sampling */
-export const CANVAS_SAMPLE_GRID_SIZE = 8
-
 /** Frame interval (frames) between canvas progress checks */
 export const CANVAS_PROGRESS_CHECK_FRAME_INTERVAL = 10
 

@@ -6,11 +6,13 @@ import ScratchCard from './ScratchCard.vue'
 interface ScratchCardExposed {
     isRevealed: boolean
     revealAll: () => void
+    reset: () => void
 }
 
 function assertScratchCardExposed(vm: unknown): asserts vm is ScratchCardExposed {
     expect(vm).toHaveProperty('isRevealed')
     expect(vm).toHaveProperty('revealAll')
+    expect(vm).toHaveProperty('reset')
 }
 
 // 共享的可变状态：默认不开启 reduced-motion，测试可切换该对象以覆盖 duration=0 分支
@@ -148,7 +150,7 @@ describe('ScratchCard', () => {
     })
 })
 
-describe('ScratchCard 画布移除定时器（watch(isRevealed)）', () => {
+describe('ScratchCard 揭晓与重置', () => {
     /** 读取 canvas 的 v-show 状态：canvasRemoved=true 时 v-show 置为 display:none */
     const canvasDisplay = (wrapper: ReturnType<typeof mount>) =>
         (wrapper.find('canvas').element as HTMLElement).style.display
@@ -245,22 +247,25 @@ describe('ScratchCard 画布移除定时器（watch(isRevealed)）', () => {
         await vi.advanceTimersByTimeAsync(500)
     })
 
-    it('重置覆盖层时显式调用 setTransform 确保变换矩阵同步', async () => {
+    it('在淡出期间重置会取消本轮完成，下一轮可以再次揭晓', async () => {
         vi.useFakeTimers()
-        const wrapper = mount(ScratchCard, {
-            slots: { default: 'Content' },
-        })
+        const fadeDuration = 240
+        const wrapper = mount(ScratchCard, { props: { fadeDuration } })
         assertScratchCardExposed(wrapper.vm)
-
-        mockCanvasContext.setTransform = vi.fn()
         wrapper.vm.revealAll()
         await nextTick()
-
-        // 模拟外部或内部重置 isRevealed
-        ;(wrapper.vm.isRevealed as any) = false
-        // 手动触发 watch 或通过暴露对象变动验证
-        // 由于 isRevealed 在组件内是通过 useCanvasInteraction 维护的 readonly ref，
-        // 在组件挂载及正常运行中，若 watch 响应 false，会调用 resetCanvasOverlay -> ctx.setTransform
+        wrapper.vm.reset()
+        await vi.advanceTimersByTimeAsync(fadeDuration)
+        expect(wrapper.vm.isRevealed).toBe(false)
+        expect(canvasDisplay(wrapper)).not.toBe('none')
+        expect(wrapper.emitted('completed')).toBeUndefined()
+        wrapper.vm.revealAll()
+        await vi.advanceTimersByTimeAsync(fadeDuration)
+        expect(wrapper.emitted('completed')).toHaveLength(1)
+        expect(canvasDisplay(wrapper)).toBe('none')
+        wrapper.vm.reset()
+        await nextTick()
+        expect(canvasDisplay(wrapper)).not.toBe('none')
         wrapper.unmount()
     })
 })

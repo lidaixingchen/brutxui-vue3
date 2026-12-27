@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, computed, toRef, useId, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, toRef, useId, useAttrs, watch, onMounted, onUnmounted } from 'vue'
 import { createCanvasElement, getCanvas2DContext, getDevicePixelRatio, getComputedStyle, getMutationObserverCtor } from '@/lib/env'
+import { fieldDescriptionIds, type LabelledContentAttributes } from '@/lib/field-attributes'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { FALLBACK_PRIMARY_COLOR, FALLBACK_SECONDARY_COLOR, FALLBACK_FG_COLOR } from '@/lib/theme-fallbacks'
 import { useReducedMotion } from '@/composables/useReducedMotion'
@@ -17,7 +18,9 @@ const SECONDARY_STRIPE_WIDTH = 2
 const STRIPE_SPACING = 20
 const SECONDARY_STRIPE_OFFSET = 5
 
-interface ScratchCardProps {
+defineOptions({ inheritAttrs: false })
+
+interface ScratchCardProps extends /* @vue-ignore */ LabelledContentAttributes {
     percentage?: number
     brushRadius?: number
     overlayColor?: string
@@ -38,6 +41,8 @@ const emit = defineEmits<{
     completed: []
 }>()
 
+const attrs = useAttrs()
+const painted = ref(false)
 const containerRef = ref<HTMLDivElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const canvasRemoved = ref(false)
@@ -59,6 +64,7 @@ function readOverlayColors(): OverlayColors {
 }
 
 const drawOverlay = (ctxVal: CanvasRenderingContext2D, w: number, h: number, colors?: OverlayColors) => {
+    painted.value = true
     ctxVal.clearRect(0, 0, w, h)
 
     if (props.overlayColor) {
@@ -94,6 +100,7 @@ const drawOverlay = (ctxVal: CanvasRenderingContext2D, w: number, h: number, col
 const {
     isRevealed,
     revealAll,
+    reset: resetCanvas,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
@@ -106,15 +113,18 @@ const {
     fadeDuration: toRef(props, 'fadeDuration'),
     prefersReducedMotion,
     onProgress: (percent) => emit('progress', percent),
-    onCompleted: () => emit('completed'),
+    onCompleted: () => {
+        canvasRemoved.value = true
+        emit('completed')
+    },
     drawOverlay,
 })
 
-function refreshOverlayTheme() {
+function repaintOverlay(colorChanged = false) {
     const canvas = canvasRef.value
-    if (!canvas?.width || !canvas.height || props.overlayColor || isRevealed.value) return
+    if (!canvas?.width || !canvas.height || isRevealed.value) return
     const colors = readOverlayColors()
-    if (paintedColors?.every((value, index) => value === colors[index])) return
+    if (!colorChanged && (props.overlayColor || paintedColors?.every((value, index) => value === colors[index]))) return
 
     const mask = createCanvasElement()
     const ctx = getCanvas2DContext(canvas)
@@ -136,18 +146,35 @@ function refreshOverlayTheme() {
     ctx.restore()
 }
 
+watch(() => props.overlayColor, () => repaintOverlay(true))
+
 onMounted(() => {
     const Observer = getMutationObserverCtor()
     if (!Observer) return
-    themeObserver = new Observer(refreshOverlayTheme)
+    themeObserver = new Observer(() => repaintOverlay())
     for (let scope: HTMLElement | null = containerRef.value; scope; scope = scope.parentElement) {
         themeObserver.observe(scope, { attributes: true, attributeFilter: ['class', 'style'] })
     }
 })
 
+function reset() {
+    const container = containerRef.value
+    if (container?.contains(container.ownerDocument.activeElement)) container.focus({ preventScroll: true })
+    canvasRemoved.value = false
+    painted.value = false
+    resetCanvas()
+}
+
+function onSpace(event: KeyboardEvent) {
+    if (isRevealed.value) return
+    event.preventDefault()
+    revealAll()
+}
+
 defineExpose({
     isRevealed,
     revealAll,
+    reset,
 })
 
 const containerClasses = computed(() =>
@@ -155,60 +182,22 @@ const containerClasses = computed(() =>
 )
 
 const canvasClasses = computed(() =>
-    cn('absolute inset-0 cursor-crosshair select-none z-10', isRevealed.value && 'pointer-events-none')
+    cn(
+        'absolute inset-0 z-10 size-full cursor-crosshair select-none',
+        !painted.value && 'bg-brutal-secondary',
+        isRevealed.value && 'pointer-events-none',
+    )
 )
 
 const canvasStyle = computed(() => {
     const duration = prefersReducedMotion.value ? 0 : props.fadeDuration
     return {
-        transition: `opacity ${duration}ms ease-out`,
+        transition: isRevealed.value ? `opacity ${duration}ms ease-out` : 'none',
         opacity: isRevealed.value ? 0 : 1,
     }
 })
 
-function resetCanvasOverlay() {
-    const canvas = canvasRef.value
-    if (!canvas) return
-    const ctxVal = getCanvas2DContext(canvas)
-    if (!ctxVal) return
-    const dpr = getDevicePixelRatio()
-    ctxVal.setTransform(dpr, 0, 0, dpr, 0, 0)
-    const w = canvas.width / dpr
-    const h = canvas.height / dpr
-    drawOverlay(ctxVal, w, h)
-}
-
-// 移除画布的定时器：不依赖 @transitionend（duration=0 时部分浏览器不派发该事件，
-// 且重置场景下 0→1 过渡同样触发 transitionend 会把刚恢复的覆盖层再次隐藏），
-// 改为按淡出时长定时移除
-let removeTimer: ReturnType<typeof setTimeout> | null = null
-
-function clearRemoveTimer() {
-    if (removeTimer) {
-        clearTimeout(removeTimer)
-        removeTimer = null
-    }
-}
-
-watch(isRevealed, (revealed) => {
-    clearRemoveTimer()
-    if (revealed) {
-        // 已揭示：等淡出动画结束后移除透明画布，避免其以 z-10 + cursor-crosshair 悬浮拦截指针事件
-        const duration = prefersReducedMotion.value ? 0 : props.fadeDuration
-        removeTimer = setTimeout(() => {
-            canvasRemoved.value = true
-            removeTimer = null
-        }, duration)
-    } else {
-        canvasRemoved.value = false
-        resetCanvasOverlay()
-    }
-})
-
-onUnmounted(() => {
-    clearRemoveTimer()
-    themeObserver?.disconnect()
-})
+onUnmounted(() => themeObserver?.disconnect())
 </script>
 
 <template>
@@ -217,15 +206,17 @@ onUnmounted(() => {
         :class="containerClasses"
         role="region"
         :aria-label="t('scratchCard.ariaLabel')"
-        :aria-describedby="isRevealed ? undefined : instructionId"
-        tabindex="0"
+        v-bind="attrs"
+        :aria-describedby="fieldDescriptionIds(isRevealed ? undefined : instructionId, attrs['aria-describedby'])"
+        :tabindex="isRevealed ? -1 : 0"
         @keydown.enter.self="revealAll"
-        @keydown.space.self.prevent="revealAll"
+        @keydown.space.self="onSpace"
     >
         <span :id="instructionId" hidden>{{ t('scratchCard.keyboardHint') }}</span>
         <span class="sr-only" role="status">{{ isRevealed ? t('scratchCard.revealed') : '' }}</span>
         <div
-            class="scratch-card-content w-full h-full"
+            class="scratch-card-content isolate size-full min-w-0 wrap-anywhere"
+            :class="{ 'overflow-auto': isRevealed }"
             :inert="!isRevealed"
             :aria-hidden="isRevealed ? undefined : true"
         >
@@ -241,6 +232,7 @@ onUnmounted(() => {
             @pointermove="handlePointerMove"
             @pointerup="handlePointerUp"
             @pointercancel="handlePointerUp"
+            @lostpointercapture="handlePointerUp"
         />
     </div>
 </template>

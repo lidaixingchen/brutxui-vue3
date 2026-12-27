@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref, defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
+import { CANVAS_PROGRESS_SAMPLE_WIDTH } from '../lib/defaults'
 import { useCanvasInteraction } from './useCanvasInteraction'
 
 // Helper: create a real DOM Element with mocked pointer capture methods
@@ -33,6 +34,9 @@ function createMockCanvas(opts: {
         restore: vi.fn(),
         beginPath: vi.fn(),
         arc: vi.fn(),
+        moveTo: vi.fn(),
+        lineTo: vi.fn(),
+        stroke: vi.fn(),
         fill: vi.fn(),
         fillRect: vi.fn(),
         drawImage: vi.fn(),
@@ -337,6 +341,9 @@ describe('useCanvasInteraction', () => {
                 restore: vi.fn(),
                 beginPath: vi.fn(),
                 arc: vi.fn(),
+                moveTo: vi.fn(),
+                lineTo: vi.fn(),
+                stroke: vi.fn(),
                 fill: vi.fn(),
                 drawImage: vi.fn(),
                 getImageData: mockGetImageData,
@@ -365,6 +372,8 @@ describe('useCanvasInteraction', () => {
         // Move enough times to trigger progress check (PROGRESS_CHECK_INTERVAL=10)
         for (let i = 0; i < 10; i++) {
             handlePointerMove({
+                pointerId: 1,
+                buttons: 1,
                 clientX: 55,
                 clientY: 55,
             } as unknown as PointerEvent)
@@ -432,65 +441,22 @@ describe('useCanvasInteraction', () => {
 
     // ─── calculateProgress via scratch flow ──────────────────────────────
 
-    it('calculateProgress returns correct percentage when pixels are cleared', () => {
-        // Create pixel data where half the sampled pixels have alpha=0
-        const pixelData = new Uint8ClampedArray(100 * 100 * 4)
-        for (let i = 3; i < pixelData.length; i += 4) {
-            pixelData[i] = 255
-        }
-        // Clear half the sampled pixels (every other SAMPLE_GRID_SIZE column)
-        for (let y = 0; y < 100; y += 8) {
-            for (let x = 0; x < 100; x += 16) {
-                const idx = (y * 100 + x) * 4 + 3
-                pixelData[idx] = 0
-            }
-        }
-
-        const mockGetImageData = vi.fn(() => ({ data: pixelData }))
-        const canvas = createMockCanvas({
-            ctx: {
-                scale: vi.fn(),
-                save: vi.fn(),
-                restore: vi.fn(),
-                beginPath: vi.fn(),
-                arc: vi.fn(),
-                fill: vi.fn(),
-                drawImage: vi.fn(),
-                getImageData: mockGetImageData,
-                globalCompositeOperation: '',
-            },
-        })
-        const canvasRef = ref(canvas)
-        const onCompleted = vi.fn()
-        const onProgress = vi.fn()
-
-        const { syncCanvasSize, handlePointerDown, handlePointerUp } = useCanvasInteraction(
-            createDefaultOptions({
-                canvasRef,
-                onCompleted,
-                onProgress,
-                percentage: ref(10),
-            }) as Parameters<typeof useCanvasInteraction>[0],
-        )
-
-        syncCanvasSize()
-
+    it('按缩略图全部有效像素计算相对进度，达到阈值后只完成一次', () => {
+        const options = createDefaultOptions()
+        const { handlePointerDown, handlePointerUp } = useCanvasInteraction(options)
+        const thumb = document.createElement('canvas').getContext('2d')!
+        const pixels = thumb.getImageData(0, 0, CANVAS_PROGRESS_SAMPLE_WIDTH, CANVAS_PROGRESS_SAMPLE_WIDTH)
+        const channels = 4
+        const alpha = channels - 1
+        for (let i = alpha; i < pixels.data.length; i += channels * 2) pixels.data[i] = 255
+        vi.mocked(thumb.getImageData).mockReturnValueOnce(pixels)
         const target = createPointerTarget()
-        handlePointerDown({
-            target,
-            pointerId: 1,
-            clientX: 50,
-            clientY: 50,
-        } as unknown as PointerEvent)
-
-        // handlePointerUp calls checkProgress -> calculateProgress -> onProgress
-        handlePointerUp({
-            target,
-            pointerId: 1,
-        } as unknown as PointerEvent)
-
-        expect(onProgress).toHaveBeenCalled()
-        vi.advanceTimersByTime(500)
+        const pointer = { target, pointerId: 1, clientX: 50, clientY: 50 } as unknown as PointerEvent
+        handlePointerDown(pointer)
+        handlePointerUp(pointer)
+        expect(options.onProgress).toHaveBeenCalledExactlyOnceWith(50)
+        vi.advanceTimersByTime(options.fadeDuration.value)
+        expect(options.onCompleted).toHaveBeenCalledTimes(1)
     })
 
     // ─── handlePointerDown edge cases ────────────────────────────────────
@@ -523,6 +489,9 @@ describe('useCanvasInteraction', () => {
                 restore: vi.fn(),
                 beginPath: vi.fn(),
                 arc: vi.fn(),
+                moveTo: vi.fn(),
+                lineTo: vi.fn(),
+                stroke: vi.fn(),
                 fill: vi.fn(),
                 drawImage: vi.fn(),
                 getImageData: vi.fn(() => ({ data: pixelData })),
@@ -548,7 +517,7 @@ describe('useCanvasInteraction', () => {
         // 捕获失败应降级继续（不中断刮擦）：首笔已执行，后续 pointermove
         // 依赖常规事件流仍应触发进度上报
         for (let i = 0; i < 10; i++) {
-            handlePointerMove({ clientX: 55, clientY: 55 } as unknown as PointerEvent)
+            handlePointerMove({ pointerId: 1, buttons: 1, clientX: 55, clientY: 55 } as unknown as PointerEvent)
         }
         expect(onProgress).toHaveBeenCalled()
     })
@@ -560,7 +529,7 @@ describe('useCanvasInteraction', () => {
         const { handlePointerMove } = useCanvasInteraction(
             createDefaultOptions({ onProgress }) as Parameters<typeof useCanvasInteraction>[0],
         )
-        handlePointerMove({ clientX: 55, clientY: 55 } as unknown as PointerEvent)
+        handlePointerMove({ pointerId: 1, buttons: 1, clientX: 55, clientY: 55 } as unknown as PointerEvent)
         expect(onProgress).not.toHaveBeenCalled()
     })
 
@@ -654,6 +623,9 @@ describe('useCanvasInteraction', () => {
                 restore: vi.fn(),
                 beginPath: vi.fn(),
                 arc: vi.fn(),
+                moveTo: vi.fn(),
+                lineTo: vi.fn(),
+                stroke: vi.fn(),
                 fill: vi.fn(),
                 drawImage: vi.fn(),
                 getImageData: mockGetImageData,
@@ -685,7 +657,7 @@ describe('useCanvasInteraction', () => {
 
         // Trigger 10 moves to hit progress check
         for (let i = 0; i < 10; i++) {
-            handlePointerMove({ clientX: 55, clientY: 55 } as unknown as PointerEvent)
+            handlePointerMove({ pointerId: 1, buttons: 1, clientX: 55, clientY: 55 } as unknown as PointerEvent)
         }
 
         handlePointerUp({
@@ -713,6 +685,9 @@ describe('useCanvasInteraction', () => {
                 restore: vi.fn(),
                 beginPath: vi.fn(),
                 arc: vi.fn(),
+                moveTo: vi.fn(),
+                lineTo: vi.fn(),
+                stroke: vi.fn(),
                 fill: vi.fn(),
                 drawImage: vi.fn(),
                 getImageData: mockGetImageData,
@@ -743,14 +718,14 @@ describe('useCanvasInteraction', () => {
         // 10 moves -> drawFrameCount goes from 2 to 11
         // At drawFrameCount=10: check time. Date.now()=0, lastProgressTime=0, 0-0=0>150=false
         for (let i = 0; i < 10; i++) {
-            handlePointerMove({ clientX: 50 + i, clientY: 50 } as unknown as PointerEvent)
+            handlePointerMove({ pointerId: 1, buttons: 1, clientX: 50 + i, clientY: 50 } as unknown as PointerEvent)
         }
         const firstCallCount = onProgress.mock.calls.length
 
         // 10 more moves -> drawFrameCount goes from 12 to 21
         // At drawFrameCount=20: time still 0, 0>150=false -> throttled
         for (let i = 0; i < 10; i++) {
-            handlePointerMove({ clientX: 50 + i, clientY: 50 } as unknown as PointerEvent)
+            handlePointerMove({ pointerId: 1, buttons: 1, clientX: 50 + i, clientY: 50 } as unknown as PointerEvent)
         }
         expect(onProgress.mock.calls.length).toBe(firstCallCount)
 
@@ -759,7 +734,7 @@ describe('useCanvasInteraction', () => {
         // 10 more moves -> drawFrameCount goes from 22 to 31
         // At drawFrameCount=30: Date.now()=160, 160-0=160>150=true -> checkProgress fires
         for (let i = 0; i < 10; i++) {
-            handlePointerMove({ clientX: 50 + i, clientY: 50 } as unknown as PointerEvent)
+            handlePointerMove({ pointerId: 1, buttons: 1, clientX: 50 + i, clientY: 50 } as unknown as PointerEvent)
         }
         expect(onProgress.mock.calls.length).toBeGreaterThan(firstCallCount)
     })
@@ -977,6 +952,9 @@ describe('useCanvasInteraction', () => {
                 restore: vi.fn(),
                 beginPath: vi.fn(),
                 arc: vi.fn(),
+                moveTo: vi.fn(),
+                lineTo: vi.fn(),
+                stroke: vi.fn(),
                 fill: vi.fn(),
                 drawImage: vi.fn(),
                 getImageData: mockGetImageData,

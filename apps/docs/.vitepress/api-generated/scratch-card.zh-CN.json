@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/scratch-card/ScratchCard.vue",
-            "line": 21
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -55,7 +55,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/scratch-card/ScratchCard.vue",
-            "line": 22
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -83,11 +83,11 @@
             "literals": [],
             "references": []
           },
-          "description": "设置 Canvas 覆盖层的纯色底色；未设置时使用主题双色斜纹。",
+          "description": "设置纯色涂层，默认使用主题双色斜纹。更换颜色时保留已刮开的区域。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/scratch-card/ScratchCard.vue",
-            "line": 23
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -119,7 +119,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/scratch-card/ScratchCard.vue",
-            "line": 24
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -151,7 +151,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/scratch-card/ScratchCard.vue",
-            "line": 25
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -167,6 +167,144 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ascratch_2Dcard_2FScratchCard-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "根元素的 DOM ID，用于标签关联、选择器和页面定位。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/scratch-card/ScratchCard.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ascratch_2Dcard_2FScratchCard-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用为根元素提供补充描述的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/scratch-card/ScratchCard.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ascratch_2Dcard_2FScratchCard-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/scratch-card/ScratchCard.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ascratch_2Dcard_2FScratchCard-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用提供根元素无障碍名称的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/scratch-card/ScratchCard.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ascratch_2Dcard_2FScratchCard-props-dir",
+          "name": "dir",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "设置根元素及其文本的书写方向，例如 ltr、rtl 或 auto。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/scratch-card/ScratchCard.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ascratch_2Dcard_2FScratchCard-props-lang",
+          "name": "lang",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "标记根元素内容的语言，供读屏发音和浏览器文本处理使用。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/scratch-card/ScratchCard.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },
@@ -237,7 +375,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/scratch-card/ScratchCard.vue",
-            "line": 149
+            "line": 175
           },
           "origin": "declared",
           "nullable": false,
@@ -256,7 +394,26 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/scratch-card/ScratchCard.vue",
-            "line": 150
+            "line": 176
+          },
+          "origin": "declared",
+          "nullable": false,
+          "readonly": false
+        },
+        {
+          "id": "api-component_3Ascratch_2Dcard_2FScratchCard-exposes-reset",
+          "name": "reset",
+          "kind": "exposes",
+          "type": {
+            "text": "() => void",
+            "literals": [],
+            "references": []
+          },
+          "description": "恢复完整涂层并取消待触发的完成事件。焦点在奖品区内时返回卡片。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/scratch-card/ScratchCard.vue",
+            "line": 177
           },
           "origin": "declared",
           "nullable": false,

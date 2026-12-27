@@ -1,5 +1,5 @@
 import { ref, readonly, watch, onUnmounted, type Ref } from 'vue'
-import { CANVAS_SAMPLE_GRID_SIZE, CANVAS_PROGRESS_CHECK_FRAME_INTERVAL, CANVAS_PROGRESS_THROTTLE_MS, CANVAS_PROGRESS_SAMPLE_WIDTH, CANVAS_PROGRESS_SAMPLE_MAX_HEIGHT, CANVAS_ALPHA_CLEARED_THRESHOLD } from '../lib/defaults'
+import { CANVAS_PROGRESS_CHECK_FRAME_INTERVAL, CANVAS_PROGRESS_THROTTLE_MS, CANVAS_PROGRESS_SAMPLE_WIDTH, CANVAS_PROGRESS_SAMPLE_MAX_HEIGHT, CANVAS_ALPHA_CLEARED_THRESHOLD } from '../lib/defaults'
 import { createCanvasElement, getCanvas2DContext, getDevicePixelRatio, getResizeObserverCtor } from '../lib/env'
 
 const REVEAL_COMPLETED_FALLBACK_DURATION = 0
@@ -22,6 +22,7 @@ export interface UseCanvasInteractionReturn {
     /** 只读视图：完成态由 revealAll / 内部进度判定维护 */
     isRevealed: Readonly<Ref<boolean>>
     revealAll: () => void
+    reset: () => void
     syncCanvasSize: () => void
     handlePointerDown: (e: PointerEvent) => void
     handlePointerMove: (e: PointerEvent) => void
@@ -45,7 +46,8 @@ export function useCanvasInteraction(options: UseCanvasInteractionOptions): UseC
     const ctx = ref<CanvasRenderingContext2D | null>(null)
     const isRevealed = ref(false)
 
-    let isScratching = false
+    let stroke: { target: Element, id: number, previous?: { x: number, y: number } } | undefined
+    let pixelRatio = 1
     let resizeObserver: ResizeObserver | null = null
     let drawFrameCount = 0
     let lastProgressTime = 0
@@ -57,17 +59,16 @@ export function useCanvasInteraction(options: UseCanvasInteractionOptions): UseC
         const container = containerRef.value
         const canvas = canvasRef.value
         if (!container || !canvas) return
-        const rect = container.getBoundingClientRect()
+        // 绝对定位画布以容器内边距框为基准，屏幕上的缩放仅影响指针坐标换算。
         const dpr = getDevicePixelRatio()
-        const width = Math.floor(rect.width * dpr)
-        const height = Math.floor(rect.height * dpr)
+        const width = Math.round(container.clientWidth * dpr)
+        const height = Math.round(container.clientHeight * dpr)
 
         // 隐藏容器时保留最近一次可绘制的位图和刮除基准。
         if (width <= 0 || height <= 0) return
 
-        // 用内部 initialized 标志判断是否已初始化，而不是依赖 canvas.style 是否被显式设置：
-        // 模板/外部若给 canvas 预设了内联宽高（如 style="width:100%;height:100%"），
-        // style 判断会把首次调用的空画布误当作"旧内容"，导致 drawOverlay 永远不被调用。
+        pixelRatio = dpr
+        if (stroke) stroke.previous = undefined
         let tempCanvas: HTMLCanvasElement | null = null
         let hasOldContent = false
         if (initialized) {
@@ -95,8 +96,8 @@ export function useCanvasInteraction(options: UseCanvasInteractionOptions): UseC
 
         canvas.width = width
         canvas.height = height
-        canvas.style.width = `${rect.width}px`
-        canvas.style.height = `${rect.height}px`
+        canvas.style.width = '100%'
+        canvas.style.height = '100%'
 
         ctx.value = getCanvas2DContext(canvas)
         if (ctx.value) {
@@ -110,21 +111,16 @@ export function useCanvasInteraction(options: UseCanvasInteractionOptions): UseC
             } else {
                 // 首次初始化或画布尚未实际绘制过覆盖层时，绘制覆盖层
                 drawOverlay(ctx.value, w, h)
-                // 每次实际重绘覆盖层后都以当前 alpha 掩码作为相对刮除基准：
-                // 避免首次 0 尺寸/未完成布局时基准永久缺失，或 resize 宽高比变化后尺寸失配。
-                // 若覆盖层初始即全透明（无有效 opaque 区域），则不建立基准，
-                // 进度判定回退为按当前 alpha 阈值直接统计。
+                baselineMask = null
                 const sampled = sampleAlphaGrid()
-                baselineMask = sampled && sampled.alphas.some((a) => a >= CANVAS_ALPHA_CLEARED_THRESHOLD)
-                    ? sampled.alphas
-                    : null
+                if (sampled?.some(alpha => alpha >= CANVAS_ALPHA_CLEARED_THRESHOLD)) baselineMask = sampled
             }
 
             initialized = true
         }
     }
 
-    const sampleAlphaGrid = (): { alphas: Uint8ClampedArray; w: number; h: number } | null => {
+    const sampleAlphaGrid = (): Uint8ClampedArray | null => {
         const canvas = canvasRef.value
         const ctxVal = ctx.value
         if (!canvas || !ctxVal) return null
@@ -135,7 +131,10 @@ export function useCanvasInteraction(options: UseCanvasInteractionOptions): UseC
         // 先缩放到固定小尺寸的临时 canvas 再读取像素，
         // 避免高分屏/大画布下全量 getImageData(0,0,w,h) 的像素缓冲分配与拷贝造成明显卡顿
         const sw = CANVAS_PROGRESS_SAMPLE_WIDTH
-        const sh = Math.max(1, Math.min(Math.round((h / w) * sw), CANVAS_PROGRESS_SAMPLE_MAX_HEIGHT))
+        // 位图缩放后仍按同一份归一化坐标比较，保留初始透明区域的对应关系。
+        const sh = baselineMask
+            ? baselineMask.length / sw
+            : Math.max(1, Math.min(Math.round((h / w) * sw), CANVAS_PROGRESS_SAMPLE_MAX_HEIGHT))
         const thumb = createCanvasElement()
         if (!thumb) return null
         thumb.width = sw
@@ -148,34 +147,20 @@ export function useCanvasInteraction(options: UseCanvasInteractionOptions): UseC
         for (let i = 0; i < sw * sh; i++) {
             alphas[i] = data[i * 4 + 3]
         }
-        return { alphas, w: sw, h: sh }
+        return alphas
     }
 
     const calculateProgress = () => {
-        const sample = sampleAlphaGrid()
-        if (!sample) return 0
-        const { alphas, w, h } = sample
+        const alphas = sampleAlphaGrid()
+        if (!alphas) return 0
 
+        // 缩略图已限制开销，统计每个采样点以覆盖细笔画。初始透明区域不计入进度。
         let totalSampled = 0
         let cleared = 0
-
-        // 以初始覆盖层 alpha 掩码为基准计算相对刮除比例：初始就透明的点不参与统计，
-        // 避免覆盖层本身含透明/半透明区域（PNG 素材、圆角、渐隐遮罩）时初始进度即非 0，
-        // 进而导致无需刮擦就触发 revealAll/onCompleted。
-        // alpha 用阈值判定而非严格 ===0：缩略图 drawImage 缩放会产生抗锯齿中间值，
-        // 严格等 0 会漏掉细刮痕导致进度系统性偏低
-        const baseline = baselineMask !== null && baselineMask.length === alphas.length ? baselineMask : null
-        for (let y = 0; y < h; y += CANVAS_SAMPLE_GRID_SIZE) {
-            for (let x = 0; x < w; x += CANVAS_SAMPLE_GRID_SIZE) {
-                const idx = y * w + x
-                if (baseline && baseline[idx] < CANVAS_ALPHA_CLEARED_THRESHOLD) {
-                    continue
-                }
-                totalSampled++
-                if (alphas[idx] < CANVAS_ALPHA_CLEARED_THRESHOLD) {
-                    cleared++
-                }
-            }
+        for (let index = 0; index < alphas.length; index++) {
+            if (baselineMask && baselineMask[index] < CANVAS_ALPHA_CLEARED_THRESHOLD) continue
+            totalSampled++
+            if (alphas[index] < CANVAS_ALPHA_CLEARED_THRESHOLD) cleared++
         }
 
         if (totalSampled === 0) return 0
@@ -201,15 +186,27 @@ export function useCanvasInteraction(options: UseCanvasInteractionOptions): UseC
         if (!canvas || !ctxVal || isRevealed.value) return
 
         const rect = canvas.getBoundingClientRect()
-        const x = clientX - rect.left
-        const y = clientY - rect.top
+        const radius = brushRadius.value
+        if (!stroke || !rect.width || !rect.height || !Number.isFinite(radius) || radius <= 0) return
+        const x = (clientX - rect.left) * canvas.width / rect.width / pixelRatio
+        const y = (clientY - rect.top) * canvas.height / rect.height / pixelRatio
 
         ctxVal.save()
         ctxVal.globalCompositeOperation = 'destination-out'
         ctxVal.beginPath()
-        ctxVal.arc(x, y, brushRadius.value, 0, Math.PI * 2)
-        ctxVal.fill()
+        const previous = stroke.previous
+        if (previous && (previous.x !== x || previous.y !== y)) {
+            ctxVal.lineCap = 'round'
+            ctxVal.lineWidth = radius * 2
+            ctxVal.moveTo(previous.x, previous.y)
+            ctxVal.lineTo(x, y)
+            ctxVal.stroke()
+        } else {
+            ctxVal.arc(x, y, radius, 0, Math.PI * 2)
+            ctxVal.fill()
+        }
         ctxVal.restore()
+        stroke.previous = { x, y }
 
         drawFrameCount++
         if (drawFrameCount % CANVAS_PROGRESS_CHECK_FRAME_INTERVAL === 0) {
@@ -221,54 +218,69 @@ export function useCanvasInteraction(options: UseCanvasInteractionOptions): UseC
         }
     }
 
+    const finishStroke = () => {
+        if (!stroke) return
+        const { target, id } = stroke
+        stroke = undefined
+        try {
+            target.releasePointerCapture(id)
+        } catch {
+            // 指针可能已由浏览器释放。
+        }
+    }
+
+    const cancelReveal = () => {
+        if (revealTimerId === null) return
+        clearTimeout(revealTimerId)
+        revealTimerId = null
+    }
+
+    const reset = () => {
+        finishStroke()
+        cancelReveal()
+        drawFrameCount = 0
+        lastProgressTime = 0
+        initialized = false
+        baselineMask = null
+        isRevealed.value = false
+        syncCanvasSize()
+    }
+
     const revealAll = () => {
         if (isRevealed.value) return
+        finishStroke()
         isRevealed.value = true
-
         const duration = prefersReducedMotion.value ? REVEAL_COMPLETED_FALLBACK_DURATION : fadeDuration.value
         revealTimerId = setTimeout(() => {
-            onCompleted()
             revealTimerId = null
+            onCompleted()
         }, duration)
     }
 
     const handlePointerDown = (e: PointerEvent) => {
-        if (!(e.target instanceof Element)) return
-        isScratching = true
+        if (stroke || isRevealed.value || e.button > 0 || !(e.target instanceof Element)) return
+        stroke = { target: e.target, id: e.pointerId }
         try {
             e.target.setPointerCapture(e.pointerId)
         } catch {
-            // 捕获失败（如 pointerId 已失效、部分触控/异常环境）时降级继续：
-            // 仅放弃指针捕获，后续 pointermove 依赖常规事件流（元素内移动）继续工作，
-            // 避免本次 pointerdown 的首笔刮擦被丢弃导致用户首笔操作无响应
-        }
-        scratch(e.clientX, e.clientY)
-    }
-
-    const handlePointerMove = (e: PointerEvent) => {
-        if (!isScratching) return
-        // buttons === 0 表示指针未按下：捕获失败降级（无指针捕获）时 pointerup
-        // 若发生在元素外可能未送达，此处兜底结束刮擦，避免 isScratching 泄漏
-        // 导致后续未按下的移动持续刮擦覆盖层
-        if (e.buttons === 0) {
-            isScratching = false
-            return
+            // 捕获不可用时仍接受画布内的同一指针。
         }
         scratch(e.clientX, e.clientY)
     }
 
     const handlePointerUp = (e: PointerEvent) => {
-        if (isScratching) {
-            if (e.target instanceof Element) {
-                try {
-                    e.target.releasePointerCapture(e.pointerId)
-                } catch {
-                    // Pointer may not be captured
-                }
-            }
-            isScratching = false
-            checkProgress()
+        if (!stroke || e.pointerId !== stroke.id) return
+        finishStroke()
+        checkProgress()
+    }
+
+    const handlePointerMove = (e: PointerEvent) => {
+        if (!stroke || e.pointerId !== stroke.id) return
+        if (e.buttons === 0) {
+            handlePointerUp(e)
+            return
         }
+        scratch(e.clientX, e.clientY)
     }
 
     watch(
@@ -298,16 +310,15 @@ export function useCanvasInteraction(options: UseCanvasInteractionOptions): UseC
             resizeObserver.disconnect()
             resizeObserver = null
         }
-        if (revealTimerId) {
-            clearTimeout(revealTimerId)
-            revealTimerId = null
-        }
+        finishStroke()
+        cancelReveal()
     })
 
     return {
         ctx,
         isRevealed: readonly(isRevealed),
         revealAll,
+        reset,
         syncCanvasSize,
         handlePointerDown,
         handlePointerMove,

@@ -139,3 +139,64 @@ it('retains scratched pixels across display changes and scales them with the car
     expect(alphaAt(0.25, 0.5)).toBe(0)
     expect(progress.mock.lastCall?.[0]).toBeGreaterThan(initialProgress)
 })
+
+it('画布按内边距框对齐，缩放下快速单指划动连续且保留换色前的刮痕', async () => {
+    const color = ref('red')
+    const progress = vi.fn()
+    wrapper = mount(defineComponent(() => () => h(ScratchCard, {
+        overlayColor: color.value, brushRadius: 6, percentage: 100, onProgress: progress,
+        style: { width: '240px', height: '120px', transform: 'scale(0.75)' },
+    })))
+    const surface = wrapper.element
+    const canvas = surface.querySelector('canvas')!
+    expect(canvas.offsetWidth).toBe(surface.clientWidth)
+    expect(canvas.offsetHeight).toBe(surface.clientHeight)
+    const ctx = canvas.getContext('2d')!
+    const pixel = (x: number, y: number) => [...ctx.getImageData(x * canvas.width, y * canvas.height, 1, 1).data]
+    await expect.poll(() => pixel(0.5, 0.8)).toEqual([255, 0, 0, 255])
+    const rect = canvas.getBoundingClientRect()
+    const send = (type: string, pointerId: number, x: number, y: number, button = 0) => {
+        canvas.dispatchEvent(new PointerEvent(type, {
+            pointerType: 'touch', pointerId, button, buttons: 1,
+            clientX: rect.x + x * rect.width, clientY: rect.y + y * rect.height,
+        }))
+    }
+    send('pointerdown', 1, 0.5, 0.8, 2)
+    send('pointerup', 1, 0.5, 0.8, 2)
+    send('pointerdown', 2, 0.1, 0.5)
+    send('pointermove', 3, 0.5, 0.8)
+    send('pointerup', 3, 0.5, 0.8)
+    send('pointermove', 2, 0.9, 0.5)
+    send('pointerup', 2, 0.9, 0.5)
+    expect(pixel(0.5, 0.8)).toEqual([255, 0, 0, 255])
+    for (const x of [0.1, 0.5, 0.9]) expect(pixel(x, 0.5)[3]).toBe(0)
+    // 半径 6 像素、横跨 80% 宽度的笔迹，覆盖约 9% 的卡面。
+    expect(progress.mock.lastCall?.[0]).toBeGreaterThanOrEqual(7)
+    expect(progress.mock.lastCall?.[0]).toBeLessThanOrEqual(11)
+    color.value = 'blue'
+    await nextTick()
+    expect(pixel(0.5, 0.5)[3]).toBe(0)
+    expect(pixel(0.5, 0.8)).toEqual([0, 0, 255, 255])
+})
+
+it('合并外部说明，重置奖品时恢复焦点和键盘提示', async () => {
+    const card = ref<InstanceType<typeof ScratchCard>>()
+    const label = '满额赠礼'
+    wrapper = mount(defineComponent(() => () => h('div', [
+        h('span', { id: 'offer' }, label),
+        h(ScratchCard, { ref: card, 'aria-describedby': 'offer', fadeDuration: 0 }, () =>
+            h(Button, () => '领取')),
+    ])))
+    const region = page.getByRole('region')
+    await expect.element(region).toHaveAccessibleDescription('按 Enter 或空格键揭晓结果。 ' + label)
+    card.value?.revealAll()
+    await expect.element(region).toHaveAccessibleDescription(label)
+    await expect.element(region).toHaveAttribute('tabindex', '-1')
+    const reward = page.getByRole('button', { name: '领取' })
+    await userEvent.click(reward)
+    card.value?.reset()
+    await expect.element(region).toHaveFocus()
+    await expect.element(region).toHaveAttribute('tabindex', '0')
+    expect(reward.query()).toBeNull()
+    await expect.element(region).toHaveAccessibleDescription('按 Enter 或空格键揭晓结果。 ' + label)
+})

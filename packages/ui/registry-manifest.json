@@ -1160,6 +1160,7 @@
     "directives": [],
     "lib": [
       "env.ts",
+      "field-attributes.ts",
       "theme-fallbacks.ts"
     ]
   },
