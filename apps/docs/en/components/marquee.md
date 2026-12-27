@@ -6,7 +6,7 @@ translated: true
 
 # Marquee
 
-A horizontal marquee component that enables infinite seamless scrolling of text, images, or any card content along a horizontal track. Ideal for displaying promotional slogans or partner brands on marketing pages and Hero sections. Supports bidirectional scrolling, hover pause, and edge fade effects, and adapts to system motion preferences through CSS media queries.
+Loop text and images in a banner. Try a different direction, color or size. Hover over the banner or use the pause button to stop it. Links and controls switch the banner to a stationary, wrapping layout.
 
 ## Demo
 
@@ -20,35 +20,45 @@ A horizontal marquee component that enables infinite seamless scrolling of text,
 
 ## Usage
 
+The `speed` value is the duration of one loop in seconds. Control `paused` from a button outside the track. With `pause-on-hover` the banner also pauses while the pointer is over it.
+
 ```vue
-<script setup>
-import { Marquee } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, Marquee } from 'brutx-ui-vue'
+
+const paused = ref(false)
 </script>
 
 <template>
-    <Marquee :speed="20" fade>
-        <span>⚡️ FAST AND FLUID</span>
-        <span>💥 NEO-BRUTALISM</span>
-        <span>🚀 VUE 3 + TAILWIND</span>
-    </Marquee>
+    <div class="grid min-w-0 grid-cols-1 gap-4">
+        <Marquee :speed="20" :paused="paused" pause-on-hover fade>
+            <span>Weekend Print Fair</span>
+            <span>Handmade Posters</span>
+            <span>Indie Zines</span>
+        </Marquee>
+        <Button class="justify-self-start motion-reduce:hidden" @click="paused = !paused">
+            {{ paused ? 'Resume scrolling' : 'Pause scrolling' }}
+        </Button>
+    </div>
 </template>
 ```
 
 ## Variants
 
-Control the marquee's background and text color via the `variant` property.
-
-| Variant | Description |
-|------|------|
-| `default` | Background color background, dark text |
-| `primary` | Primary (coral red) background |
-| `accent` | Accent (yellow) background |
-| `muted` | Muted (gray) background |
+Choose `default`, `primary`, `accent` or `muted` with `variant`. Each uses a background and text color pair from the active theme.
 
 ```vue
-<Marquee variant="primary">
-    <span>Primary Marquee</span>
-</Marquee>
+<script setup lang="ts">
+import { Marquee } from 'brutx-ui-vue'
+</script>
+
+<template>
+    <Marquee variant="primary" direction="right" pause-on-hover>
+        <span>Open Studios</span>
+        <span>Free Entry</span>
+    </Marquee>
+</template>
 ```
 
 ## Sizes
@@ -62,9 +72,16 @@ Control text size and padding via the `size` property.
 | `lg` | Large text, generous padding |
 
 ```vue
-<Marquee size="lg">
-    <span>Large Marquee</span>
-</Marquee>
+<script setup lang="ts">
+import { Marquee } from 'brutx-ui-vue'
+</script>
+
+<template>
+    <Marquee size="lg" variant="accent">
+        <span>Weekend Market</span>
+        <span>Live Screen Printing</span>
+    </Marquee>
+</template>
 ```
 
 ## API Reference
@@ -72,10 +89,12 @@ Control text size and padding via the `size` property.
 <span id="marquee-1"></span>
 
 <ComponentApi name="marquee" />
+
 ## Accessibility
 
-- **Reduced motion**: When the system preference `prefers-reduced-motion` is enabled, CSS stops the track animation and hides the decorative track. Changes to the system preference take effect immediately.
-- **Decorative track**: The server renders the original content and the decorative track container. The client fills that container with a visual copy after mounting. The decorative track uses `aria-hidden` and `inert`. The original track retains element IDs and form associations.
+- Reduced motion stops the animation and wraps all items. It also hides the faded edges and the decorative track.
+- Links, form fields, media, canvas and custom elements stay in one stationary track so focus, labels and form ownership remain intact. Place controls outside the banner to keep it moving.
+- The decorative track fills after mounting and has `aria-hidden` and `inert`. Only the original track retains IDs and accessible content.
 
 ## Customization
 

@@ -1,47 +1,56 @@
 <script setup lang="ts">
-import { Marquee } from 'brutx-ui-vue'
+import { computed, ref } from 'vue'
+import { BrutalShape, Button, Marquee } from 'brutx-ui-vue'
+import { Pause, Play } from '@lucide/vue'
+import DemoChoices from '@/theme/components/DemoChoices.vue'
+import { useI18n } from '@/theme/lib/i18n'
+
+const { text } = useI18n()
+const paused = ref(false)
+const direction = ref<'left' | 'right'>('left')
+const variant = ref<'primary' | 'accent' | 'muted' | 'default'>('accent')
+const size = ref<'sm' | 'default' | 'lg'>('default')
+const LOOP_SECONDS = 14
+const headlines = computed(() => [
+    text('周末印刷市集', 'Print Fair'),
+    text('手工海报', 'Art Prints'),
+    text('独立刊物', 'DIY Zines'),
+    text('免费入场', 'Free Entry'),
+])
+const directions = computed(() => [
+    { value: 'left', label: text('向左', 'Left') },
+    { value: 'right', label: text('向右', 'Right') },
+] as const)
+const colors = computed(() => [
+    { value: 'accent', label: text('强调色', 'Accent') },
+    { value: 'primary', label: text('主色', 'Primary') },
+    { value: 'muted', label: text('柔和', 'Muted') },
+    { value: 'default', label: text('默认', 'Default') },
+] as const)
+const sizes = computed(() => [
+    { value: 'sm', label: text('小', 'Small') },
+    { value: 'default', label: text('中', 'Medium') },
+    { value: 'lg', label: text('大', 'Large') },
+] as const)
 </script>
 
 <template>
-    <div class="flex flex-col gap-4 w-full">
-        <Marquee :speed="15" fade>
-            <span>⚡️ 快速流畅</span>
-            <span>💥 新野蛮主义</span>
-            <span>🚀 VUE 3 + TAILWIND</span>
-            <span>🔥 受 SHADCN 启发</span>
+    <div class="@container grid w-full min-w-0 grid-cols-1 gap-5 wrap-anywhere">
+        <Marquee :speed="LOOP_SECONDS" :direction="direction" :paused="paused" :variant="variant" :size="size" pause-on-hover>
+            <span v-for="item in headlines" :key="item" class="inline-flex min-w-0 items-center gap-3 motion-reduce:text-center motion-reduce:text-balance @max-xs:motion-reduce:tracking-normal @max-xs:motion-reduce:normal-case">
+                <BrutalShape class="@max-xs:motion-reduce:hidden" name="star-8" size="1em" color="currentColor" stroke="currentColor" />
+                <span>{{ item }}</span>
+            </span>
         </Marquee>
-        <Marquee :speed="25" direction="right" class="bg-brutal-primary text-brutal-primary-foreground">
-            <span>💻 代码与 BUG</span>
-            <span>🛠️ 从构建到发布</span>
-            <span>🌟 开源</span>
-        </Marquee>
-
-        <div class="space-y-2 pt-2">
-            <p class="text-sm font-bold tracking-wide">变体</p>
-            <Marquee :speed="20" variant="default">
-                <span>默认变体</span>
-                <span>DEFAULT</span>
-            </Marquee>
-            <Marquee :speed="20" variant="muted">
-                <span>静音变体</span>
-                <span>MUTED</span>
-            </Marquee>
+        <p class="hidden font-bold motion-reduce:block">{{ text('已按系统偏好静态显示全部内容。', 'Reduced motion is on. Scrolling is paused.') }}</p>
+        <div class="flex min-w-0 flex-wrap items-center justify-between gap-4 motion-reduce:hidden">
+            <Button variant="outline" @click="paused = !paused">
+                <component :is="paused ? Play : Pause" aria-hidden="true" class="size-4" />
+                {{ paused ? text('继续滚动', 'Resume scrolling') : text('暂停滚动', 'Pause scrolling') }}
+            </Button>
+            <DemoChoices v-model="direction" :label="text('方向', 'Direction')" :options="directions" />
         </div>
-
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">尺寸</p>
-            <Marquee :speed="20" size="sm">
-                <span>小尺寸</span>
-                <span>SMALL</span>
-            </Marquee>
-            <Marquee :speed="20" size="lg">
-                <span>大尺寸</span>
-                <span>LARGE</span>
-            </Marquee>
-        </div>
-
-        <p class="text-xs text-brutal-muted-foreground pt-2 leading-relaxed">
-            提示：本组件尊重系统的「减少动态效果」设置。启用后跑马灯将停止滚动并以静态形式展示内容。
-        </p>
+        <DemoChoices v-model="variant" :label="text('配色', 'Color')" :options="colors" />
+        <DemoChoices v-model="size" :label="text('字号', 'Size')" :options="sizes" />
     </div>
 </template>

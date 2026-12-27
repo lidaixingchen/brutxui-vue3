@@ -5,7 +5,7 @@ description: 无限水平循环滚动的跑马灯横幅组件，支持 CSS 减�
 
 # Marquee 跑马灯
 
-水平跑马灯组件，能够将文本、图片或任意卡片内容在水平轨道上进行无限无缝循环滚动。适合在营销页、Hero 引导区展示推荐标语或合作品牌。支持双向滚动、悬停暂停和边缘淡化效果，并通过 CSS 媒体查询自动适配系统动效偏好设置。
+把文字和图片排成循环横幅。选择滚动方向、配色和字号，试试悬停暂停或按钮控制。放入链接、输入框等控件时，内容自动静态换行。
 
 ## 预览
 
@@ -19,35 +19,45 @@ description: 无限水平循环滚动的跑马灯横幅组件，支持 CSS 减�
 
 ## 用法
 
+`speed` 是单次循环的秒数。将暂停按钮放在轨道外，通过 `paused` 控制播放。指针停留在横幅上时，`pause-on-hover` 也会让轨道暂停。
+
 ```vue
-<script setup>
-import { Marquee } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, Marquee } from 'brutx-ui-vue'
+
+const paused = ref(false)
 </script>
 
 <template>
-    <Marquee :speed="20" fade>
-        <span>⚡️ FAST AND FLUID</span>
-        <span>💥 NEO-BRUTALISM</span>
-        <span>🚀 VUE 3 + TAILWIND</span>
-    </Marquee>
+    <div class="grid min-w-0 grid-cols-1 gap-4">
+        <Marquee :speed="20" :paused="paused" pause-on-hover fade>
+            <span>周末印刷市集</span>
+            <span>手工海报</span>
+            <span>独立刊物</span>
+        </Marquee>
+        <Button class="justify-self-start motion-reduce:hidden" @click="paused = !paused">
+            {{ paused ? '继续滚动' : '暂停滚动' }}
+        </Button>
+    </div>
 </template>
 ```
 
 ## 变体
 
-通过 `variant` 属性控制跑马灯的背景色与文字色。
-
-| 变体 | 说明 |
-|------|------|
-| `default` | 背景色背景，深色文字 |
-| `primary` | 主色（珊瑚红）背景 |
-| `accent` | 强调色（黄色）背景 |
-| `muted` | 静音色（灰）背景 |
+`variant` 提供 `default`、`primary`、`accent` 和 `muted` 四种配色。背景和文字使用当前主题的成对颜色。
 
 ```vue
-<Marquee variant="primary">
-    <span>主色跑马灯</span>
-</Marquee>
+<script setup lang="ts">
+import { Marquee } from 'brutx-ui-vue'
+</script>
+
+<template>
+    <Marquee variant="primary" direction="right" pause-on-hover>
+        <span>开放工作室</span>
+        <span>免费入场</span>
+    </Marquee>
+</template>
 ```
 
 ## 尺寸
@@ -61,9 +71,16 @@ import { Marquee } from 'brutx-ui-vue'
 | `lg` | 大号文字，宽松内边距 |
 
 ```vue
-<Marquee size="lg">
-    <span>大号跑马灯</span>
-</Marquee>
+<script setup lang="ts">
+import { Marquee } from 'brutx-ui-vue'
+</script>
+
+<template>
+    <Marquee size="lg" variant="accent">
+        <span>周末市集</span>
+        <span>现场印刷</span>
+    </Marquee>
+</template>
 ```
 
 ## API 参考
@@ -71,10 +88,12 @@ import { Marquee } from 'brutx-ui-vue'
 <span id="marquee"></span>
 
 <ComponentApi name="marquee" />
+
 ## 可访问性
 
-- **动效降级**：组件尊重 `prefers-reduced-motion` 系统设置。启用“减少动态效果”时，CSS 停止轨道动画并隐藏装饰轨道。系统偏好切换时即时生效。
-- **装饰轨道**：服务端渲染原始内容和装饰轨道的容器。客户端挂载后填充视觉副本。装饰轨道使用 `aria-hidden` 和 `inert`，元素 ID 与控件的表单归属由原始轨道保留。
+- 系统开启减少动态效果时，文字和图片自动换行并完整显示。边缘渐隐和装饰轨道同时隐藏。
+- 链接、表单控件、音视频、画布和自定义元素只在原轨道静态展示，保留焦点、标签和表单归属。要让横幅持续滚动，可将操作控件放在外面。
+- 循环时，装饰轨道在挂载后填充，带有 `aria-hidden` 和 `inert`。元素 ID 和可访问内容只在原轨道中出现。
 
 ## 样式定制
 
