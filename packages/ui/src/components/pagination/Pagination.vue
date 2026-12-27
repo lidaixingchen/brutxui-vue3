@@ -151,7 +151,7 @@ const paginationRange = computed(() => {
 
 const navigation = ref<HTMLElement | null>(null)
 const rtl = useElementRtl(navigation)
-usePaginationFocus(navigation, safeCurrentPage, computedTotalPages)
+usePaginationFocus(navigation)
 
 const navClasses = computed(() =>
     cn(

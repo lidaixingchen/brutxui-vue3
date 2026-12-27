@@ -220,7 +220,7 @@ const {
     pageSize,
 })
 
-usePaginationFocus(paginationControls, pagination.currentPage, pagination.totalPages)
+usePaginationFocus(paginationControls)
 
 const selectAllLabel = computed(() => {
     if (props.paginated) return t('dataTable.selectPageRows')

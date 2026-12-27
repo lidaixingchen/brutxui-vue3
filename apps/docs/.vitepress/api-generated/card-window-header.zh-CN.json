@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-window-header/CardWindowHeader.vue",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": true,
@@ -50,7 +50,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-window-header/CardWindowHeader.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -85,7 +85,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-window-header/CardWindowHeader.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -120,7 +120,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-window-header/CardWindowHeader.vue",
-            "line": 24
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -155,7 +155,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-window-header/CardWindowHeader.vue",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -192,7 +192,7 @@
           ],
           "source": {
             "file": "packages/ui/src/components/card-window-header/CardWindowHeader.vue",
-            "line": 28
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -224,7 +224,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-window-header/CardWindowHeader.vue",
-            "line": 30
+            "line": 31
           },
           "origin": "declared",
           "required": false,
@@ -257,7 +257,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-window-header/CardWindowHeader.vue",
-            "line": 32
+            "line": 33
           },
           "origin": "declared",
           "required": false,
@@ -290,7 +290,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-window-header/CardWindowHeader.vue",
-            "line": 34
+            "line": 35
           },
           "origin": "declared",
           "required": false,
@@ -323,7 +323,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-window-header/CardWindowHeader.vue",
-            "line": 36
+            "line": 37
           },
           "origin": "declared",
           "required": false,

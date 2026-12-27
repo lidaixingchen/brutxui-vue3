@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUpdate, onUpdated, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { Minus, Square, X } from '@lucide/vue'
 import Button from '../button/Button.vue'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
+import { useControlFocus } from '@/lib/control-focus'
 import { getTabStops } from '@/lib/tab-stops'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
@@ -59,29 +60,17 @@ const { t } = useLocale()
 
 const lampGroup = useTemplateRef<HTMLElement>('lampGroup')
 const actionGroup = useTemplateRef<HTMLElement>('actionGroup')
-let focused: { element: HTMLElement; group: HTMLElement; index: number } | undefined
 
-onBeforeUpdate(() => {
-    focused = undefined
-    for (const group of [lampGroup.value, actionGroup.value]) {
-        const element = group?.ownerDocument.activeElement
-        if (group && element instanceof HTMLElement && group.contains(element)) {
-            focused = { element, group, index: getTabStops(group).indexOf(element) }
-            break
+for (const controls of [lampGroup, actionGroup]) {
+    useControlFocus(controls, (group, active) => {
+        const index = getTabStops(group).indexOf(active)
+        if (index < 0) return
+        return () => {
+            const buttons = getTabStops(group)
+            return buttons[Math.min(index, buttons.length - 1)]
         }
-    }
-})
-
-onUpdated(() => {
-    // 父级切换窗口状态或替换操作插槽时，优先保留同一组中的键盘位置。
-    if (!focused) return
-    const { element, group, index } = focused
-    focused = undefined
-    const doc = element.ownerDocument
-    if (element.isConnected || !group.isConnected || index < 0 || doc.activeElement !== doc.body) return
-    const buttons = getTabStops(group)
-    buttons[Math.min(index, buttons.length - 1)]?.focus({ preventScroll: true })
-})
+    })
+}
 
 const controls = computed(() => {
     const items = [

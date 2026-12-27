@@ -51,6 +51,24 @@ describe('窗口标题栏键盘操作', () => {
         expect(header.submit).not.toHaveBeenCalled()
     })
 
+    it('插槽按钮被禁用时焦点接续到同组可用操作', async () => {
+        const saving = ref(false)
+        const fixture = mount(defineComponent({
+            setup: () => () => h(CardWindowHeader, { title: '操作日志' }, {
+                actions: () => [
+                    h(Button, { type: 'button', disabled: saving.value }, () => SAVE),
+                    h(Button, { type: 'button' }, () => COLLAPSE),
+                ],
+            }),
+        }))
+        onTestFinished(fixture.unmount)
+        const [save, collapse] = fixture.element.querySelectorAll('button')
+        save!.focus()
+        saving.value = true
+        await nextTick()
+        expect(collapse).toHaveFocus()
+    })
+
     it('用插槽替换操作时保留组内焦点，外部操作保持独立', async () => {
         const { buttons, collapsed, custom, submit } = setup()
         const external = buttons().at(-1)!

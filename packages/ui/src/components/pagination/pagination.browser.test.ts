@@ -47,6 +47,17 @@ it.each([
     await expect.element(page.getByRole('button', { name: expected, exact: true })).toHaveFocus()
 })
 
+it('容量和页码保持时从页码布局切换到简洁布局，焦点接续到可用的翻页按钮', async () => {
+    const numbers = ref(true)
+    mounted = mount(defineComponent(() => () => h(Pagination, {
+        layout: 'prev,pager,next', modelValue: 1, totalPages: 10, showPageNumbers: numbers.value,
+    })))
+    const first = page.getByRole('button', { name: '第 1 页', exact: true }).element() as HTMLButtonElement
+    first.focus()
+    numbers.value = false
+    await expect.element(page.getByRole('button', { name: zhCN.pagination.nextPage })).toHaveFocus()
+})
+
 it('翻页后保留父级主动设置的焦点', async () => {
     const current = ref(2)
     const results = ref<HTMLElement | null>(null)

@@ -260,6 +260,7 @@
     ],
     "directives": [],
     "lib": [
+      "control-focus.ts",
       "icon-size-variants.ts",
       "tab-stops.ts"
     ]
