@@ -5,7 +5,7 @@ description: 时间线组件，用于垂直或水平展示一系列时间事件�
 
 # Timeline 时间线
 
-以一条主线串联的流式信息展示组件，适用于构建企业发展里程碑、版本发布日志、以及任务审批进度流程。
+时间线按先后顺序展示事件。将时间和说明放在 `TimelineContent` 中，用 `TimelineDot` 区分节点，用 `TimelineConnector` 连接相邻节点。
 
 ## 预览
 
@@ -20,39 +20,32 @@ description: 时间线组件，用于垂直或水平展示一系列时间事件�
 ## 用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import {
-    Timeline,
-    TimelineItem,
-    TimelineSeparator,
-    TimelineDot,
-    TimelineConnector,
-    TimelineContent
+    Timeline, TimelineItem, TimelineSeparator,
+    TimelineDot, TimelineConnector, TimelineContent,
 } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <Timeline orientation="vertical">
-        <!-- 节点 1 -->
+    <Timeline aria-label="海报印刷">
         <TimelineItem>
             <TimelineSeparator>
-                <TimelineDot variant="primary" shape="circle">1</TimelineDot>
+                <TimelineDot shape="square">1</TimelineDot>
                 <TimelineConnector />
             </TimelineSeparator>
-            <TimelineContent class="pl-2">
-                <div class="font-black">第一阶段</div>
-                <p class="font-normal text-sm mt-1">这里是第一阶段的信息说明。</p>
+            <TimelineContent>
+                <time datetime="09:50">09:50</time>
+                <p>校样通过</p>
             </TimelineContent>
         </TimelineItem>
-        
-        <!-- 节点 2 -->
-        <TimelineItem>
+        <TimelineItem aria-current="step">
             <TimelineSeparator>
-                <TimelineDot variant="accent" shape="square">2</TimelineDot>
+                <TimelineDot variant="success" led>2</TimelineDot>
             </TimelineSeparator>
-            <TimelineContent class="pl-2">
-                <div class="font-black">第二阶段</div>
-                <p class="font-normal text-sm mt-1">这里是第二阶段的信息说明。</p>
+            <TimelineContent>
+                <time datetime="10:00">10:00</time>
+                <p>正在印刷</p>
             </TimelineContent>
         </TimelineItem>
     </Timeline>
@@ -61,40 +54,34 @@ import {
 
 ### 水平时间线
 
-设置 `orientation="horizontal"` 可切换为水平布局。水平模式下建议在 `TimelineContent` 上添加 `text-center` 使文本与图标对齐：
+将 `orientation` 设为 `horizontal`。内容超出可用宽度时，用户可以横向滑动，或用 Tab 进入列表后按左右方向键滚动。
 
 ```vue
+<script setup lang="ts">
+import {
+    Timeline, TimelineItem, TimelineSeparator,
+    TimelineDot, TimelineConnector, TimelineContent,
+} from 'brutx-ui-vue'
+
+const events = [
+    { at: '09:00', title: '收到原稿', variant: 'default' },
+    { at: '09:15', title: '调好油墨', variant: 'secondary' },
+    { at: '09:30', title: '首张套色偏移', variant: 'danger' },
+    { at: '09:40', title: '重新对齐网版', variant: 'primary' },
+    { at: '09:50', title: '校样通过', variant: 'success' },
+] as const
+</script>
+
 <template>
-    <Timeline orientation="horizontal">
-        <TimelineItem>
+    <Timeline orientation="horizontal" aria-label="印刷进度">
+        <TimelineItem v-for="(event, index) in events" :key="event.at">
             <TimelineSeparator>
-                <TimelineDot variant="primary" shape="circle">1</TimelineDot>
-                <TimelineConnector />
+                <TimelineDot :variant="event.variant" shape="diamond">{{ index + 1 }}</TimelineDot>
+                <TimelineConnector v-if="event !== events.at(-1)" />
             </TimelineSeparator>
             <TimelineContent class="text-center">
-                <div class="font-black text-sm">需求分析</div>
-                <div class="text-xs text-brutal-fg/60 mt-1">2026-06-01</div>
-            </TimelineContent>
-        </TimelineItem>
-
-        <TimelineItem>
-            <TimelineSeparator>
-                <TimelineDot variant="accent" shape="square">2</TimelineDot>
-                <TimelineConnector />
-            </TimelineSeparator>
-            <TimelineContent class="text-center">
-                <div class="font-black text-sm">设计开发</div>
-                <div class="text-xs text-brutal-fg/60 mt-1">2026-06-15</div>
-            </TimelineContent>
-        </TimelineItem>
-
-        <TimelineItem>
-            <TimelineSeparator>
-                <TimelineDot variant="success" shape="circle">3</TimelineDot>
-            </TimelineSeparator>
-            <TimelineContent class="text-center">
-                <div class="font-black text-sm">测试发布</div>
-                <div class="text-xs text-brutal-fg/60 mt-1">2026-07-01</div>
+                <time :datetime="event.at">{{ event.at }}</time>
+                <p>{{ event.title }}</p>
             </TimelineContent>
         </TimelineItem>
     </Timeline>
@@ -103,51 +90,34 @@ import {
 
 ### 交替布局
 
-设置 `alternate` 属性为 `true` 后，垂直时间线的内容会沿分隔线左右交替排列：偶数项（第 0、2、4... 项）内容在左侧，奇数项（第 1、3、5... 项）内容在右侧，形成对称的交替节奏。该属性仅在 `orientation="vertical"` 时生效，水平模式下会被自动忽略。
+`alternate` 让垂直时间线在宽栏中交替排列，窄栏自动切换为单列。容器宽度决定排版，节点的阅读顺序保持不变。
 
 ```vue
+<script setup lang="ts">
+import {
+    Timeline, TimelineItem, TimelineSeparator,
+    TimelineDot, TimelineConnector, TimelineContent,
+} from 'brutx-ui-vue'
+
+const events = [
+    { at: '09:00', title: '收到原稿', variant: 'default' },
+    { at: '09:15', title: '调好油墨', variant: 'secondary' },
+    { at: '09:30', title: '首张套色偏移', variant: 'danger' },
+    { at: '09:40', title: '重新对齐网版', variant: 'primary' },
+    { at: '09:50', title: '校样通过', variant: 'success' },
+] as const
+</script>
+
 <template>
-    <Timeline orientation="vertical" alternate>
-        <TimelineItem>
+    <Timeline alternate aria-label="印刷进度">
+        <TimelineItem v-for="(event, index) in events" :key="event.at">
             <TimelineSeparator>
-                <TimelineDot variant="primary" shape="circle">1</TimelineDot>
-                <TimelineConnector />
+                <TimelineDot :variant="event.variant" shape="circle">{{ index + 1 }}</TimelineDot>
+                <TimelineConnector v-if="event !== events.at(-1)" />
             </TimelineSeparator>
-            <TimelineContent class="pl-2">
-                <div class="font-black text-base">立项启动</div>
-                <p class="text-sm text-brutal-fg/80 mt-1 font-normal">确定产品方向与核心目标。</p>
-            </TimelineContent>
-        </TimelineItem>
-
-        <TimelineItem>
-            <TimelineSeparator>
-                <TimelineDot variant="accent" shape="square">2</TimelineDot>
-                <TimelineConnector />
-            </TimelineSeparator>
-            <TimelineContent class="pl-2">
-                <div class="font-black text-base">设计开发</div>
-                <p class="text-sm text-brutal-fg/80 mt-1 font-normal">完成视觉设计与首轮开发。</p>
-            </TimelineContent>
-        </TimelineItem>
-
-        <TimelineItem>
-            <TimelineSeparator>
-                <TimelineDot variant="success" shape="diamond">3</TimelineDot>
-                <TimelineConnector />
-            </TimelineSeparator>
-            <TimelineContent class="pl-2">
-                <div class="font-black text-base">测试验收</div>
-                <p class="text-sm text-brutal-fg/80 mt-1 font-normal">回归测试与性能调优。</p>
-            </TimelineContent>
-        </TimelineItem>
-
-        <TimelineItem>
-            <TimelineSeparator>
-                <TimelineDot variant="danger" shape="circle">4</TimelineDot>
-            </TimelineSeparator>
-            <TimelineContent class="pl-2">
-                <div class="font-black text-base">正式发布</div>
-                <p class="text-sm text-brutal-fg/80 mt-1 font-normal">面向全量用户开放。</p>
+            <TimelineContent>
+                <time :datetime="event.at">{{ event.at }}</time>
+                <p>{{ event.title }}</p>
             </TimelineContent>
         </TimelineItem>
     </Timeline>
@@ -155,12 +125,14 @@ import {
 ```
 
 ::: tip 说明
-交替布局的索引由 `Timeline` 自动按 `TimelineItem` 出现顺序从 0 开始注入，无需手动指定；`alternate` 与 `horizontal` 同时设置时，水平模式优先生效，`alternate` 不会产生任何效果。
+
+直接子项从 0 开始自动编号。若某项设置 `:index="5"`，下一项从 6 继续。水平布局按顺序排成一行。
+
 :::
 
 ## 变体
 
-`TimelineDot` 支持多样化的新粗野主义几何设计与颜色主题，通过 `shape` 和 `variant` 进行自定义：
+`shape` 控制标记轮廓，`variant` 控制配色。可以用 `led` 标注当前节点，系统开启减少动态效果时标记保持静止。
 
 ### 形状 (`shape`)
 
@@ -174,7 +146,7 @@ import {
 
 | 变体 | 说明 |
 |------|------|
-| `default` | 默认配色 |
+| `default` | 背景色 |
 | `primary` | 主色 |
 | `secondary` | 辅助色 |
 | `accent` | 强调色 |
@@ -212,7 +184,6 @@ import {
 
 ## 可访问性
 
-- **语义化结构**：时间线使用列表结构（`<ol>`/`<li>`）组织节点，便于屏幕阅读器理解内容顺序
-- **ARIA 属性**：根容器设置 `role="list"`，各节点设置 `role="listitem"`，提供清晰的列表语义
-- **布局方向**：`orientation` 属性自动设置 `aria-orientation`，告知辅助技术当前布局方向
-- **内容层级**：`TimelineDot` 中的内容（如数字、图标）应配合文本说明，确保信息完整传达
+- 根元素和节点分别提供 `list` 与 `listitem` 语义。用 `aria-label` 命名时间线，或用 `aria-labelledby` 引用可见标题。
+- 标记和连线仅作装饰。用正文写明状态，时间使用 `<time datetime="…">`，当前步骤可在 `TimelineItem` 上设置 `aria-current="step"`。
+- 将链接和按钮放在 `TimelineContent` 内。列表重排时，为每个事件指定稳定的 `key`，让焦点跟随原控件。

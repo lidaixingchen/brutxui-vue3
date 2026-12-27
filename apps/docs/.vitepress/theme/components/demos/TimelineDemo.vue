@@ -1,173 +1,72 @@
 <script setup lang="ts">
-import { Timeline, TimelineItem, TimelineSeparator, TimelineDot, TimelineConnector, TimelineContent } from 'brutx-ui-vue'
+import { computed, ref, useId } from 'vue'
+import { Label, RadioGroup, RadioGroupItem, Timeline, TimelineConnector, TimelineContent, TimelineDot, TimelineItem, TimelineSeparator } from 'brutx-ui-vue'
+import { useI18n } from '@/theme/lib/i18n'
+
+const { text } = useI18n()
+const heading = useId()
+const hint = useId()
+const layouts = computed(() => ({
+    vertical: text('纵排', 'Vertical'),
+    alternate: text('交替', 'Alternate'),
+    horizontal: text('横排', 'Horizontal'),
+}))
+const layout = ref<keyof typeof layouts.value>('alternate')
+const horizontal = computed(() => layout.value === 'horizontal')
+const events = computed(() => [
+    { at: '09:00', title: text('收到原稿', 'Artwork received'), variant: 'default', shape: 'circle' },
+    { at: '09:15', title: text('调好油墨', 'Inks mixed'), variant: 'secondary', shape: 'square' },
+    { at: '09:30', title: text('套色偏移', 'Layers shifted'), variant: 'danger', shape: 'diamond' },
+    { at: '09:40', title: text('重新对版', 'Screens realigned'), variant: 'primary', shape: 'square' },
+    { at: '09:50', title: text('校样通过', 'Proof approved'), variant: 'accent', shape: 'circle' },
+    { at: '10:00', title: text('正在印刷', 'Printing in progress'), variant: 'success', shape: 'circle' },
+] as const)
+const current = computed(() => events.value.at(-1))
 </script>
 
 <template>
-    <div class="w-full space-y-8">
-        <div>
-            <h3 class="text-sm font-black mb-4">垂直时间线 — 所有 Dot 变体</h3>
-            <Timeline orientation="vertical">
-                <TimelineItem>
-                    <TimelineSeparator>
-                        <TimelineDot variant="default" shape="circle">1</TimelineDot>
-                        <TimelineConnector />
-                    </TimelineSeparator>
-                    <TimelineContent class="pl-2">
-                        <div class="font-black text-base">默认 (default) 变体</div>
-                        <p class="text-sm text-brutal-fg/80 mt-1 font-normal">默认白底黑字圆点样式。</p>
-                    </TimelineContent>
-                </TimelineItem>
-
-                <TimelineItem>
-                    <TimelineSeparator>
-                        <TimelineDot variant="primary" shape="circle">2</TimelineDot>
-                        <TimelineConnector />
-                    </TimelineSeparator>
-                    <TimelineContent class="pl-2">
-                        <div class="font-black text-base">主要 (primary) 变体</div>
-                        <p class="text-sm text-brutal-fg/80 mt-1 font-normal">珊瑚红主色圆点样式。</p>
-                    </TimelineContent>
-                </TimelineItem>
-
-                <TimelineItem>
-                    <TimelineSeparator>
-                        <TimelineDot variant="secondary" shape="square">3</TimelineDot>
-                        <TimelineConnector />
-                    </TimelineSeparator>
-                    <TimelineContent class="pl-2">
-                        <div class="font-black text-base">次要 (secondary) 变体</div>
-                        <p class="text-sm text-brutal-fg/80 mt-1 font-normal">薄荷青辅助色方形样式。</p>
-                    </TimelineContent>
-                </TimelineItem>
-
-                <TimelineItem>
-                    <TimelineSeparator>
-                        <TimelineDot variant="accent" shape="diamond">4</TimelineDot>
-                        <TimelineConnector />
-                    </TimelineSeparator>
-                    <TimelineContent class="pl-2">
-                        <div class="font-black text-base">强调 (accent) 变体</div>
-                        <p class="text-sm text-brutal-fg/80 mt-1 font-normal">黄色强调色菱形样式。</p>
-                    </TimelineContent>
-                </TimelineItem>
-
-                <TimelineItem>
-                    <TimelineSeparator>
-                        <TimelineDot variant="success" shape="circle">5</TimelineDot>
-                        <TimelineConnector />
-                    </TimelineSeparator>
-                    <TimelineContent class="pl-2">
-                        <div class="font-black text-base">成功 (success) 变体</div>
-                        <p class="text-sm text-brutal-fg/80 mt-1 font-normal">绿色成功色圆点样式。</p>
-                    </TimelineContent>
-                </TimelineItem>
-
-                <TimelineItem>
-                    <TimelineSeparator>
-                        <TimelineDot variant="danger" shape="circle">6</TimelineDot>
-                    </TimelineSeparator>
-                    <TimelineContent class="pl-2">
-                        <div class="font-black text-base">危险 (danger) 变体</div>
-                        <p class="text-sm text-brutal-fg/80 mt-1 font-normal">红色危险色圆点样式。</p>
-                    </TimelineContent>
-                </TimelineItem>
-            </Timeline>
+    <div class="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-4 wrap-anywhere">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b-3 border-brutal pb-3">
+            <h3 :id="heading" class="text-lg font-black">{{ text('海报印刷日志', 'Poster print log') }}</h3>
+            <RadioGroup
+                v-model="layout"
+                orientation="horizontal"
+                :aria-label="text('排列方式', 'Layout')"
+                class="flex flex-wrap gap-x-4 gap-y-2"
+            >
+                <div v-for="(label, value) in layouts" :key="value" class="flex min-w-0 items-center gap-1">
+                    <RadioGroupItem :id="`${heading}-${value}`" :value="value" />
+                    <Label :for="`${heading}-${value}`">{{ label }}</Label>
+                </div>
+            </RadioGroup>
         </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-4">水平时间线</h3>
-            <Timeline orientation="horizontal">
-                <TimelineItem>
-                    <TimelineSeparator>
-                        <TimelineDot variant="primary" shape="circle">1</TimelineDot>
-                        <TimelineConnector />
-                    </TimelineSeparator>
-                    <TimelineContent class="text-center">
-                        <div class="font-black text-sm">需求分析</div>
-                        <div class="text-xs text-brutal-muted-foreground mt-1">2026-06-01</div>
-                    </TimelineContent>
-                </TimelineItem>
-
-                <TimelineItem>
-                    <TimelineSeparator>
-                        <TimelineDot variant="accent" shape="square">2</TimelineDot>
-                        <TimelineConnector />
-                    </TimelineSeparator>
-                    <TimelineContent class="text-center">
-                        <div class="font-black text-sm">设计开发</div>
-                        <div class="text-xs text-brutal-muted-foreground mt-1">2026-06-15</div>
-                    </TimelineContent>
-                </TimelineItem>
-
-                <TimelineItem>
-                    <TimelineSeparator>
-                        <TimelineDot variant="success" shape="diamond">3</TimelineDot>
-                        <TimelineConnector />
-                    </TimelineSeparator>
-                    <TimelineContent class="text-center">
-                        <div class="font-black text-sm">测试发布</div>
-                        <div class="text-xs text-brutal-muted-foreground mt-1">2026-07-01</div>
-                    </TimelineContent>
-                </TimelineItem>
-
-                <TimelineItem>
-                    <TimelineSeparator>
-                        <TimelineDot variant="danger" shape="circle">4</TimelineDot>
-                    </TimelineSeparator>
-                    <TimelineContent class="text-center">
-                        <div class="font-black text-sm">迭代优化</div>
-                        <div class="text-xs text-brutal-muted-foreground mt-1">2026-07-15</div>
-                    </TimelineContent>
-                </TimelineItem>
-            </Timeline>
-        </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-4">垂直交替布局 — alternate</h3>
-            <Timeline orientation="vertical" alternate>
-                <TimelineItem>
-                    <TimelineSeparator>
-                        <TimelineDot variant="primary" shape="circle">1</TimelineDot>
-                        <TimelineConnector />
-                    </TimelineSeparator>
-                    <TimelineContent class="pl-2">
-                        <div class="font-black text-base">立项启动</div>
-                        <p class="text-sm text-brutal-fg/80 mt-1 font-normal">确定产品方向与核心目标。</p>
-                    </TimelineContent>
-                </TimelineItem>
-
-                <TimelineItem>
-                    <TimelineSeparator>
-                        <TimelineDot variant="accent" shape="square">2</TimelineDot>
-                        <TimelineConnector />
-                    </TimelineSeparator>
-                    <TimelineContent class="pl-2">
-                        <div class="font-black text-base">设计开发</div>
-                        <p class="text-sm text-brutal-fg/80 mt-1 font-normal">完成视觉设计与首轮开发。</p>
-                    </TimelineContent>
-                </TimelineItem>
-
-                <TimelineItem>
-                    <TimelineSeparator>
-                        <TimelineDot variant="success" shape="diamond">3</TimelineDot>
-                        <TimelineConnector />
-                    </TimelineSeparator>
-                    <TimelineContent class="pl-2">
-                        <div class="font-black text-base">测试验收</div>
-                        <p class="text-sm text-brutal-fg/80 mt-1 font-normal">回归测试与性能调优。</p>
-                    </TimelineContent>
-                </TimelineItem>
-
-                <TimelineItem>
-                    <TimelineSeparator>
-                        <TimelineDot variant="danger" shape="circle">4</TimelineDot>
-                    </TimelineSeparator>
-                    <TimelineContent class="pl-2">
-                        <div class="font-black text-base">正式发布</div>
-                        <p class="text-sm text-brutal-fg/80 mt-1 font-normal">面向全量用户开放。</p>
-                    </TimelineContent>
-                </TimelineItem>
-            </Timeline>
-        </div>
+        <p :id="hint" class="text-sm font-bold" aria-live="polite">
+            <template v-if="horizontal">{{ text('横向滑动，或按 Tab 进入列表后使用左右方向键。', 'Swipe sideways, or Tab to the list and use the left and right arrow keys.') }}</template>
+            <template v-else-if="layout === 'alternate'">{{ text('宽栏两侧交替，窄栏自动排成一列。', 'Entries alternate on wide panels and stack in narrow ones.') }}</template>
+            <template v-else>{{ text('从上到下按时间阅读，最后一项是当前进度。', 'Read from top to bottom. The last entry shows the current step.') }}</template>
+        </p>
+        <Timeline
+            :aria-labelledby="heading"
+            :aria-describedby="hint"
+            :orientation="horizontal ? 'horizontal' : 'vertical'"
+            :alternate="layout === 'alternate'"
+        >
+            <TimelineItem
+                v-for="(event, index) in events"
+                :key="event.at"
+                :aria-current="event === current ? 'step' : undefined"
+            >
+                <TimelineSeparator>
+                    <TimelineDot :variant="event.variant" :shape="event.shape" :led="event === current">
+                        {{ index + 1 }}
+                    </TimelineDot>
+                    <TimelineConnector v-if="event !== current" />
+                </TimelineSeparator>
+                <TimelineContent :class="horizontal ? 'text-center' : undefined">
+                    <time class="font-mono text-sm font-bold tabular-nums" :datetime="event.at">{{ event.at }}</time>
+                    <p class="mt-1 text-balance text-base font-black">{{ event.title }}</p>
+                </TimelineContent>
+            </TimelineItem>
+        </Timeline>
     </div>
 </template>

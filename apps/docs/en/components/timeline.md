@@ -6,7 +6,7 @@ translated: true
 
 # Timeline
 
-A flowing information display component connected by a main line, suitable for building enterprise milestones, version release logs, and task approval progress flows.
+A timeline shows events in sequence. Put the time and description in `TimelineContent`, mark each event with `TimelineDot`, and join adjacent events with `TimelineConnector`.
 
 ## Demo
 
@@ -21,39 +21,32 @@ A flowing information display component connected by a main line, suitable for b
 ## Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import {
-    Timeline,
-    TimelineItem,
-    TimelineSeparator,
-    TimelineDot,
-    TimelineConnector,
-    TimelineContent
+    Timeline, TimelineItem, TimelineSeparator,
+    TimelineDot, TimelineConnector, TimelineContent,
 } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <Timeline orientation="vertical">
-        <!-- Node 1 -->
+    <Timeline aria-label="Poster printing">
         <TimelineItem>
             <TimelineSeparator>
-                <TimelineDot variant="primary" shape="circle">1</TimelineDot>
+                <TimelineDot shape="square">1</TimelineDot>
                 <TimelineConnector />
             </TimelineSeparator>
-            <TimelineContent class="pl-2">
-                <div class="font-black">Phase One</div>
-                <p class="font-normal text-sm mt-1">Description of Phase One goes here.</p>
+            <TimelineContent>
+                <time datetime="09:50">09:50</time>
+                <p>Proof approved</p>
             </TimelineContent>
         </TimelineItem>
-        
-        <!-- Node 2 -->
-        <TimelineItem>
+        <TimelineItem aria-current="step">
             <TimelineSeparator>
-                <TimelineDot variant="accent" shape="square">2</TimelineDot>
+                <TimelineDot variant="success" led>2</TimelineDot>
             </TimelineSeparator>
-            <TimelineContent class="pl-2">
-                <div class="font-black">Phase Two</div>
-                <p class="font-normal text-sm mt-1">Description of Phase Two goes here.</p>
+            <TimelineContent>
+                <time datetime="10:00">10:00</time>
+                <p>Printing in progress</p>
             </TimelineContent>
         </TimelineItem>
     </Timeline>
@@ -62,40 +55,34 @@ import {
 
 ### Horizontal Timeline
 
-Set `orientation="horizontal"` to switch to horizontal layout. In horizontal mode, it is recommended to add `text-center` on `TimelineContent` to align text with the icon:
+Set `orientation` to `horizontal`. When the events overflow, swipe sideways or Tab to the list and use the left and right arrow keys.
 
 ```vue
+<script setup lang="ts">
+import {
+    Timeline, TimelineItem, TimelineSeparator,
+    TimelineDot, TimelineConnector, TimelineContent,
+} from 'brutx-ui-vue'
+
+const events = [
+    { at: '09:00', title: 'Artwork received', variant: 'default' },
+    { at: '09:15', title: 'Inks mixed', variant: 'secondary' },
+    { at: '09:30', title: 'First proof misaligned', variant: 'danger' },
+    { at: '09:40', title: 'Screens realigned', variant: 'primary' },
+    { at: '09:50', title: 'Proof approved', variant: 'success' },
+] as const
+</script>
+
 <template>
-    <Timeline orientation="horizontal">
-        <TimelineItem>
+    <Timeline orientation="horizontal" aria-label="Print schedule">
+        <TimelineItem v-for="(event, index) in events" :key="event.at">
             <TimelineSeparator>
-                <TimelineDot variant="primary" shape="circle">1</TimelineDot>
-                <TimelineConnector />
+                <TimelineDot :variant="event.variant" shape="diamond">{{ index + 1 }}</TimelineDot>
+                <TimelineConnector v-if="event !== events.at(-1)" />
             </TimelineSeparator>
             <TimelineContent class="text-center">
-                <div class="font-black text-sm">Requirements</div>
-                <div class="text-xs text-brutal-fg/60 mt-1">2026-06-01</div>
-            </TimelineContent>
-        </TimelineItem>
-
-        <TimelineItem>
-            <TimelineSeparator>
-                <TimelineDot variant="accent" shape="square">2</TimelineDot>
-                <TimelineConnector />
-            </TimelineSeparator>
-            <TimelineContent class="text-center">
-                <div class="font-black text-sm">Design & Dev</div>
-                <div class="text-xs text-brutal-fg/60 mt-1">2026-06-15</div>
-            </TimelineContent>
-        </TimelineItem>
-
-        <TimelineItem>
-            <TimelineSeparator>
-                <TimelineDot variant="success" shape="circle">3</TimelineDot>
-            </TimelineSeparator>
-            <TimelineContent class="text-center">
-                <div class="font-black text-sm">Test & Release</div>
-                <div class="text-xs text-brutal-fg/60 mt-1">2026-07-01</div>
+                <time :datetime="event.at">{{ event.at }}</time>
+                <p>{{ event.title }}</p>
             </TimelineContent>
         </TimelineItem>
     </Timeline>
@@ -104,51 +91,34 @@ Set `orientation="horizontal"` to switch to horizontal layout. In horizontal mod
 
 ### Alternate Layout
 
-Set the `alternate` property to `true` to alternate the vertical timeline content along the separator line: even-indexed items (0, 2, 4...) display content on the left, odd-indexed items (1, 3, 5...) display content on the right, creating a symmetrical alternating rhythm. This property only takes effect when `orientation="vertical"`; in horizontal mode, it is automatically ignored.
+On a vertical timeline, `alternate` places entries on opposite sides of the line in wide panels and stacks them in narrow panels. The container sets the layout. Reading order stays the same.
 
 ```vue
+<script setup lang="ts">
+import {
+    Timeline, TimelineItem, TimelineSeparator,
+    TimelineDot, TimelineConnector, TimelineContent,
+} from 'brutx-ui-vue'
+
+const events = [
+    { at: '09:00', title: 'Artwork received', variant: 'default' },
+    { at: '09:15', title: 'Inks mixed', variant: 'secondary' },
+    { at: '09:30', title: 'First proof misaligned', variant: 'danger' },
+    { at: '09:40', title: 'Screens realigned', variant: 'primary' },
+    { at: '09:50', title: 'Proof approved', variant: 'success' },
+] as const
+</script>
+
 <template>
-    <Timeline orientation="vertical" alternate>
-        <TimelineItem>
+    <Timeline alternate aria-label="Print schedule">
+        <TimelineItem v-for="(event, index) in events" :key="event.at">
             <TimelineSeparator>
-                <TimelineDot variant="primary" shape="circle">1</TimelineDot>
-                <TimelineConnector />
+                <TimelineDot :variant="event.variant" shape="circle">{{ index + 1 }}</TimelineDot>
+                <TimelineConnector v-if="event !== events.at(-1)" />
             </TimelineSeparator>
-            <TimelineContent class="pl-2">
-                <div class="font-black text-base">Project Kickoff</div>
-                <p class="text-sm text-brutal-fg/80 mt-1 font-normal">Define product direction and core objectives.</p>
-            </TimelineContent>
-        </TimelineItem>
-
-        <TimelineItem>
-            <TimelineSeparator>
-                <TimelineDot variant="accent" shape="square">2</TimelineDot>
-                <TimelineConnector />
-            </TimelineSeparator>
-            <TimelineContent class="pl-2">
-                <div class="font-black text-base">Design & Development</div>
-                <p class="text-sm text-brutal-fg/80 mt-1 font-normal">Complete visual design and first round of development.</p>
-            </TimelineContent>
-        </TimelineItem>
-
-        <TimelineItem>
-            <TimelineSeparator>
-                <TimelineDot variant="success" shape="diamond">3</TimelineDot>
-                <TimelineConnector />
-            </TimelineSeparator>
-            <TimelineContent class="pl-2">
-                <div class="font-black text-base">Testing & Acceptance</div>
-                <p class="text-sm text-brutal-fg/80 mt-1 font-normal">Regression testing and performance tuning.</p>
-            </TimelineContent>
-        </TimelineItem>
-
-        <TimelineItem>
-            <TimelineSeparator>
-                <TimelineDot variant="danger" shape="circle">4</TimelineDot>
-            </TimelineSeparator>
-            <TimelineContent class="pl-2">
-                <div class="font-black text-base">Official Release</div>
-                <p class="text-sm text-brutal-fg/80 mt-1 font-normal">Available to all users.</p>
+            <TimelineContent>
+                <time :datetime="event.at">{{ event.at }}</time>
+                <p>{{ event.title }}</p>
             </TimelineContent>
         </TimelineItem>
     </Timeline>
@@ -156,12 +126,14 @@ Set the `alternate` property to `true` to alternate the vertical timeline conten
 ```
 
 ::: tip Note
-The alternate layout index is automatically injected by `Timeline` starting from 0 based on the order of `TimelineItem` elements; no manual specification is needed. When `alternate` and `horizontal` are set simultaneously, horizontal mode takes precedence and `alternate` has no effect.
+
+Direct items count from zero. Setting `:index="5"` on an item gives the next item index 6. A horizontal timeline always uses one row.
+
 :::
 
 ## Variants
 
-`TimelineDot` supports diverse neo-brutalist geometric designs and color themes, customizable via `shape` and `variant`:
+Use `shape` for the outline and `variant` for the color. Add `led` to highlight the current marker. It stays still when reduced motion is enabled.
 
 ### Shape (`shape`)
 
@@ -175,7 +147,7 @@ The alternate layout index is automatically injected by `Timeline` starting from
 
 | Variant | Description |
 |------|------|
-| `default` | Default color scheme |
+| `default` | Background color |
 | `primary` | Primary color |
 | `secondary` | Secondary color |
 | `accent` | Accent color |
@@ -212,7 +184,6 @@ The alternate layout index is automatically injected by `Timeline` starting from
 
 ## Accessibility
 
-- **Semantic Structure**: The timeline uses list structure (`<ol>`/`<li>`) to organize nodes, making it easy for screen readers to understand content order
-- **ARIA Attributes**: The root container sets `role="list"`, each node sets `role="listitem"`, providing clear list semantics
-- **Layout Direction**: The `orientation` property automatically sets `aria-orientation` to inform assistive technologies of the current layout direction
-- **Content Hierarchy**: Content in `TimelineDot` (such as numbers, icons) should be accompanied by text descriptions to ensure complete information delivery
+- The root has the `list` role and each item has the `listitem` role. Name the timeline with `aria-label` or reference a visible heading with `aria-labelledby`.
+- Markers and lines are decorative. Spell out each status, write times with `<time datetime="…">`, and set `aria-current="step"` on the current `TimelineItem`.
+- Place links and buttons in `TimelineContent`. Give each event a stable `key` so focus can stay on its control when the list is reordered.
