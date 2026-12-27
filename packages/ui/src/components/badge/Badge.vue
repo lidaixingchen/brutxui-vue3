@@ -47,7 +47,8 @@ const customCloseLabel = computed(() => props.closeAriaLabel?.trim())
 const labelId = useId()
 const closeActionId = `${labelId}-close`
 const badgeRef = ref<HTMLSpanElement | null>(null)
-const CLOSE_SELECTOR = '[data-badge-close]'
+const CLOSE_ATTRIBUTE = 'data-badge-close'
+const CLOSE_SELECTOR = `[${CLOSE_ATTRIBUTE}]`
 
 const classes = computed(() =>
     cn(badgeVariants({ variant: props.variant, size: props.size }), props.class)
@@ -126,7 +127,7 @@ const iconClasses = computed(() =>
             class="size-6 -my-1 -me-1 ms-1 shrink-0 gap-0 border-0 p-0 text-inherit hover:bg-brutal-fg hover:text-brutal-bg focus-visible:bg-brutal-fg focus-visible:text-brutal-bg"
             :aria-label="customCloseLabel || t('badge.close')"
             :aria-labelledby="customCloseLabel ? undefined : `${closeActionId} ${labelId}`"
-            data-badge-close
+            v-bind="{ [CLOSE_ATTRIBUTE]: '' }"
             @click="handleCloseClick"
         >
             <X :class="closeIconClasses" aria-hidden="true" />
