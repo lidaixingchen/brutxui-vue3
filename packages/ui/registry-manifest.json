@@ -1269,6 +1269,7 @@
     ],
     "directives": [],
     "lib": [
+      "control-focus.ts",
       "defaults.ts",
       "env.ts",
       "graphemes.ts",

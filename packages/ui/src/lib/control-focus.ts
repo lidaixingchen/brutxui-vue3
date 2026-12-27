@@ -1,29 +1,31 @@
 import { onBeforeUpdate, onUpdated, type Ref } from 'vue'
 
 type FocusContainer = Readonly<Ref<HTMLElement | null>>
+type FocusPreparation = (group: HTMLElement, active: HTMLElement) => (() => void) | undefined
 type FocusTarget = () => HTMLElement | null | undefined
 
-function useFocusAfterUpdate(
-    container: FocusContainer,
-    prepare: (group: HTMLElement, active: HTMLElement) => (() => void) | undefined,
-) {
+/** 仅当焦点留在原控件或随 DOM 更新丢失时，才执行该次更新准备的恢复动作。 */
+export function prepareFocusRestore(container: FocusContainer, prepare: FocusPreparation) {
+    const group = container.value
+    if (!group) return
+    const doc = group.ownerDocument
+    const active = doc.activeElement
+    const view = doc.defaultView
+    if (!view || !(active instanceof view.HTMLElement) || active === group || !group.contains(active)) return
+
+    const apply = prepare(group, active)
+    if (!apply) return
+    return () => {
+        if (group !== container.value || !group.isConnected) return
+        if (doc.activeElement !== active && doc.activeElement !== doc.body) return
+        apply()
+    }
+}
+
+function useFocusAfterUpdate(container: FocusContainer, prepare: FocusPreparation) {
     let restore: (() => void) | undefined
     onBeforeUpdate(() => {
-        restore = undefined
-        const group = container.value
-        if (!group) return
-        const doc = group.ownerDocument
-        const active = doc.activeElement
-        const view = doc.defaultView
-        if (!view || !(active instanceof view.HTMLElement) || active === group || !group.contains(active)) return
-
-        const apply = prepare(group, active)
-        if (!apply) return
-        restore = () => {
-            if (group !== container.value || !group.isConnected) return
-            if (doc.activeElement !== active && doc.activeElement !== doc.body) return
-            apply()
-        }
+        restore = prepareFocusRestore(container, prepare)
     })
     onUpdated(() => {
         const apply = restore

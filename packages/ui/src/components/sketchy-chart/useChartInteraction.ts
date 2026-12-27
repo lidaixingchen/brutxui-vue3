@@ -1,4 +1,5 @@
 import { computed, nextTick, onBeforeUnmount, readonly, ref, watch, type ComputedRef, type DeepReadonly, type Ref } from 'vue'
+import { prepareFocusRestore } from '@/lib/control-focus'
 import type { ChartDataItem, ChartType } from './sketchy-chart-data'
 
 type InputSource = 'mouse' | 'keyboard' | 'touch' | null
@@ -173,24 +174,24 @@ export function useChartInteraction(options: ChartInteractionOptions): ChartInte
             return [data, options.type(), options.enabled(), itemValues]
         },
         (): void => {
-            const owner: Document | undefined = options.root.value?.ownerDocument
-            const focused: boolean = Boolean(owner && options.explorer.value?.contains(owner.activeElement))
             dismiss()
             explorerIndex.value = 0
             suppressedIndex = null
             gesture = null
-            if (focused) {
-                void nextTick((): void => {
-                    const target: HTMLElement | null | undefined = options.enabled()
+            const restore = prepareFocusRestore(options.root, (root, active) => {
+                if (!options.explorer.value?.contains(active)) return
+                return () => {
+                    const target = options.enabled()
                         ? options.explorer.value?.querySelector<HTMLElement>('[role="slider"], [data-chart-status]')
-                        : options.root.value?.querySelector<HTMLElement>('[data-chart-table-trigger]')
-                    if (target && target !== owner?.activeElement) {
-                        restoringFocus = true
-                        target.focus({ preventScroll: true })
-                        restoringFocus = false
-                    }
-                })
-            }
+                        : root.querySelector<HTMLElement>('[data-chart-table-trigger]')
+                    if (!target || target === active) return
+                    restoringFocus = true
+                    target.focus({ preventScroll: true })
+                    restoringFocus = false
+                }
+            })
+            // 滑块需要在子组件完成注册之后才能接收焦点。
+            if (restore) void nextTick(restore)
         },
     )
     watch(open, (visible: boolean, _: boolean, cleanup: (fn: () => void) => void): void => {

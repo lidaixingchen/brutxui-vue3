@@ -42,11 +42,11 @@ describe('useChartInteraction', (): void => {
                     ...overrides,
                 })
 
-                return { rootEl, explorerEl, interaction: interactionInstance }
+                return { rootEl, explorerEl, enabled, interaction: interactionInstance }
             },
             template: `
                 <div ref="rootEl" class="chart-root">
-                    <div ref="explorerEl" class="chart-explorer"></div>
+                    <div v-if="enabled" ref="explorerEl" class="chart-explorer"></div>
                     <div class="chart-tooltip"></div>
                     <button data-chart-table-trigger></button>
                 </div>
@@ -276,6 +276,7 @@ describe('useChartInteraction', (): void => {
         await nextTick()
         const tableTrigger: Element | null = root.value!.querySelector('[data-chart-table-trigger]')
         expect(interaction.activeIndex.value).toBeNull()
+        expect(slider.isConnected).toBe(false)
         expect(document.activeElement).toBe(tableTrigger)
     })
 

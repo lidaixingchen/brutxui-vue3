@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { defineComponent, h, nextTick, ref, type Ref } from 'vue'
+import { defineComponent, h, nextTick, onUpdated, ref, type Ref } from 'vue'
 import { DialogRoot, DialogContent, DialogTitle, DialogDescription } from 'reka-ui'
 import '../../../dist/styles.css'
 import { mount } from '@/test/browser-mount'
@@ -191,10 +191,31 @@ describe('图表浏览器读数', (): void => {
         data.value = []
         await nextTick()
         expect(document.activeElement?.hasAttribute('data-chart-status')).toBe(true)
+        data.value = [{ label: '甲', value: 1 }, { label: '乙', value: 2 }]
+        await nextTick()
+        await expect.poll(() => document.activeElement?.getAttribute('role')).toBe('slider')
+        expect(mounted.element.getAttribute('data-active-index')).toBe(null)
         interactive.value = false
         await nextTick()
         await expect.poll((): boolean => document.activeElement?.hasAttribute('data-chart-table-trigger') ?? false).toBe(true)
         expect(mounted.element.querySelector('[role="slider"]')).toBe(null)
+    })
+
+    it('读数入口切换时保留父组件显式指定的焦点', async (): Promise<void> => {
+        const data: Ref<ChartDataItem[]> = ref([{ label: '甲', value: 1 }, { label: '乙', value: 2 }])
+        const input = ref<HTMLInputElement>()
+        mounted = mount(defineComponent({
+            setup() {
+                onUpdated(() => input.value?.focus())
+                return () => h('div', [h(SketchyChart, { data: data.value }), h('input', { ref: input })])
+            },
+        }))
+        await nextTick()
+        mounted.element.querySelector<HTMLElement>('[role="slider"]')!.focus()
+        data.value = []
+        await nextTick()
+        await nextTick()
+        expect(document.activeElement).toBe(input.value)
     })
 
     it('Dialog 中连续两次 Esc 分别关闭图表提示与弹窗', async (): Promise<void> => {
