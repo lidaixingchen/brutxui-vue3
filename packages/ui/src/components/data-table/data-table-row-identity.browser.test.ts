@@ -160,7 +160,7 @@ describe('DataTable row identity', () => {
         expect(proposals).toEqual([[first.id, false]])
         expect(expandedId()).toBe(String(first.id))
         expect(virtualItem(first.id).offsetHeight).toBe(expandedHeight)
-        expect(inputFor(first.id)?.closest('[role="row"]')?.getAttribute('aria-expanded')).toBe('true')
+        expect(toggleFor(first.id).getAttribute('aria-expanded')).toBe('true')
 
         instance.value!.expand.toggleRow(second)
         await nextTick()

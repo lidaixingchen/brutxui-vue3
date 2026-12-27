@@ -16,7 +16,7 @@ const content = {
                 pageSize: { zh: '受控的每页行数，支持 v-model:page-size。表格使用父组件确认的值。', en: 'Controlled number of rows per page. Supports v-model:page-size. The table uses the value confirmed by the parent.' },
                 defaultPageSize: { zh: '使用内部分页时的初始每页行数。', en: 'Initial number of rows per page when pagination is managed internally.' },
                 pageSizeOptions: { zh: '分页控件中可选的每页行数。', en: 'The page sizes offered by the pagination control.' },
-                loading: { zh: '显示加载遮罩和 loading 插槽内容。', en: 'Displays the loading overlay and the loading slot content.' },
+                loading: { zh: '显示加载遮罩，暂停表格操作并关闭列筛选和每页条数菜单。', en: 'Shows the loading overlay, pauses table interaction, and closes the column filters and page size menu.' },
                 emptyMessage: { zh: '无数据状态的提示文本；未提供或为空字符串时使用当前语言的 dataTable.noData。', en: 'The empty-state message; when omitted or empty, the localized dataTable.noData message is used.' },
                 rowKey: { zh: '提供行的唯一稳定标识字段或取值函数；行渲染、虚拟行测量、选择与展开共用解析后的字符串或数字键。', en: 'Provide a unique, stable row-key field or accessor. Rendering, virtual row measurement, selection, and expansion use the resolved string or number key.' },
                 rowLabel: { zh: '返回选择和展开操作使用的行名称，例如商品名。省略或返回空白文本时使用 rowKey 对应的行标识。', en: 'Return a row name for selection and expansion controls, such as a product name. The resolved row key is used when the function is omitted or returns blank text.' },
@@ -30,7 +30,7 @@ const content = {
                 dense: { zh: '启用更紧凑的行和单元格间距。', en: 'Uses more compact row and cell spacing.' },
                 striped: { zh: '控制相邻数据行的条纹背景。', en: 'Controls alternating background stripes on data rows.' },
                 stickyHeader: { zh: '页面或外层垂直滚动容器滚动时，将表头固定在可视区域顶部；横向滚动与表格主体同步。', en: 'Keeps the header at the top of the visible area during page or outer-container vertical scrolling and synchronizes it with horizontal body scrolling.' },
-                expandable: { zh: '显示行展开控制并允许呈现 expanded-row 插槽。', en: 'Shows row expansion controls and allows the expanded-row slot to render.' },
+                expandable: { zh: '为每行显示展开按钮，通过按钮的 aria-expanded 读取详情状态，使用 expanded-row 插槽提供内容。', en: 'Shows a disclosure button for each row. Read aria-expanded on the button and provide details in the expanded-row slot.' },
                 expandRowKeys: { zh: '提供集合后，表格根据其中与 rowKey 匹配的键显示展开行。移除此属性时，从空集合恢复内部管理。', en: 'When provided, the table expands rows whose resolved rowKey appears in this set. Removing the prop resumes internal management with an empty set.' },
                 spanMethod: { zh: '对当前显示行和可见列的每个单元格计算合并范围；返回 rowspan、colspan，或不返回以使用默认跨度。', en: 'Calculates a merge span for each displayed row and visible column. Return rowspan and colspan, or nothing to use the default span.' },
             },
@@ -50,7 +50,7 @@ const content = {
                 toolbar: { zh: '全局筛选工具栏的扩展内容；启用 filterable 时显示在搜索输入框旁。', en: 'Additional content for the global filtering toolbar; when filterable is enabled, it appears beside the search input.' },
                 'expanded-row': { zh: '展开行的附加内容，作用域提供 row 和当前展示列表中的 index；仅在该行展开且 expandable 启用时渲染。', en: 'Additional expanded-row content with row and its index in the displayed list; rendered only for an expanded row when expandable is enabled.' },
                 empty: { zh: '替换无数据状态内容；仅当没有可显示数据且未处于 loading 状态时渲染。', en: 'Replaces the empty-state content; rendered only when there is no display data and loading is false.' },
-                loading: { zh: '替换加载遮罩内容；仅在 loading 为真时渲染。', en: 'Replaces the loading overlay content; rendered only when loading is true.' },
+                loading: { zh: '自定义加载提示。遮罩内可以放置取消加载等操作。', en: 'Replaces the loading indicator and can include actions such as canceling a request.' },
                 footer: { zh: '在表格及加载区域之后渲染的页脚扩展内容。', en: 'Additional footer content rendered after the table and loading area.' },
             },
             exposes: {
@@ -85,6 +85,7 @@ const content = {
             props: {
                 column: { zh: '此筛选控件对应的列定义；其 filterType 和 filterOptions 决定筛选器控件。', en: 'The column definition for this filter control; its filterType and filterOptions determine the filter UI.' },
                 filterState: { zh: '当前只读筛选状态；控件据此显示对应列的文本、选项或日期范围值。', en: 'The current read-only filter state, used to display this column’s text, option, or date-range value.' },
+                loading: { zh: '数据加载时关闭筛选面板并暂停按钮操作，保留已提交的筛选条件。', en: 'Closes the filter panel and disables its trigger while data loads, preserving applied filters.' },
                 headerLabel: { zh: '用于构造筛选控件标题的列头显示文本。', en: 'The displayed column-header text used to label the filter control.' },
             },
             events: {

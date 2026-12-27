@@ -62,11 +62,11 @@ describe('DataTable', () => {
         controlled.value.add(first.id)
         await nextTick()
         expect(expand.expandedRowKeys.value).toEqual(new Set([first.id]))
-        expect(wrapper.get('tbody tr').attributes('aria-expanded')).toBe('true')
+        expect(wrapper.get('tbody tr button[aria-expanded]').attributes('aria-expanded')).toBe('true')
 
         await wrapper.setProps({ expandRowKeys: undefined })
         expect(expand.expandedRowKeys.value.size).toBe(0)
-        expect(wrapper.get('tbody tr').attributes('aria-expanded')).toBe('false')
+        expect(wrapper.get('tbody tr button[aria-expanded]').attributes('aria-expanded')).toBe('false')
         expand.toggleRow(second)
         expect(expand.isRowExpanded(second)).toBe(true)
         expect(wrapper.emitted('expand-change')).toEqual([[first, true], [second, false], [second, true]])

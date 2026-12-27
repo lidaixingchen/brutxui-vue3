@@ -59,7 +59,11 @@ export function restoreIdleFocus(document: Document, target: HTMLElement | null)
     }
 }
 
-export function isolateLocalInteraction(host: HTMLElement, mask: HTMLElement): () => void {
+export function isolateLocalInteraction(
+    host: HTMLElement,
+    mask: HTMLElement,
+    options: { interactiveMask?: boolean } = {},
+): () => void {
     const document = host.ownerDocument
     const focused = document.activeElement
     const previousFocus = focused instanceof HTMLElement && host.contains(focused) ? focused : null
@@ -72,6 +76,7 @@ export function isolateLocalInteraction(host: HTMLElement, mask: HTMLElement): (
     const canTabToHost = host.tabIndex >= 0
     if (canTabToHost) host.tabIndex = -1
     function blockHostEvent(event: Event) {
+        if (options.interactiveMask && event.target instanceof Node && mask.contains(event.target)) return
         event.preventDefault()
         event.stopImmediatePropagation()
     }

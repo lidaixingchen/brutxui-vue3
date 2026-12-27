@@ -1,11 +1,13 @@
 import { afterEach, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { defineComponent, h, shallowRef } from 'vue'
+import { defineComponent, h, nextTick, shallowRef } from 'vue'
 import axe from 'axe-core'
 import { provideLocale } from '@/composables/useLocale'
 import { en, zhCN } from '@/locales'
 import { mount } from '@/test/browser-mount'
+import Button from '../button/Button.vue'
 import DataTable from './DataTable.vue'
+import '../../../dist/styles.css'
 
 const rows = [
     { id: 'A1', name: 'Atlas', unitPrice: 5 },
@@ -38,6 +40,7 @@ it.each(layouts)('在$layout布局中保留网格的行列关系和双语操作�
             rowLabel: row => row.id === 'A1' ? row.name : undefined,
             sortable: true,
             selectable: true,
+            expandable: true,
             paginated: true,
             pageSize: 2,
             filterable: true,
@@ -56,8 +59,9 @@ it.each(layouts)('在$layout布局中保留网格的行列关系和双语操作�
     const selectRow = grid.getByRole('checkbox', { name: '选择 Atlas' })
     const selectPage = grid.getByRole('checkbox', { name: '选择当前页的所有行' })
     await expect.element(firstRow).toHaveAttribute('aria-selected', 'false')
+    await expect.element(firstRow.getByRole('button', { name: '展开 Atlas' })).toHaveAttribute('aria-expanded', 'false')
     const results = await axe.run(grid.element(), {
-        runOnly: ['aria-required-children', 'aria-required-parent', 'aria-allowed-attr', 'aria-hidden-focus'],
+        runOnly: ['aria-required-children', 'aria-required-parent', 'aria-allowed-attr', 'aria-hidden-focus', 'aria-conditional-attr'],
     })
     expect(results.violations).toEqual([])
     await userEvent.click(selectRow)
@@ -128,4 +132,106 @@ it('无分页时，全选控件说明当前筛选范围并保留范围外的勾�
     await page.getByRole('textbox', { name: 'Filter...' }).fill('')
     await expect.element(page.getByRole('checkbox', { name: 'Select all rows' })).toBePartiallyChecked()
     await expect.element(page.getByRole('checkbox', { name: 'Select C3' })).toBeChecked()
+})
+
+it.each(layouts)('在$layout布局加载时隔离操作、关闭筛选浮层，完成后尊重用户焦点', async ({ layout: _, ...layout }) => {
+    const loading = shallowRef(false)
+    const sortEvents: string[] = []
+    mounted = mount(defineComponent(() => {
+        provideLocale(en)
+        return () => h('div', [
+            h(Button, { id: 'before-table' }, () => 'Before'),
+            h(DataTable<(typeof rows)[number]>, {
+                ...layout, data: rows, rowKey: 'id', loading: loading.value,
+                columns: [{ id: 'name', accessorKey: 'name', header: 'Product', width: 160, sortable: true, filterType: 'text' }],
+                sortable: true, selectable: true, filterable: true, paginated: true,
+                onSort: column => sortEvents.push(column),
+            }, { footer: () => h(Button, {}, () => 'Details') }),
+            h(Button, { id: 'after-table' }, () => 'After'),
+        ])
+    }))
+    const grid = page.getByRole('grid')
+    const header = grid.getByRole('columnheader', { name: 'Product' })
+    const before = page.getByRole('button', { name: 'Before' })
+    const after = page.getByRole('button', { name: 'After' })
+    const columnFilter = grid.getByRole('button', { name: 'Filter Product' })
+    const pageSize = page.getByRole('combobox')
+    await expect.element(header).toBeVisible()
+    header.element().focus()
+    loading.value = true
+    await nextTick()
+    await userEvent.keyboard('{Enter}')
+    expect(sortEvents).toEqual([])
+    expect(mounted.element.querySelector('[role="grid"]')?.getAttribute('aria-busy')).toBe('true')
+    await expect.element(page.getByRole('status', { name: 'Loading...' })).toBeVisible()
+    loading.value = false
+    await expect.element(header).toHaveFocus()
+    loading.value = true
+    await nextTick()
+    before.element().focus()
+    await userEvent.tab()
+    await expect.element(after).toHaveFocus()
+    loading.value = false
+    await nextTick()
+    await expect.element(after).toHaveFocus()
+
+    await userEvent.click(columnFilter)
+    await expect.element(page.getByRole('dialog')).toBeVisible()
+    loading.value = true
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+    loading.value = false
+    await expect.element(columnFilter).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(pageSize)
+    await expect.element(page.getByRole('listbox')).toBeVisible()
+    loading.value = true
+    await expect.element(page.getByRole('listbox')).not.toBeInTheDocument()
+    loading.value = false
+    await expect.element(pageSize).toHaveAttribute('aria-expanded', 'false')
+})
+
+it('加载插槽的操作可用，空内容在准备好数据后显示', async () => {
+    const loading = shallowRef(true)
+    mounted = mount(defineComponent(() => () => h(DataTable<(typeof rows)[number]>, {
+        data: [], columns: [{ id: 'name', header: 'Name', accessorKey: 'name' }], rowKey: 'id', loading: loading.value,
+    }, {
+        loading: () => h(Button, { onClick: () => { loading.value = false } }, () => '取消加载'),
+        empty: () => '暂无商品',
+    })))
+    expect(mounted.element.textContent).not.toContain('暂无商品')
+    await userEvent.click(page.getByRole('button', { name: '取消加载' }))
+    await expect.element(page.getByText('暂无商品')).toBeVisible()
+    expect(mounted.element.querySelector('[inert]')).toBeNull()
+})
+
+it('长表两端和内层滚动面板都能看到加载提示', async () => {
+    const rowCount = 80
+    const panelHeight = 220
+    const data = Array.from({ length: rowCount }, (_, id) => ({ id }))
+    mounted = mount(defineComponent(() => () => h('div', [
+        h(DataTable<(typeof data)[number]>, {
+            data, columns: [{ id: 'id', header: '编号', accessorKey: 'id' }], rowKey: 'id', loading: true,
+        }),
+    ])))
+    const status = page.getByRole('status')
+    await expect.element(status).toBeInTheDocument()
+    const panel = mounted.element as HTMLElement
+    const bounds = () => status.element().getBoundingClientRect()
+    for (const block of ['start', 'end'] as const) {
+        panel.scrollIntoView({ block, behavior: 'instant' })
+        await expect.poll(() => {
+            const indicator = bounds()
+            return Math.abs(indicator.top + indicator.height / 2 - window.innerHeight / 2) < indicator.height / 2
+        }).toBe(true)
+    }
+    panel.style.height = `${panelHeight}px`
+    panel.style.overflow = 'auto'
+    panel.scrollIntoView({ block: 'center', behavior: 'instant' })
+    for (const offset of [0, panel.scrollHeight / 2, panel.scrollHeight]) {
+        panel.scrollTop = offset
+        await expect.poll(() => {
+            const visible = panel.getBoundingClientRect()
+            const indicator = bounds()
+            return indicator.top >= visible.top && indicator.bottom <= visible.bottom
+        }).toBe(true)
+    }
 })

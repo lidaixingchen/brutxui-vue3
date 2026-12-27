@@ -360,7 +360,7 @@
             ],
             "references": []
           },
-          "description": "显示加载遮罩和 loading 插槽内容。",
+          "description": "显示加载遮罩，暂停表格操作并关闭列筛选和每页条数菜单。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
@@ -815,7 +815,7 @@
             ],
             "references": []
           },
-          "description": "显示行展开控制并允许呈现 expanded-row 插槽。",
+          "description": "为每行显示展开按钮，通过按钮的 aria-expanded 读取详情状态，使用 expanded-row 插槽提供内容。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
@@ -1148,7 +1148,7 @@
             "literals": [],
             "references": []
           },
-          "description": "替换加载遮罩内容；仅在 loading 为真时渲染。",
+          "description": "自定义加载提示。遮罩内可以放置取消加载等操作。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTable.vue"
@@ -1684,7 +1684,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTableColumnFilter.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": true,
@@ -1708,7 +1708,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTableColumnFilter.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": true,
@@ -1732,10 +1732,37 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTableColumnFilter.vue",
-            "line": 23
+            "line": 24
           },
           "origin": "declared",
           "required": true,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adata_2Dtable_2FDataTableColumnFilter-props-loading",
+          "name": "loading",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "数据加载时关闭筛选面板并暂停按钮操作，保留已提交的筛选条件。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/data-table/DataTableColumnFilter.vue",
+            "line": 25
+          },
+          "origin": "declared",
+          "required": false,
           "nullable": false,
           "default": {
             "declaration": {

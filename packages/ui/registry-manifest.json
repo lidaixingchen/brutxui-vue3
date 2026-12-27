@@ -524,7 +524,8 @@
       "useDataTablePagination.ts",
       "useDataTableSelection.ts",
       "useDataTableSort.ts",
-      "useLocale.ts"
+      "useLocale.ts",
+      "useSelectionOpen.ts"
     ],
     "directives": [],
     "lib": [
@@ -535,6 +536,7 @@
       "element-direction.ts",
       "env.ts",
       "icon-size-variants.ts",
+      "interaction-isolation.ts",
       "pagination-focus.ts"
     ]
   },

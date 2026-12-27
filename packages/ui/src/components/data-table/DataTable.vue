@@ -6,6 +6,8 @@ import { useDataTableColumnLayout } from './useDataTableColumnLayout'
 import { useElementRtl } from '@/lib/element-direction'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { usePaginationFocus } from '@/lib/pagination-focus'
+import { isolateLocalInteraction } from '@/lib/interaction-isolation'
+import { useSelectionOpen } from '@/composables/useSelectionOpen'
 import { useLocale } from '@/composables/useLocale'
 import { getCellValue } from '@/lib/data-table-utils'
 import { useDataTablePipeline } from './useDataTablePipeline'
@@ -29,13 +31,13 @@ import {
 import type { DataTableColumn, DataTableProps, DataTableFilterState } from '@/types/data-table'
 import Input from '../input/Input.vue'
 import Button from '../button/Button.vue'
+import Spinner from '../spinner/Spinner.vue'
 import Checkbox from '../checkbox/Checkbox.vue'
 import { SelectRoot, SelectValue } from 'reka-ui'
 import SelectTrigger from '../select/SelectTrigger.vue'
 import SelectContent from '../select/SelectContent.vue'
 import SelectItem from '../select/SelectItem.vue'
 import {
-    Loader2,
     ArrowUpDown,
     ArrowUp,
     ArrowDown,
@@ -96,6 +98,12 @@ const emit = defineEmits<{
     'row-click': [row: T]
     export: [format: 'csv' | 'json', selectedRows?: T[]]
 }>()
+
+const { open: pageSizeOpen } = useSelectionOpen({ disabled: () => props.loading })
+const loadingMask = ref<HTMLElement | null>(null)
+watch([rootRef, loadingMask], ([root, mask], _, onCleanup) => {
+    if (root && mask) onCleanup(isolateLocalInteraction(root, mask, { interactiveMask: Boolean(slots.loading) }))
+}, { flush: 'post' })
 
 const localExpandedRowKeys = shallowRef<Set<string | number>>(new Set())
 const expandedRowKeys = computed(() => props.expandRowKeys
@@ -581,6 +589,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
             :aria-rowcount="virtualRows?.count"
             :aria-colcount="virtualRows ? visibleColumnCount : undefined"
             :aria-multiselectable="selectable || undefined"
+            :aria-busy="loading || undefined"
             @keydown="moveGridFocus"
             @focusin="revealFocusedGridControl"
             @focusout="clearGridPosition"
@@ -611,6 +620,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                 <Checkbox
                                     :checked="selection.isIndeterminate.value ? 'indeterminate' : selection.isAllSelected.value"
                                     :aria-label="selectAllLabel"
+                                    :disabled="displayData.length === 0"
                                     size="sm"
                                     class="cursor-pointer"
                                     @update:checked="handleToggleAll"
@@ -637,6 +647,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                     <!-- Column Filter UI -->
                                     <DataTableColumnFilter
                                         v-if="props.filterable && column.filterType"
+                                        :loading="loading"
                                         :filter-state="columnFilterState"
                                         :column="column"
                                         :header-label="getHeaderLabel(column)"
@@ -684,7 +695,6 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                     :aria-rowindex="getVirtualRowIndex(rowIndex)"
                                     :tabindex="rowClickable ? 0 : undefined"
                                     :aria-selected="selectable ? selection.selectedRows.value.has(selection.getRowKey(displayData[rowIndex])) : undefined"
-                                    :aria-expanded="expandable ? isRowExpanded(displayData[rowIndex]) : undefined"
                                     @click="handleRowClick(displayData[rowIndex], $event)"
                                     @keydown.enter="handleRowClick(displayData[rowIndex], $event)"
                                 >
@@ -777,7 +787,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                     <div v-else :class="emptyClasses" role="rowgroup">
                         <div role="row" :aria-rowindex="getVirtualRowIndex(0)">
                             <div role="gridcell" v-bind="gridCellAttrs()" :aria-colspan="visibleColumnCount" class="w-full text-center py-8">
-                                <slot name="empty">
+                                <slot v-if="!loading" name="empty">
                                     <span class="inline-flex items-center justify-center border-3 border-brutal shadow-brutal p-3 bg-brutal-bg">
                                         <Inbox class="w-6 h-6" />
                                     </span>
@@ -809,6 +819,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                         <Checkbox
                                             :checked="selection.isIndeterminate.value ? 'indeterminate' : selection.isAllSelected.value"
                                             :aria-label="selectAllLabel"
+                                            :disabled="displayData.length === 0"
                                             size="sm"
                                             class="cursor-pointer"
                                             @update:checked="handleToggleAll"
@@ -835,6 +846,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                             <span>{{ getHeaderLabel(column) }}</span>
                                             <DataTableColumnFilter
                                                 v-if="props.filterable && column.filterType"
+                                                :loading="loading"
                                                 :filter-state="columnFilterState"
                                                 :column="column"
                                                 :header-label="getHeaderLabel(column)"
@@ -872,6 +884,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                             <Checkbox
                                 :checked="selection.isIndeterminate.value ? 'indeterminate' : selection.isAllSelected.value"
                                 :aria-label="selectAllLabel"
+                                :disabled="displayData.length === 0"
                                 size="sm"
                                 class="cursor-pointer"
                                 @update:checked="handleToggleAll"
@@ -903,6 +916,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                 <!-- Column Filter UI (Native Table) -->
                                 <DataTableColumnFilter
                                     v-if="props.filterable && column.filterType"
+                                    :loading="loading"
                                     :filter-state="columnFilterState"
                                     :column="column"
                                     :header-label="getHeaderLabel(column)"
@@ -933,7 +947,6 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                 :data-table-row-key="getFocusRowKey(row)"
                                 :tabindex="rowClickable ? 0 : undefined"
                                 :aria-selected="selectable ? selection.selectedRows.value.has(selection.getRowKey(row)) : undefined"
-                                :aria-expanded="expandable ? isRowExpanded(row) : undefined"
                                 @click="handleRowClick(row, $event)"
                                 @keydown.enter="handleRowClick(row, $event)"
                             >
@@ -1034,7 +1047,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                 role="gridcell"
                                 v-bind="gridCellAttrs()"
                             >
-                                <slot name="empty">
+                                <slot v-if="!loading" name="empty">
                                     <span class="inline-flex items-center justify-center border-3 border-brutal shadow-brutal p-3">
                                         <Inbox class="w-6 h-6" />
                                     </span>
@@ -1058,6 +1071,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                     {{ t('dataTable.pageInfo', { current: pagination.currentPage.value, total: pagination.totalPages.value }) }}
                 </span>
                 <SelectRoot
+                    v-model:open="pageSizeOpen"
                     :model-value="String(pagination.currentPageSize.value)"
                     @update:model-value="handleSetPageSize(Number($event))"
                 >
@@ -1121,13 +1135,17 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
             </div>
         </nav>
 
-        <!-- Loading Overlay -->
-        <div v-if="loading" :class="loadingClasses">
-            <slot name="loading">
-                <span class="inline-flex items-center justify-center border-3 border-brutal bg-brutal-bg p-2 shadow-brutal">
-                    <Loader2 class="w-8 h-8 animate-spin text-brutal-fg motion-reduce:animate-none" />
-                </span>
-            </slot>
+        <!-- 外层按视口高度居中，内层在较矮的滚动容器中跟随可见区域。 -->
+        <div v-if="loading" ref="loadingMask" :class="loadingClasses">
+            <div class="sticky inset-y-0 flex h-full max-h-dvh min-w-0 max-w-full items-center justify-center">
+                <div class="sticky inset-y-0 flex min-w-0 max-w-full items-center justify-center p-2 wrap-anywhere">
+                    <slot name="loading">
+                        <div class="inline-flex items-center justify-center border-3 border-brutal bg-brutal-bg p-2 shadow-brutal">
+                            <Spinner />
+                        </div>
+                    </slot>
+                </div>
+            </div>
         </div>
 
         <!-- Selection Info -->

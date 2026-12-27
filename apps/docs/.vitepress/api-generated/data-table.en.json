@@ -360,7 +360,7 @@
             ],
             "references": []
           },
-          "description": "Displays the loading overlay and the loading slot content.",
+          "description": "Shows the loading overlay, pauses table interaction, and closes the column filters and page size menu.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
@@ -815,7 +815,7 @@
             ],
             "references": []
           },
-          "description": "Shows row expansion controls and allows the expanded-row slot to render.",
+          "description": "Shows a disclosure button for each row. Read aria-expanded on the button and provide details in the expanded-row slot.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
@@ -1148,7 +1148,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Replaces the loading overlay content; rendered only when loading is true.",
+          "description": "Replaces the loading indicator and can include actions such as canceling a request.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTable.vue"
@@ -1684,7 +1684,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTableColumnFilter.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": true,
@@ -1708,7 +1708,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTableColumnFilter.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": true,
@@ -1732,10 +1732,37 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTableColumnFilter.vue",
-            "line": 23
+            "line": 24
           },
           "origin": "declared",
           "required": true,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adata_2Dtable_2FDataTableColumnFilter-props-loading",
+          "name": "loading",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Closes the filter panel and disables its trigger while data loads, preserving applied filters.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/data-table/DataTableColumnFilter.vue",
+            "line": 25
+          },
+          "origin": "declared",
+          "required": false,
           "nullable": false,
           "default": {
             "declaration": {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, useId, type DeepReadonly } from 'vue'
 import { useLocale } from '@/composables/useLocale'
+import { useSelectionOpen } from '@/composables/useSelectionOpen'
 import { formatDate } from '@/lib/date'
 import { isSameDataTableFilterOption } from '@/lib/data-table-utils'
 import type { DataTableColumn, DataTableFilterState, DataTableFilterValue } from '@/types/data-table'
@@ -21,6 +22,7 @@ const props = defineProps<{
     column: DataTableColumn<any>
     filterState: DeepReadonly<DataTableFilterState>
     headerLabel: string
+    loading?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -28,6 +30,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useLocale()
+const { open } = useSelectionOpen({ disabled: () => props.loading })
 const titleId = useId()
 const filterTitle = computed(() => t('dataTable.filterTitle', { label: props.headerLabel }))
 
@@ -143,7 +146,7 @@ function resetColumnFilter() {
 </script>
 
 <template>
-    <Popover>
+    <Popover v-model:open="open">
         <PopoverTrigger as-child>
             <!-- 紧凑控件保留细指示 ring-1，与 lib/utils FOCUS_RING_CLASSES 语义一致但不并入常量 -->
             <Button
@@ -151,6 +154,7 @@ function resetColumnFilter() {
                 size="icon"
                 class="h-6 w-6 p-0 border-3 shadow-none focus-visible:ring-1 focus-visible:ring-brutal-ring focus-visible:ring-offset-2 focus-visible:ring-offset-brutal-bg focus-visible:outline-hidden"
                 :aria-label="filterTitle"
+                :disabled="loading"
                 @click.stop
             >
                 <Filter class="h-3 w-3" />
