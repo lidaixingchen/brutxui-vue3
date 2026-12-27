@@ -136,3 +136,30 @@ it.each(['text', 'picture', 'picture-card'] as const)('retains focus through con
         wrapper.unmount()
     }
 })
+
+it('删除文件时跳过被隐藏的文件，剩余操作均不可见时回到上传入口', async () => {
+    const files = ref(['甲.png', '乙.png', '丙.png'].map(createFile))
+    const wrapper = mount({
+        setup: () => () => h(Upload, {
+            fileList: files.value,
+            'onUpdate:fileList': (items: UploadFile[]) => { files.value = items },
+        }, {
+            trigger: () => h(UploadTrigger, { 'aria-label': '选择文件' }),
+            'file-list': (slot: { files: UploadFile[]; remove: (file: UploadFile) => void }) => h(UploadFileList, {
+                files: slot.files,
+                onRemove: slot.remove,
+            }),
+        }),
+    })
+    try {
+        const hidden = wrapper.element.querySelector<HTMLElement>('[data-upload-file-id="乙.png"]')!
+        hidden.hidden = true
+        page.getByRole('button', { name: '删除文件 甲.png' }).element().focus()
+        await userEvent.keyboard('[Enter]')
+        await expect.element(page.getByRole('button', { name: '删除文件 丙.png' })).toHaveFocus()
+        await userEvent.keyboard('[Enter]')
+        await expect.element(page.getByRole('button', { name: '选择文件' })).toHaveFocus()
+    } finally {
+        wrapper.unmount()
+    }
+})

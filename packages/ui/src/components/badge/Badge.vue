@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useId } from 'vue'
+import { computed, onBeforeUnmount, onBeforeUpdate, ref, useId } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { X } from '@lucide/vue'
 import { cn } from '@/lib/utils'
+import { restoreRemovalFocus } from '@/lib/removal-focus'
 import { badgeVariants } from './badge-variants'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
@@ -41,7 +42,7 @@ const { t } = useLocale()
 const labelId = useId()
 const closeActionId = `${labelId}-close`
 const badgeRef = ref<HTMLSpanElement | null>(null)
-let activatedClose: HTMLButtonElement | undefined
+const CLOSE_SELECTOR = '[data-badge-close]'
 
 const classes = computed(() =>
     cn(badgeVariants({ variant: props.variant, size: props.size }), props.class)
@@ -59,32 +60,33 @@ const showDot = computed(() => props.dot || props.pulse)
 
 function handleCloseClick(event: MouseEvent) {
     event.stopPropagation()
-    activatedClose = event.currentTarget as HTMLButtonElement
     emit('close')
 }
 
-onBeforeUnmount(() => {
+function moveCloseFocus() {
     const badge = badgeRef.value
-    const button = activatedClose
-    if (!badge) return
-    const owner = badge.ownerDocument
-    const wasFocused = owner.activeElement === button
-    badge.inert = true
-    if (!button || !wasFocused) return
+    const parent = badge?.parentElement
+    if (!badge || !parent || badge.ownerDocument.activeElement?.id !== closeActionId) return
 
-    const group = button.parentElement?.parentElement
-    const candidates = Array.from(group?.querySelectorAll<HTMLElement>(
-        ':scope > span > [data-badge-close], :scope > button:not(:disabled), :scope > [role="button"][tabindex="0"]'
-    ) ?? [])
-    const index = candidates.indexOf(button)
-    if (index < 0) return
-    const adjacent = [...candidates.slice(index + 1), ...candidates.slice(0, index).reverse()]
-    nextTick(() => {
-        if (owner.activeElement !== owner.body && owner.activeElement !== button) return
-        const available = adjacent.filter(candidate => candidate.isConnected && !candidate.closest('[inert]'))
-        const target = available.find(candidate => candidate.hasAttribute('data-badge-close')) ?? available[0]
-        target?.focus()
+    // 列表项或独立包裹层内的徽标与同级条目共享删除顺序。
+    const list = parent.parentElement
+    const wrapped = (parent.matches('li, [role="listitem"]') && parent.childElementCount === 1)
+        || (parent.childElementCount === 1 && list && Array.from(list.children).some(sibling =>
+            sibling !== parent && sibling.querySelector(`:scope > :only-child > ${CLOSE_SELECTOR}`)))
+    const group = wrapped && list ? list : parent
+    restoreRemovalFocus({
+        item: badge,
+        group,
+        selector: CLOSE_SELECTOR,
+        fallback: stops => stops.find(stop => stop.parentElement === group)?.focus(),
     })
+}
+
+onBeforeUpdate(moveCloseFocus)
+
+onBeforeUnmount(() => {
+    moveCloseFocus()
+    if (badgeRef.value) badgeRef.value.inert = true
 })
 
 const closeIconClasses = computed(() =>

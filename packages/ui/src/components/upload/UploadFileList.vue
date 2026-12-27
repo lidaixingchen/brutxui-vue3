@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { cn } from '@/lib/utils'
+import { restoreRemovalFocus } from '@/lib/removal-focus'
 import type { UploadFile } from './upload-types'
 import UploadFileItem from './UploadFileItem.vue'
 import { uploadTriggerFocusKey } from './upload-focus'
@@ -26,25 +27,17 @@ const emit = defineEmits<{
 const listRef = ref<HTMLDivElement | null>(null)
 const focusUploadTrigger = inject(uploadTriggerFocusKey, undefined)
 
-watch(() => props.files.map(file => file.id), async (ids, previousIds) => {
-    const list = listRef.value
-    if (!list) return
-    const owner = list.ownerDocument
-    const focused = owner.activeElement
-    const id = focused?.closest('[data-upload-file-id]')?.getAttribute('data-upload-file-id')
-    if (id == null || !list.contains(focused) || ids.includes(id)) return
-
-    const index = previousIds.indexOf(id)
-    const adjacent = [...previousIds.slice(index + 1), ...previousIds.slice(0, index).reverse()]
-    await nextTick()
-    if (owner.activeElement !== owner.body) return
-
-    const controls = Array.from(listRef.value?.querySelectorAll<HTMLButtonElement>('[data-upload-file-remove]') ?? [])
-    const byId = new Map(controls.map(control => [control.dataset.uploadFileRemove, control]))
-    const nextId = adjacent.find(candidate => byId.has(candidate))
-    const target = byId.get(nextId) ?? controls[0]
-    if (target) target.focus()
-    else focusUploadTrigger?.()
+watch(() => props.files.map(file => file.id), (ids) => {
+    const group = listRef.value
+    const item = group?.ownerDocument.activeElement?.closest<HTMLElement>('[data-upload-file-id]')
+    const id = item?.dataset.uploadFileId
+    if (!group || !item || !group.contains(item) || id == null || ids.includes(id)) return
+    restoreRemovalFocus({
+        group,
+        item,
+        selector: '[data-upload-file-remove]',
+        fallback: focusUploadTrigger,
+    })
 })
 
 const containerClasses = computed(() =>

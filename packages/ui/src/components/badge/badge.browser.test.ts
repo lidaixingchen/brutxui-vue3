@@ -75,3 +75,75 @@ it.each([false, true])('names each action and moves focus after consecutive dele
         wrapper.unmount()
     }
 })
+
+it('移除徽标时跳过隐藏项，最后一个操作移除后聚焦恢复入口', async () => {
+    const labels = ref(['草稿', '待审', '已发'])
+    const hidden = '待审'
+    const wrapper = mount({
+        setup: () => () => h('section', [
+            ...labels.value.map(label => h(Badge, {
+                key: label,
+                style: label === hidden ? { display: 'none' } : undefined,
+                closable: true,
+                onClose: () => { labels.value = labels.value.filter(name => name !== label) },
+            }, () => label)),
+            h(Button, { disabled: true }, () => '撤销'),
+            h(Button, { disabled: labels.value.length > 1 }, () => '恢复'),
+        ]),
+    })
+    try {
+        const draft = page.getByRole('button', { name: '关闭 草稿' })
+        draft.element().focus()
+        await userEvent.keyboard('{Enter}')
+        await expect.element(page.getByRole('button', { name: '关闭 已发' })).toHaveFocus()
+        await userEvent.keyboard('[Space]')
+        await expect.element(page.getByRole('button', { name: '恢复' })).toHaveFocus()
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('列表外部更新和关闭入口切换后延续位置，尊重调用方指定的焦点', async () => {
+    const labels = ref(['甲', '乙', '丙'])
+    const editable = ref(true)
+    const wrapper = mount({
+        setup: () => () => h('div', [
+            h('ul', labels.value.map(name =>
+                h('li', { key: name }, h(Badge, { closable: editable.value || name !== '乙' }, () => name)))),
+            h(Button, { type: 'button' }, () => '编辑'),
+        ]),
+    })
+    try {
+        const edit = page.getByRole('button', { name: '编辑' })
+        page.getByRole('button', { name: '关闭 甲' }).element().focus()
+        labels.value = ['乙', '丙']
+        await expect.element(page.getByRole('button', { name: '关闭 乙' })).toHaveFocus()
+        editable.value = false
+        await expect.element(page.getByRole('button', { name: '关闭 丙' })).toHaveFocus()
+        labels.value = []
+        edit.element().focus()
+        await expect.element(edit).toHaveFocus()
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('更新徽标内容时保留键盘位置，隐藏后转到相邻徽标', async () => {
+    const visible = ref(true)
+    const label = ref('草稿')
+    const wrapper = mount({
+        setup: () => () => h('div', [
+            h(Badge, { closable: true, style: { display: visible.value ? '' : 'none' } }, () => label.value),
+            h(Badge, { closable: true }, () => '待审'),
+        ]),
+    })
+    try {
+        page.getByRole('button', { name: '关闭 草稿' }).element().focus()
+        label.value = '已编辑'
+        await expect.element(page.getByRole('button', { name: '关闭 已编辑' })).toHaveFocus()
+        visible.value = false
+        await expect.element(page.getByRole('button', { name: '关闭 待审' })).toHaveFocus()
+    } finally {
+        wrapper.unmount()
+    }
+})
