@@ -31,6 +31,7 @@ function mountBoard(resolveUpdate: (requested: KanbanColumn[]) => KanbanColumn[]
                     if (resolved) columns.value = resolved
                 },
                 onCardMove: cardMove,
+                onAddCard: vi.fn(),
             })
         },
     }))

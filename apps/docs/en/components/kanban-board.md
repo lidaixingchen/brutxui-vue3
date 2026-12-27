@@ -77,7 +77,7 @@ function handleColumnMove(columnId, fromIndex, toIndex) {
 
 ### Custom Add Card Entry
 
-Each column renders an `outline` style "Add card" button at the bottom by default, which triggers the `add-card` event on click. Use the `#add-{columnId}` slot to replace it with a custom entry.
+Listen for `@add-card` to show an add button in each column. Activating it sends the column ID. With `@add-card.once`, all default add buttons disappear after the first use. Supply `#add-{columnId}` to set a custom action for an individual column.
 
 ```vue
 <script setup>

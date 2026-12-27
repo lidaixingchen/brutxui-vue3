@@ -76,7 +76,7 @@ function handleColumnMove(columnId, fromIndex, toIndex) {
 
 ### 自定义添加卡片入口
 
-每列底部默认渲染一个 `outline` 风格的「添加卡片」按钮，点击触发 `add-card` 事件。通过 `#add-{columnId}` 插槽可替换为自定义入口。
+监听 `@add-card` 后，各列底部会显示添加按钮，激活时传出所在列的 ID。使用 `@add-card.once` 时，首次添加后各列的默认按钮会收起。可直接用 `#add-{columnId}` 插槽为指定列提供自定义入口。
 
 ```vue
 <script setup>

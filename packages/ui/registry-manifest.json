@@ -529,6 +529,7 @@
     ],
     "directives": [],
     "lib": [
+      "action-handler.ts",
       "data-table-utils.ts",
       "date.ts",
       "defaults.ts",
@@ -826,6 +827,7 @@
     ],
     "directives": [],
     "lib": [
+      "action-handler.ts",
       "brutal-interaction-variants.ts",
       "env.ts",
       "horizontal-visibility.ts",
@@ -973,6 +975,7 @@
     ],
     "directives": [],
     "lib": [
+      "action-handler.ts",
       "defaults.ts",
       "element-direction.ts",
       "icon-size-variants.ts",

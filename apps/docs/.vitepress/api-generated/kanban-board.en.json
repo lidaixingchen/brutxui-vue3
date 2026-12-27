@@ -29,7 +29,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/kanban/KanbanBoard.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": true,
@@ -53,7 +53,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/kanban/KanbanBoard.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -174,7 +174,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/kanban/KanbanBoard.vue",
-            "line": 429
+            "line": 428
           },
           "origin": "declared",
           "nullable": false,
@@ -193,7 +193,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/kanban/KanbanBoard.vue",
-            "line": 435
+            "line": 434
           },
           "origin": "declared",
           "nullable": false,
@@ -212,7 +212,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/kanban/KanbanBoard.vue",
-            "line": 438
+            "line": 437
           },
           "origin": "declared",
           "nullable": false,
@@ -237,7 +237,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/kanban/KanbanBoard.vue",
-            "line": 439
+            "line": 438
           },
           "origin": "declared",
           "nullable": false,
@@ -262,7 +262,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/kanban/KanbanBoard.vue",
-            "line": 440
+            "line": 439
           },
           "origin": "declared",
           "nullable": false,

@@ -5,6 +5,7 @@ import { getComputedStyle, getDocument } from '@/lib/env'
 import { revealHorizontalItem } from '@/lib/horizontal-visibility'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
+import { useActionHandler } from '@/lib/action-handler'
 import { useKanban } from '@/composables/useKanban'
 import { moveCard, moveCardInColumn, moveCardToAdjacentColumn } from '@/lib/kanban-operations'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
@@ -388,9 +389,7 @@ function onColumnDrop(e: DragEvent, toColumnId: string) {
     kanban.moveColumn(fromId, toColumnId)
 }
 
-function onAddCard(columnId: string) {
-    emit('add-card', columnId)
-}
+const addCardAction = useActionHandler('add-card', (columnId: string) => emit('add-card', columnId))
 
 const boardClass = computed(() => cn('flex min-w-0 gap-4 overflow-x-auto pr-[var(--brutal-shadow-offset-x,4px)] pb-4', props.class))
 
@@ -435,7 +434,7 @@ defineExpose({
     moveColumn: (fromId: string, toId: string) => {
         kanban.moveColumn(fromId, toId)
     },
-    addCard: (columnId: string) => emit('add-card', columnId),
+    addCard: (columnId: string) => { addCardAction.trigger(columnId) },
     getColumn: (columnId: string) => columns.value.find(c => c.id === columnId),
     getAllColumns: () => columns.value,
 })
@@ -526,14 +525,14 @@ defineExpose({
                 </div>
             </div>
 
-            <!-- Add Card Slot (with default + button fallback) -->
             <slot :name="`add-${col.id}`" :column-id="col.id">
                 <Button
+                    v-if="addCardAction.available.value"
                     variant="outline"
                     size="sm"
                     class="w-full"
                     :aria-label="[t('kanban.addCard'), col.title].filter(Boolean).join(' · ')"
-                    @click="onAddCard(col.id)"
+                    @click="addCardAction.trigger(col.id)"
                 >
                     <Plus :class="addIconClasses" />
                     {{ t('kanban.addCard') }}

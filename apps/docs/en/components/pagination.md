@@ -109,7 +109,7 @@ const currentPage = ref(1)
 
 ### Clickable Ellipsis
 
-Ellipses stand for hidden pages. Activating one emits `jump`. By default it focuses the `jumper` input and selects its text. A layout that omits the input requests the nearest hidden page on that side. A `jump` listener takes over the action, as in this example that goes to the middle page.
+Ellipses stand for hidden pages. Activating one emits `jump`. By default it focuses the `jumper` input and selects its text. A layout that omits the input requests the nearest hidden page on that side. A `jump` listener takes over the action, as in this example that goes to the middle page. With `@jump.once`, the listener handles the first activation. Later activations use the built-in jump.
 
 ```vue
 <script setup lang="ts">

@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T extends object = Record<string, unknown>">
-import { computed, getCurrentInstance, nextTick, onMounted, onUpdated, readonly, ref, shallowRef, watch, watchEffect, markRaw, useId, useSlots, type DeepReadonly, type HTMLAttributes } from 'vue'
+import { computed, nextTick, onMounted, onUpdated, readonly, ref, shallowRef, watch, watchEffect, markRaw, useId, useSlots, type DeepReadonly, type HTMLAttributes } from 'vue'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { DEFAULT_PAGE_SIZE, DEFAULT_PAGE_SIZE_OPTIONS, DATA_TABLE_ROW_HEIGHT_FALLBACK_PX } from '@/lib/defaults'
 import { useDataTableColumnLayout } from './useDataTableColumnLayout'
@@ -9,6 +9,7 @@ import { usePaginationFocus } from '@/lib/pagination-focus'
 import { isolateLocalInteraction } from '@/lib/interaction-isolation'
 import { useSelectionOpen } from '@/composables/useSelectionOpen'
 import { useLocale } from '@/composables/useLocale'
+import { useActionHandler } from '@/lib/action-handler'
 import { getCellValue } from '@/lib/data-table-utils'
 import { useDataTablePipeline } from './useDataTablePipeline'
 import { FIRST_BODY_ROW_INDEX, HEADER_ROW_INDEX, useDataTableGridFocus } from './useDataTableGridFocus'
@@ -55,7 +56,6 @@ import DataTableColumnFilter from './DataTableColumnFilter.vue'
 
 defineOptions({ inheritAttrs: false })
 
-const instance = getCurrentInstance()
 const slots = useSlots()
 const { t } = useLocale()
 const titleId = useId()
@@ -358,11 +358,9 @@ function handleSetPageSize(size: number) {
     emit('page-size-change', size)
 }
 
-const exportOnceHandled = ref(false)
-function canExportSelection() {
-    const handlers = instance?.vnode.props
-    return Boolean(handlers?.onExport || (handlers?.onExportOnce && !exportOnceHandled.value))
-}
+const exportSelection = useActionHandler('export', (format: 'csv' | 'json') => {
+    emit('export', format, selection.getSelectedRows())
+})
 
 async function clearSelectedRows(event: MouseEvent) {
     const button = event.currentTarget
@@ -378,12 +376,6 @@ async function clearSelectedRows(event: MouseEvent) {
     const next = grid.querySelector<HTMLElement>('[role="columnheader"] [role="checkbox"]:enabled')
         ?? grid.querySelector<HTMLElement>('[role="columnheader"]:not([inert] *)')
     next?.focus()
-}
-
-function exportData(format: 'csv' | 'json') {
-    const selectedData = selection.getSelectedRows()
-    emit('export', format, selectedData)
-    if (instance?.vnode.props?.onExportOnce) exportOnceHandled.value = true
 }
 
 const ROW_CONTROL_SELECTOR = [
@@ -1093,10 +1085,10 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                 </Button>
             </div>
             <Button
-                v-if="canExportSelection()"
+                v-if="exportSelection.available.value"
                 size="sm"
                 class="h-auto max-w-full whitespace-normal py-1.5 wrap-anywhere"
-                @click="exportData('csv')"
+                @click="exportSelection.trigger('csv')"
             >
                 {{ t('dataTable.exportCsv') }}
             </Button>

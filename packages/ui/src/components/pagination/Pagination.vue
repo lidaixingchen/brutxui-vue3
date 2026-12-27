@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, getCurrentInstance, ref, useId, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from '@lucide/vue'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
@@ -8,6 +8,7 @@ import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
 import { useElementRtl } from '@/lib/element-direction'
 import { usePaginationFocus } from '@/lib/pagination-focus'
 import { useLocale } from '@/composables/useLocale'
+import { useActionHandler } from '@/lib/action-handler'
 import { DEFAULT_PAGE_SIZE_OPTIONS, DEFAULT_PAGE_SIZE } from '@/lib/defaults'
 import Input from '../input/Input.vue'
 import { SelectRoot, SelectValue } from 'reka-ui'
@@ -92,7 +93,6 @@ const layoutComponents = computed(() => {
 })
 
 // 跳转输入值
-const instance = getCurrentInstance()
 const jumpInput = ref<InstanceType<typeof Input>>()
 const jumpValue = ref('')
 const jumpRangeId = useId()
@@ -273,10 +273,10 @@ function onPageSizeChange(size: number) {
     if (props.totalPages !== undefined) clampCurrentPage()
 }
 
+const jump = useActionHandler('jump', () => emit('jump'))
+
 function activateEllipsis(index: number) {
-    const bindings = instance?.vnode.props
-    emit('jump')
-    if (bindings?.onJump || bindings?.onJumpOnce) return
+    if (jump.trigger()) return
 
     if (jumpInput.value) {
         jumpInput.value.focus()

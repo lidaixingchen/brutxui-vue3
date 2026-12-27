@@ -103,6 +103,22 @@ it.each(['pager', 'pager,jumper'])('自定义跳页在 %s 布局中保留调用�
     expect(document.activeElement).toBe(dots.element())
 })
 
+it('一次性跳页处理完成后继续使用内置页码跳转', async () => {
+    const jump = vi.fn()
+    const change = vi.fn()
+    mounted = mount(Pagination, {
+        props: { modelValue: 1, totalPages: 20, layout: 'pager', onJumpOnce: jump, 'onUpdate:modelValue': change },
+    })
+
+    const dots = page.getByRole('button', { name: zhCN.pagination.jumpPages }).first()
+    await dots.click()
+    expect(jump).toHaveBeenCalledTimes(1)
+    expect(change).not.toHaveBeenCalled()
+    await dots.click()
+    expect(jump).toHaveBeenCalledTimes(1)
+    expect(change).toHaveBeenCalledExactlyOnceWith(6)
+})
+
 it.each([
     { current: 1, direction: 'next', expected: 6 },
     { current: 10, direction: 'previous', expected: 8 },

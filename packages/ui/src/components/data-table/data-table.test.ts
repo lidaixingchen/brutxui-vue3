@@ -317,6 +317,22 @@ describe('DataTable', () => {
 // === Visual / Behavior Tests ===
 
 describe('DataTable visual compliance', () => {
+    it('一次性导出完成后仅保留选择与清空操作', async () => {
+        const download = vi.fn()
+        const wrapper = mount(DataTable<TestRow>, {
+            props: { data: testData, columns: testColumns, rowKey: 'id', selectable: true },
+            attrs: { onExportOnce: download },
+            global: globalProvide,
+        })
+        await wrapper.findAll('[role="checkbox"]')[1].trigger('click')
+        const exportButton = () => wrapper.findAll('button').find(button => button.text().includes('Export CSV'))
+        await exportButton()!.trigger('click')
+        expect(download).toHaveBeenCalledExactlyOnceWith('csv', [testData[0]])
+        expect(exportButton()).toBeUndefined()
+        expect(wrapper.findAll('tbody tr')[0].attributes('aria-selected')).toBe('true')
+        expect(wrapper.find('[aria-label="Clear selection"]').exists()).toBe(true)
+    })
+
     it('按行序在偶数数据行显示条纹', () => {
         const wrapper = mountDataTable({ data: testData, columns: testColumns, rowKey: 'id' })
         const rows = wrapper.findAll('tbody tr')

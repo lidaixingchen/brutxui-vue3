@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { onTestFinished } from 'vitest'
+import { onTestFinished, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { en } from '@/locales/en'
 import { LOCALE_INJECTION_KEY } from '@/composables/useLocale'
@@ -107,15 +107,52 @@ describe('KanbanBoard', () => {
 
     // ========== Add Card Button & Slot ==========
 
-    it('renders default add-card button when slot not filled', () => {
+    it('仅在接入添加操作时提供默认按钮', () => {
         const wrapper = createWrapper()
+        expect(wrapper.text()).not.toContain('Add card')
+    })
+
+    it('只切换监听器时同步更新添加入口和实际处理函数', async () => {
+        const mode = ref<'once' | 'repeat' | 'hidden'>('once')
+        const once = vi.fn()
+        const repeat = vi.fn()
+        const wrapper = mount(defineComponent(() => () => h(KanbanBoard, {
+            modelValue: sampleColumns,
+            ...(mode.value === 'once' ? { onAddCardOnce: once } : { onAddCard: mode.value === 'repeat' ? repeat : undefined }),
+        })), localeProvide)
+        const button = '[aria-label="Add card · To Do"]'
+        await wrapper.get(button).trigger('click')
+        expect(once).toHaveBeenCalledExactlyOnceWith('todo')
+        expect(wrapper.find(button).exists()).toBe(false)
+        mode.value = 'repeat'
+        await nextTick()
+        await wrapper.get(button).trigger('click')
+        expect(repeat).toHaveBeenCalledExactlyOnceWith('todo')
+        mode.value = 'hidden'
+        await nextTick()
+        expect(wrapper.find(button).exists()).toBe(false)
+        mode.value = 'repeat'
+        await nextTick()
+        expect(wrapper.find(button).exists()).toBe(true)
+    })
+
+    it('一次性添加监听完成后收起各列的默认按钮', async () => {
+        const add = vi.fn()
+        const wrapper = createWrapper(sampleColumns, { onAddCardOnce: add })
+        await wrapper.get('[aria-label="Add card · Done"]').trigger('click')
+        expect(add).toHaveBeenCalledExactlyOnceWith('done')
+        expect(wrapper.text()).not.toContain('Add card')
+    })
+
+    it('renders default add-card button when slot not filled', () => {
+        const wrapper = createWrapper(sampleColumns, { onAddCard: vi.fn() })
         const buttons = wrapper.findAll('button')
         const addButtons = buttons.filter(btn => btn.text().includes('Add card'))
         expect(addButtons.length).toBe(2)
     })
 
     it('emits add-card with columnId when default + button clicked', async () => {
-        const wrapper = createWrapper()
+        const wrapper = createWrapper(sampleColumns, { onAddCard: vi.fn() })
         const buttons = wrapper.findAll('button')
         const firstAddBtn = buttons.find(btn => btn.text().includes('Add card'))
         await firstAddBtn!.trigger('click')
