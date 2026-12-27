@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/typewriter-text/TypewriterText.vue",
-            "line": 12
+            "line": 13
           },
           "origin": "declared",
           "required": true,
@@ -47,7 +47,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/typewriter-text/TypewriterText.vue",
-            "line": 14
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -79,7 +79,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/typewriter-text/TypewriterText.vue",
-            "line": 16
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -114,7 +114,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/typewriter-text/TypewriterText.vue",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -149,7 +149,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/typewriter-text/TypewriterText.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -188,7 +188,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/typewriter-text/TypewriterText.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -226,7 +226,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/typewriter-text/TypewriterText.vue",
-            "line": 24
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -258,7 +258,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/typewriter-text/TypewriterText.vue",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": false,

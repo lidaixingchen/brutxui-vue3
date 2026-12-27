@@ -16,6 +16,26 @@ afterEach(() => {
 })
 
 describe('TypewriterText', () => {
+    it('一次显示完整的复合表情、旗帜和带重音的字符', async () => {
+        const characters = ['👩🏽‍💻', '🇨🇳', 'e\u0301']
+        const speed = 120
+        vi.useFakeTimers()
+        try {
+            wrapper = mount(TypewriterText, {
+                ...localeProvide,
+                props: { text: characters.join(''), speed },
+            })
+            await wrapper.vm.$nextTick()
+            for (const index of characters.keys()) {
+                expect(wrapper.text()).toBe(characters.slice(0, index + 1).join(''))
+                await vi.advanceTimersByTimeAsync(speed)
+            }
+            expect(wrapper.emitted('complete')).toHaveLength(1)
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
     it('renders with text prop', () => {
         wrapper = mount(TypewriterText, {
             ...localeProvide,

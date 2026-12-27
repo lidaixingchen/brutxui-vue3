@@ -268,7 +268,18 @@ describe('ChatBubble variant and color combination', () => {
     })
 })
 
-describe('ChatBubble initials (Unicode code points)', () => {
+describe('聊天头像缩写', () => {
+    it.each([
+        ['👩🏽‍💻🚀工作室', '👩🏽‍💻🚀'],
+        ['🇨🇳🇯🇵', '🇨🇳🇯🇵'],
+        ['e\u0301mile Dupré', 'E\u0301D'],
+        ['👨‍👩‍👧‍👧 Li', '👨‍👩‍👧‍👧L'],
+        ['  林 青  ', '林青'],
+    ])('保留完整的姓名字符（%s）', (name, initials) => {
+        const wrapper = mount(ChatBubble, { props: { message: { id: 'sender', content: '你好', name } } })
+        expect(wrapper.get('[title]').text()).toBe(initials)
+    })
+
     it('keeps emoji intact when truncating a single-word name', () => {
         const wrapper = mount(ChatBubble, {
             props: {
@@ -278,7 +289,7 @@ describe('ChatBubble initials (Unicode code points)', () => {
         expect(wrapper.find('[title="😀😀"]').text()).toBe('😀😀')
     })
 
-    it('takes the first code point of each word for multi-word names', () => {
+    it('takes complete initials from multiple words', () => {
         const wrapper = mount(ChatBubble, {
             props: {
                 message: { id: 'e2', content: 'Hi', name: '😀 Bob' },

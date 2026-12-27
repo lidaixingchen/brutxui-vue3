@@ -2,6 +2,7 @@
 import { ref, shallowRef, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
+import { splitGraphemes } from '@/lib/graphemes'
 import { useReducedMotion } from '@/composables/useReducedMotion'
 import { typewriterTextVariants } from './typewriter-text-variants'
 
@@ -49,7 +50,7 @@ const isTyping = ref(false)
 const typeTimer = shallowRef<ReturnType<typeof setTimeout> | null>(null)
 const startTimer = shallowRef<ReturnType<typeof setTimeout> | null>(null)
 
-const chars = computed(() => Array.from(props.text || ''))
+const chars = computed(() => splitGraphemes(props.text || ''))
 
 function clearAllTimers() {
     if (typeTimer.value) {

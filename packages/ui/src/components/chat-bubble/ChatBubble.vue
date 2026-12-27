@@ -3,6 +3,7 @@ import { computed, ref, watch, type Component } from 'vue';
 import { type VariantProps } from 'class-variance-authority';
 import { Check, CheckCheck, AlertCircle, Loader2 } from '@lucide/vue';
 import { cn } from '@/lib/utils';
+import { splitGraphemes } from '@/lib/graphemes';
 import { useLocale } from '@/composables/useLocale';
 import { chatBubbleVariants, chatAvatarVariants } from './chat-bubble-variants';
 import type { ChatMessage, MessageStatus } from './types';
@@ -61,17 +62,14 @@ const contentWrapperClass = computed(() =>
     cn('flex min-w-0 flex-1 flex-col gap-1', isSent.value ? 'items-end' : 'items-start')
 );
 
-// 按 Unicode 码点截取（Array.from），避免 emoji 等非 BMP 字符被 UTF-16 代理对从中间切断产生乱码
-const toInitials = (input: string): string => Array.from(input).slice(0, 2).join('').toUpperCase();
-
+const INITIALS_LENGTH = 2;
 const initials = computed(() => {
-    const name = props.message.name?.trim();
+    const name = props.message.name?.trim().toUpperCase();
     if (!name) return '?';
-    const words = name.split(/\s+/).filter(Boolean);
-    if (words.length === 1) {
-        return toInitials(words[0]);
-    }
-    return toInitials(words.map(w => Array.from(w)[0] ?? '').join(''));
+    const words = name.split(/\s+/, INITIALS_LENGTH);
+    return words.length > 1
+        ? words.map(word => splitGraphemes(word)[0]).join('')
+        : splitGraphemes(name).slice(0, INITIALS_LENGTH).join('');
 });
 
 const formattedTimestamp = computed(() => {

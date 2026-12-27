@@ -1,3 +1,5 @@
+import { splitGraphemes } from '@/lib/graphemes'
+
 export type ChartType = 'line' | 'bar' | 'pie'
 
 export interface ChartDataItem {
@@ -110,7 +112,6 @@ const PLOT_EDGE_GUTTER_PX: number = 4
 const POINTER_COORDINATE_TOLERANCE_PX: number = 1
 const LABEL_ELLIPSIS: string = '…'
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
-const graphemeSegmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : undefined
 
 export function createChartPercentageFormatter(locale: string): (percentage: number) => { text: string; units: number } {
     const formatter = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: PERCENTAGE_DECIMAL_PLACES, useGrouping: false })
@@ -207,9 +208,7 @@ function fitLabel(text: string, maxWidth: number, measure: MeasureChartText): { 
     if (width <= maxWidth) return { text, width }
     const ellipsisWidth: number = measure(LABEL_ELLIPSIS)
     if (ellipsisWidth > maxWidth) return { text: '', width: 0 }
-    const graphemes: string[] = graphemeSegmenter
-        ? Array.from(graphemeSegmenter.segment(text), ({ segment }): string => segment)
-        : Array.from(text)
+    const graphemes = splitGraphemes(text)
     let left: number = 1
     let right: number = graphemes.length - 1
     let fitted = { text: LABEL_ELLIPSIS, width: ellipsisWidth }
