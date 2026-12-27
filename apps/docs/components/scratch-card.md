@@ -5,9 +5,9 @@ description: Canvas 覆盖层驱动的刮刮卡组件，支持自定义覆盖层
 
 # ScratchCard 刮刮卡
 
-新粗野主义风格的刮刮卡组件，使用 HTML5 Canvas 覆盖在底稿内容上方，绘制斑驳条纹层。用户用鼠标/手指擦除一定面积后，Canvas 淡出并销毁，完全露出插槽中的 Vue 内容。
+用手指或鼠标刮开涂层，达到设定比例后自动揭晓。也可以用键盘或按钮直接查看结果。
 
-用 `v-show` 隐藏同一个刮刮卡实例再显示时，用户可以从原进度继续刮。容器尺寸变化时，已刮开的区域随覆盖层缩放。
+调整容器尺寸、通过 `v-show` 隐藏再显示，或更换涂层颜色时，已经刮开的区域会保留。
 
 ## 预览
 
@@ -22,14 +22,14 @@ description: Canvas 覆盖层驱动的刮刮卡组件，支持自定义覆盖层
 ## 用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ScratchCard } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <ScratchCard class="w-full max-w-sm h-48">
-        <div class="flex items-center justify-center h-full bg-brutal-accent">
-            <p class="text-2xl font-black">🎉 恭喜中奖！</p>
+    <ScratchCard :percentage="35" class="w-full max-w-sm shadow-brutal">
+        <div class="grid min-h-40 place-items-center bg-brutal-accent p-4 text-center font-black text-brutal-accent-foreground">
+            海报兑换券
         </div>
     </ScratchCard>
 </template>
@@ -37,27 +37,41 @@ import { ScratchCard } from 'brutx-ui-vue'
 
 ### 自定义覆盖层
 
-默认绘制 Neobrutalist 双色条纹图案（`--brutal-primary` + `--brutal-secondary`）。可通过 `overlayColor` prop 设置纯色覆盖层：
+默认涂层使用主题双色斜纹。通过 `overlay-color` 指定纯色，`brush-radius` 控制笔刷半径，单位为像素。
 
 ```vue
-<ScratchCard overlay-color="#FFE66D">
-    <p>底稿内容</p>
-</ScratchCard>
+<script setup lang="ts">
+import { ScratchCard } from 'brutx-ui-vue'
+</script>
+
+<template>
+    <ScratchCard overlay-color="royalblue" :brush-radius="28" class="max-w-sm">
+        <p class="grid min-h-40 place-items-center p-4 text-center font-black">任选一张 A3 海报</p>
+    </ScratchCard>
+</template>
 ```
 
 ## 程序化控制
 
-```vue
-<script setup>
-import { ref } from 'vue'
-import { ScratchCard } from 'brutx-ui-vue'
+`revealAll()` 直接揭晓。`reset()` 恢复完整涂层并取消待触发的 `completed` 事件。只读的 `isRevealed` 可以用来切换按钮文字。
 
-const scratchCardRef = ref()
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, ScratchCard } from 'brutx-ui-vue'
+
+const card = ref<InstanceType<typeof ScratchCard>>()
 </script>
 
 <template>
-    <ScratchCard ref="scratchCardRef" />
-    <button @click="scratchCardRef?.revealAll()">全部揭开</button>
+    <div class="grid min-w-0 max-w-sm grid-cols-1 gap-4">
+        <ScratchCard ref="card">
+            <p class="grid min-h-40 place-items-center p-4 text-center font-black">市集礼券</p>
+        </ScratchCard>
+        <Button class="justify-self-start" @click="card?.isRevealed ? card.reset() : card?.revealAll()">
+            {{ card?.isRevealed ? '再刮一次' : '直接揭晓' }}
+        </Button>
+    </div>
 </template>
 ```
 
@@ -71,7 +85,6 @@ const scratchCardRef = ref()
 
 ## 可访问性
 
-- 按 `Tab` 到达刮刮卡后，可用 `Enter` 或空格键揭晓。遮罩下的内容在揭晓前保持隐藏，其中的控件会跳过键盘焦点。揭晓后，状态区给出提示，用户可阅读结果并操作其中的控件。
-- **ARIA 属性**：组件设置了 `role="region"`，`aria-label` 默认使用本地化文本 `scratchCard.ariaLabel`（默认为"刮刮卡"）
-- **动效降级**：当用户偏好 `prefers-reduced-motion: reduce` 时，淡出动画被跳过，Canvas 立即移除
-- **交互提示**：Canvas 覆盖层使用 `cursor-crosshair` 光标提示可交互
+- 按 `Tab` 聚焦卡片后，用 `Enter` 或空格键揭晓。给触摸用户提供一个直接揭晓按钮，便于跳过拖动。
+- 涂层下的内容在揭晓前保持隐藏。揭晓后状态区给出提示，`Tab` 可直接进入结果中的控件。重置时，卡片会接回仍在结果区内的焦点。
+- 可用 `aria-describedby` 添加规则说明，组件会一并保留键盘提示。系统偏好减少动态效果时跳过淡出。

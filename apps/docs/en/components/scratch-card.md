@@ -6,9 +6,9 @@ translated: true
 
 # ScratchCard
 
-Neobrutalist-style scratch card component that uses HTML5 Canvas overlay on top of the content, drawing a mottled stripe layer. After the user erases a certain area with mouse/finger, the Canvas fades out and is destroyed, fully revealing the Vue content in the slot.
+Drag a finger or mouse across the coating. The result appears once you reach the target, or you can reveal it with a key or button.
 
-Use `v-show` to hide and show the same scratch card while preserving progress. Scratched areas scale with the overlay when the container resizes.
+Scratched areas survive resizing, hiding and showing the card with `v-show`, and changes to the coating color.
 
 ## Demo
 
@@ -23,14 +23,14 @@ Use `v-show` to hide and show the same scratch card while preserving progress. S
 ## Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ScratchCard } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <ScratchCard class="w-full max-w-sm h-48">
-        <div class="flex items-center justify-center h-full bg-brutal-accent">
-            <p class="text-2xl font-black">🎉 Congratulations!</p>
+    <ScratchCard :percentage="35" class="w-full max-w-sm shadow-brutal">
+        <div class="grid min-h-40 place-items-center bg-brutal-accent p-4 text-center font-black text-brutal-accent-foreground">
+            Free poster
         </div>
     </ScratchCard>
 </template>
@@ -38,27 +38,41 @@ import { ScratchCard } from 'brutx-ui-vue'
 
 ### Custom Overlay
 
-By default, a Neobrutalist two-color stripe pattern is drawn (`--brutal-primary` + `--brutal-secondary`). You can set a solid color overlay via the `overlayColor` prop:
+The default coating uses two theme colors in diagonal stripes. Set `overlay-color` for a solid coating and `brush-radius` for the brush radius in pixels.
 
 ```vue
-<ScratchCard overlay-color="#FFE66D">
-    <p>Content underneath</p>
-</ScratchCard>
+<script setup lang="ts">
+import { ScratchCard } from 'brutx-ui-vue'
+</script>
+
+<template>
+    <ScratchCard overlay-color="royalblue" :brush-radius="28" class="max-w-sm">
+        <p class="grid min-h-40 place-items-center p-4 text-center font-black">Pick any A3 print</p>
+    </ScratchCard>
+</template>
 ```
 
 ## Programmatic Control
 
-```vue
-<script setup>
-import { ref } from 'vue'
-import { ScratchCard } from 'brutx-ui-vue'
+Call `revealAll()` to reveal the result. `reset()` restores the coating and cancels any pending `completed` event. Use the read-only `isRevealed` state to change the button label.
 
-const scratchCardRef = ref()
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, ScratchCard } from 'brutx-ui-vue'
+
+const card = ref<InstanceType<typeof ScratchCard>>()
 </script>
 
 <template>
-    <ScratchCard ref="scratchCardRef" />
-    <button @click="scratchCardRef?.revealAll()">Reveal All</button>
+    <div class="grid min-w-0 max-w-sm grid-cols-1 gap-4">
+        <ScratchCard ref="card">
+            <p class="grid min-h-40 place-items-center p-4 text-center font-black">Market voucher</p>
+        </ScratchCard>
+        <Button class="justify-self-start" @click="card?.isRevealed ? card.reset() : card?.revealAll()">
+            {{ card?.isRevealed ? 'Try again' : 'Reveal prize' }}
+        </Button>
+    </div>
 </template>
 ```
 
@@ -70,7 +84,6 @@ const scratchCardRef = ref()
 
 ## Accessibility
 
-- Focus the card with `Tab` and press `Enter` or `Space` to reveal it. The covered content stays hidden from assistive technology and its controls stay out of the tab order. Once revealed, a status message announces that the result is ready to read and use.
-- **ARIA attributes**: The component sets `role="region"`, and `aria-label` defaults to the localized text `scratchCard.ariaLabel` (default: "Scratch Card")
-- **Motion reduction**: When the user prefers `prefers-reduced-motion: reduce`, the fade-out animation is skipped and the Canvas is removed immediately
-- **Interaction hint**: The Canvas overlay uses `cursor-crosshair` cursor to indicate interactivity
+- Focus the card with `Tab` and press `Enter` or `Space`. Offer a reveal button so touch users can skip dragging.
+- Covered content stays hidden from assistive technology. A status message announces the reveal and `Tab` moves to controls in the result. Reset returns focus from the result to the card.
+- Add instructions with `aria-describedby` alongside the built-in keyboard hint. Reduced motion skips the fade.
