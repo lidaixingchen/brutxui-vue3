@@ -206,6 +206,31 @@ test('文档预览中的日期范围按可用空间收放日历图标', async t 
     await calendar.waitFor({ state: 'visible' })
 })
 
+test('表格预览在窄栏合并状态，宽栏恢复独立列', async t => {
+    const browser = await launchSiteBrowser()
+    t.after(() => browser.close())
+    const phone = { width: 320, height: 800 }
+    const desktop = { width: 1280, height: 800 }
+    const page = await createSitePage(browser, phone)
+    for (const [locale, status] of [['', '待处理'], ['en/', 'Pending']]) {
+        await page.setViewportSize(phone)
+        await page.goto(url(component(locale, 'table')).href)
+        const table = page.locator('[data-brutx-preview] table').first()
+        await table.waitFor()
+        await page.evaluate(() => document.documentElement.style.setProperty('font-size', '150%', 'important'))
+        const row = table.getByRole('row').filter({ hasText: 'INV002' })
+        assert.equal(await table.getByRole('columnheader').count(), 2)
+        assert.ok(await row.getByRole('rowheader').getByText(status).isVisible())
+        assert.equal(await table.evaluate(node => node.parentElement.scrollWidth - node.parentElement.clientWidth), 0)
+
+        await page.evaluate(() => document.documentElement.style.removeProperty('font-size'))
+        await page.setViewportSize(desktop)
+        assert.equal(await table.getByRole('columnheader').count(), 3)
+        assert.ok(await row.getByRole('cell', { name: status, exact: true }).isVisible())
+        assert.equal(await row.getByRole('rowheader').getByText(status).isVisible(), false)
+    }
+})
+
 test('对比图在文档预览中填满边框内的内容区域', async t => {
     const browser = await launchSiteBrowser()
     t.after(() => browser.close())

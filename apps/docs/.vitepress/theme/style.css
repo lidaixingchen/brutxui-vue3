@@ -1,25 +1,9 @@
-/*
- * BrutxUI Docs — CSS Architecture
- *
- * Layer order (low → high priority):
- *   1. @layer theme      — Design tokens (--color-brutal-*, --shadow-*, etc.)
- *   2. @layer base       — CSS resets, --brutal-* variable definitions, theme classes
- *   3. @layer components — .nb-border, .nb-shadow, etc.
- *   4. @layer utilities  — .bg-brutal-*, .shadow-brutal-*, etc.
- *   5. Unlayered         — VitePress base.css (global resets: button { border: 0 })
- *   6. Unlayered         — This file's VitePress overrides (nav, sidebar, etc.)
- *
- * Conflict resolution:
- *   - VitePress unlayered resets override Tailwind layered utilities by cascade
- *   - Raw preview scopes use revert-layer to restore Tailwind's layered component styles
- *   - VitePress UI elements (nav, sidebar, etc.) use !important for brutalist overrides
- *   - dist/styles.css import is retained; Phase 1 makes both layer sets output identical values
- */
-
-@import 'tailwindcss';
+/* 组件包提供基础样式与组件专属规则。文档和组件共用同一套工具类定义，
+   按 Tailwind 的顺序生成基础类和响应式变体。预览区通过 revert-layer 保留组件外观。 */
 @import '../../../../packages/ui/dist/styles.css';
-
-
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@reference '../../../../packages/ui/src/styles.css';
 
 /* ============================================
    DESIGN TOKENS — Override VitePress defaults
