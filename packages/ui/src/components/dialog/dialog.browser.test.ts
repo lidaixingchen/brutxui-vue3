@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from 'vitest'
-import { page, userEvent } from 'vitest/browser'
+import { commands, page, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { DialogRoot, DialogTrigger } from 'reka-ui'
 import Button from '../button/Button.vue'
@@ -547,8 +547,22 @@ describe('DialogEnhanced Browser Integration (Chromium)', () => {
         const corner = panel.querySelector('.cursor-ne-resize')!.getBoundingClientRect()
         expect(corner.bottom).toBeLessThanOrEqual(top)
         const border = Number.parseFloat(getComputedStyle(close).borderWidth)
-        expect(close.contains(document.elementFromPoint(right - border, top + border))).toBe(true)
-        await userEvent.click(close, { position: { x: close.clientWidth - border, y: border } })
+        const edge = { x: right - border, y: top + border }
+        const hitsClose = () => close.contains(document.elementFromPoint(edge.x, edge.y))
+        const settle = () => Promise.all(close.getAnimations({ subtree: true }).map(animation => animation.finished))
+        expect(hitsClose()).toBe(true)
+        await userEvent.hover(document.documentElement, { force: true, position: { ...edge } })
+        await settle()
+        expect(close.matches(':hover')).toBe(true)
+        expect(hitsClose()).toBe(true)
+        await commands.pressPrimaryPointer()
+        try {
+            expect(close.matches(':active')).toBe(true)
+            await settle()
+            expect(hitsClose()).toBe(true)
+        } finally {
+            await commands.releasePrimaryPointer()
+        }
         await expect.poll(findDialogContent).toBeNull()
     })
 
