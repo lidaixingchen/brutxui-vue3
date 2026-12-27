@@ -21,27 +21,26 @@ A Neo-Brutalist hero section for landing pages, featuring a title, subtitle, CTA
 ## Usage
 
 ```vue
-<script setup>
-import BrutalistHero from '@/components/ui/brutalist-hero/BrutalistHero.vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { BrutalistHero } from 'brutx-ui-vue'
 
-function handlePrimary() {
-    console.log('Primary CTA clicked')
-}
-
-function handleSecondary() {
-    console.log('Secondary CTA clicked')
-}
+const selection = ref<'new' | 'templates'>()
 </script>
 
 <template>
     <BrutalistHero
-        title="Build Bold Interfaces Faster with BrutxUI"
-        subtitle="A Neo-Brutalism component library for Vue 3. Bold borders, hard shadows, zero apologies."
-        primary-cta-text="Get Started Now"
-        secondary-cta-text="View Component Registry"
-        @primary-cta="handlePrimary"
-        @secondary-cta="handleSecondary"
+        title="Build your first workspace"
+        subtitle="Choose a starting point for your project."
+        primary-cta-text="Start fresh"
+        secondary-cta-text="View templates"
+        @primary-cta="selection = 'new'"
+        @secondary-cta="selection = 'templates'"
     />
+    <p role="status">
+        <template v-if="selection === 'new'">Next, give your workspace a name.</template>
+        <template v-if="selection === 'templates'">Choose a dashboard or a project board.</template>
+    </p>
 </template>
 ```
 
@@ -55,6 +54,7 @@ function handleSecondary() {
 | `subtitle` | `string` | — | Subtitle text |
 | `primaryCtaText` | `string` | locale: `brutalistHero.primaryCtaText` | Primary CTA button text |
 | `secondaryCtaText` | `string` | locale: `brutalistHero.secondaryCtaText` | Secondary CTA button text |
+| `iconSize` | `IconSize` | `lg` | Primary action icon size |
 | `class` | `string` | — | Custom CSS class |
 
 ## Events

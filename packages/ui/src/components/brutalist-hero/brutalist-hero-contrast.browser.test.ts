@@ -66,6 +66,20 @@ afterEach(() => {
     document.documentElement.className = originalRootClassName
 })
 
+it('窄栏中的装饰字符保持在终端卡片宽度内', () => {
+    const columnWidth = '10rem'
+    originalRootClassName = document.documentElement.className
+    wrapper = mount(defineComponent(() => () => h('div', { style: { width: columnWidth } }, [
+        h(BrutalistHero),
+    ])))
+    const watermark = wrapper.element.querySelector<HTMLElement>('span[aria-hidden="true"].font-mono')!
+    const column = watermark.parentElement!.getBoundingClientRect()
+    const bounds = watermark.getBoundingClientRect()
+    expect(bounds.width).toBeGreaterThan(0)
+    expect(bounds.left).toBeGreaterThanOrEqual(column.left)
+    expect(bounds.right).toBeLessThanOrEqual(column.right)
+})
+
 describe.each(THEME_CASES)('Hero, Auth, and Pricing text contrast: $name', ({ mode, theme }) => {
     it('keeps terminal, account, and included-plan text readable on its rendered surface', async () => {
         originalRootClassName = document.documentElement.className

@@ -79,11 +79,11 @@ const badgeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
                     </div>
                 </div>
 
-                <div class="relative mx-5 min-w-0">
+                <div class="@container/hero-terminal relative mx-5 min-w-0">
                     <!-- 背景水印字符：低透明度等宽符号，纯装饰层 -->
                     <span
                         aria-hidden="true"
-                        class="pointer-events-none select-none absolute -top-14 right-4 font-mono text-[120px] font-black leading-none text-brutal-fg opacity-5"
+                        class="pointer-events-none absolute -top-10 right-0 select-none font-mono text-[min(120px,50cqi)] leading-none font-black text-brutal-fg opacity-5 @xs/hero-terminal:-top-14 @xs/hero-terminal:right-4"
                     >&lt;/&gt;</span>
                     <!-- 四角爆炸星图腾点缀（内收定位避免溢出污染相邻布局） -->
                     <BrutalShape

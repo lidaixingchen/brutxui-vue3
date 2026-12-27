@@ -20,27 +20,26 @@ description: 新粗野主义风格的 Hero 区段，适用于落地页，包含�
 ## 用法
 
 ```vue
-<script setup>
-import BrutalistHero from '@/components/ui/brutalist-hero/BrutalistHero.vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { BrutalistHero } from 'brutx-ui-vue'
 
-function handlePrimary() {
-    console.log('Primary CTA clicked')
-}
-
-function handleSecondary() {
-    console.log('Secondary CTA clicked')
-}
+const selection = ref<'new' | 'templates'>()
 </script>
 
 <template>
     <BrutalistHero
-        title="Build Bold Interfaces Faster with BrutxUI"
-        subtitle="A Neo-Brutalism component library for Vue 3. Bold borders, hard shadows, zero apologies."
-        primary-cta-text="Get Started Now"
-        secondary-cta-text="View Component Registry"
-        @primary-cta="handlePrimary"
-        @secondary-cta="handleSecondary"
+        title="搭建你的第一个工作区"
+        subtitle="为项目选择一个起点。"
+        primary-cta-text="新建项目"
+        secondary-cta-text="浏览模板"
+        @primary-cta="selection = 'new'"
+        @secondary-cta="selection = 'templates'"
     />
+    <p role="status">
+        <template v-if="selection === 'new'">下一步，为工作区命名。</template>
+        <template v-if="selection === 'templates'">可以选择仪表盘或项目看板。</template>
+    </p>
 </template>
 ```
 
@@ -54,6 +53,7 @@ function handleSecondary() {
 | `subtitle` | `string` | — | 副标题文本 |
 | `primaryCtaText` | `string` | locale: `brutalistHero.primaryCtaText` | 主 CTA 按钮文本 |
 | `secondaryCtaText` | `string` | locale: `brutalistHero.secondaryCtaText` | 次 CTA 按钮文本 |
+| `iconSize` | `IconSize` | `lg` | 主操作图标尺寸 |
 | `class` | `string` | — | 自定义样式类 |
 
 ## 事件
