@@ -108,6 +108,24 @@ describe('SelectTrigger', () => {
         expect(errorP.text()).toBe('This field is required')
     })
 
+    it('自动关联错误和补充说明，并在状态恢复后只保留说明', async () => {
+        const wrapper = mount(SelectTrigger, {
+            attrs: { 'aria-describedby': 'hint extra' },
+            props: { variant: 'error', errorMessage: '请选择部门' },
+            global: { stubs: { SelectTrigger: primitiveStub, SelectIcon: primitiveStub } },
+        })
+        const trigger = wrapper.get('[aria-haspopup="listbox"]')
+        const errorId = wrapper.get('[role="alert"]').attributes('id')
+        expect(errorId).toBeTruthy()
+        expect(trigger.attributes('aria-describedby')).toBe(`${errorId} hint extra`)
+        expect(trigger.attributes('aria-invalid')).toBe('true')
+
+        await wrapper.setProps({ variant: 'default' })
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+        expect(trigger.attributes('aria-invalid')).toBeUndefined()
+        expect(trigger.attributes('aria-describedby')).toBe('hint extra')
+    })
+
     it('applies disabled hover suppression classes', () => {
         const wrapper = mount(SelectTrigger, {
             props: { disabled: true },
@@ -684,6 +702,33 @@ describe('Select.vue', () => {
             expect(wrapper.find('[data-testid="select-value"]').text()).toBe('Pick one')
             expect(wrapper.findAll('[data-testid="select-item"]').length).toBe(3)
         })
+    })
+
+    it('响应自定义触发器与整组内容的动态切换', async () => {
+        const mode = ref('integrated')
+        const wrapper = mount(defineComponent(() => () => h(Select, { options: defaultOptions }, {
+            ...mode.value === 'trigger' && { trigger: () => h('span', '选择部门') },
+            ...mode.value === 'custom' && { default: () => h('span', '管理部门') },
+        })), { global: { stubs: selectStubs } })
+        const trigger = () => wrapper.find('[data-testid="select-trigger"]')
+        const items = () => wrapper.findAll('[data-testid="select-item"]')
+        expect(trigger().exists()).toBe(true)
+
+        mode.value = 'trigger'
+        await nextTick()
+        expect(trigger().exists()).toBe(false)
+        expect(wrapper.text()).toContain('选择部门')
+        expect(items()).toHaveLength(defaultOptions.length)
+
+        mode.value = 'custom'
+        await nextTick()
+        expect(wrapper.text()).toBe('管理部门')
+        expect(items()).toHaveLength(0)
+
+        mode.value = 'integrated'
+        await nextTick()
+        expect(trigger().exists()).toBe(true)
+        expect(items()).toHaveLength(defaultOptions.length)
     })
 
     describe('trigger slot mode', () => {

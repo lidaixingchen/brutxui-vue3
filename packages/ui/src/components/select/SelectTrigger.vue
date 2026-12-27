@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId, type ButtonHTMLAttributes } from 'vue'
+import { fieldDescriptionIds, type ElementLabelAttributes } from '@/lib/field-attributes'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { type VariantProps } from 'class-variance-authority'
 import { injectSelectRootContext, SelectTrigger as SelectTriggerPrimitive, SelectIcon as SelectIconPrimitive } from 'reka-ui'
 import { ChevronDown } from '@lucide/vue'
@@ -16,7 +18,7 @@ import { useLocale } from '@/composables/useLocale'
 
 type SelectTriggerVariantProps = VariantProps<typeof selectTriggerVariants>
 
-interface SelectTriggerProps {
+interface SelectTriggerProps extends /* @vue-ignore */ Omit<ElementLabelAttributes, 'id'> {
     size?: NonNullable<SelectTriggerVariantProps['size']>
     variant?: NonNullable<SelectTriggerVariantProps['variant']>
     errorMessage?: string
@@ -25,6 +27,7 @@ interface SelectTriggerProps {
     title?: string
     ariaLabelledby?: string
     ariaLabel?: string
+    ariaDescribedby?: string
     /** 是否可清除 */
     clearable?: boolean
     /** 当前选中的值 */
@@ -42,6 +45,7 @@ const props = withDefaults(defineProps<SelectTriggerProps>(), {
     title: undefined,
     ariaLabelledby: undefined,
     ariaLabel: undefined,
+    ariaDescribedby: undefined,
     clearable: false,
     modelValue: undefined,
     class: undefined,
@@ -105,6 +109,24 @@ function handleKeyDown(event: KeyboardEvent) {
         handleClear(event)
     }
 }
+
+const fieldId = useId()
+const errorId = computed(() => props.variant === 'error' && props.errorMessage
+    ? `${props.id || fieldId}-error`
+    : undefined
+)
+const triggerAttrs = computed(() => ({
+    id: props.id,
+    title: resolvedTitle.value,
+    'data-select-trigger': '',
+    'data-select-mover': showClear.value ? undefined : '',
+    'aria-labelledby': props.ariaLabelledby?.trim() || undefined,
+    'aria-label': props.ariaLabelledby?.trim() ? undefined : props.ariaLabel?.trim() || undefined,
+    'aria-invalid': errorId.value ? 'true' : undefined,
+    'aria-describedby': fieldDescriptionIds(errorId.value, props.ariaDescribedby),
+    'aria-haspopup': 'listbox',
+    onKeydown: handleKeyDown,
+}) satisfies NativeElementAttributes<ButtonHTMLAttributes>)
 </script>
 
 <template>
@@ -116,30 +138,21 @@ function handleKeyDown(event: KeyboardEvent) {
             @clear="handleClear"
         >
             <SelectTriggerPrimitive
-                :id="id"
                 :as="TriggerButton"
-                :title="resolvedTitle"
+                v-bind="triggerAttrs"
                 :class="classes"
-                data-select-trigger
-                :data-select-mover="showClear ? undefined : ''"
                 :disabled="disabled"
-                :aria-labelledby="ariaLabelledby?.trim() || undefined"
-                :aria-label="ariaLabelledby?.trim() ? undefined : ariaLabel?.trim() || undefined"
-                :aria-invalid="variant === 'error' && !!errorMessage ? 'true' : undefined"
-                :aria-describedby="variant === 'error' && errorMessage && id ? `${id}-error` : undefined"
-                aria-haspopup="listbox"
-                @keydown="handleKeyDown"
             >
                 <slot />
-                <span v-if="showClear" data-clear-slot :class="selectionClearSlotClasses" aria-hidden="true" />
+                <span v-if="showClear" v-bind="{ 'data-clear-slot': '' }" :class="selectionClearSlotClasses" aria-hidden="true" />
                 <SelectIconPrimitive as-child>
                     <ChevronDown :class="iconClasses" />
                 </SelectIconPrimitive>
             </SelectTriggerPrimitive>
         </SelectionControl>
         <p
-            v-if="variant === 'error' && errorMessage"
-            :id="id ? `${id}-error` : undefined"
+            v-if="errorId"
+            :id="errorId"
             :class="errorMessageClasses"
             role="alert"
         >

@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, mergeProps, ref, useTemplateRef, watch } from 'vue'
+import type { HTMLAttributes } from 'vue'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import {
     SelectPortal as SelectPortalPrimitive,
     SelectContent as SelectContentPrimitive,
@@ -17,7 +19,7 @@ import {
     selectContentPositionVariants,
     selectViewportPositionVariants,
 } from './select-variants'
-import { enabledOptionSelector } from '@/lib/option-viewport'
+import { enabledOptionSelector, optionViewportGap } from '@/lib/option-viewport'
 import { createSelectNavigation } from './select-navigation'
 import { observePointerPosition } from '@/lib/pointer-position'
 import { handleOptionLeave, handleOptionMove, handleScrollButtonMove } from './select-pointer'
@@ -25,7 +27,9 @@ import { useFloatingOverlay } from '@/lib/overlay-layer'
 
 defineOptions({ inheritAttrs: false })
 
-interface SelectContentProps {
+interface SelectContentProps extends /* @vue-ignore */ Pick<HTMLAttributes,
+    'aria-label' | 'aria-labelledby' | 'aria-describedby' | 'onKeydown' | 'onWheel'
+> {
     position?: 'popper' | 'item-aligned'
     class?: string
 }
@@ -120,12 +124,20 @@ watch([rootContext.open, viewportRef], ([open, viewportPrimitive], _, onCleanup)
     // 原语仅在定位与滚动时测量箭头。内容或面板尺寸变化后按完整可用高度重新判断。
     const view = viewport.ownerDocument.defaultView
     let measureFrame: number | undefined
+    let endJumpHeight: number | undefined
     const measureScrollRange = () => {
         if (!view || measureFrame !== undefined) return
         measureFrame = view.requestAnimationFrame(() => {
             measureFrame = undefined
             if (!viewport.isConnected) return
             const arrows = Array.from(listbox.querySelectorAll<HTMLElement>('[data-select-scroll]'))
+            // 直接滚到底端时，扣除新出现的上箭头占用的空间，保持末项可见。
+            const up = arrows.find(arrow => arrow.dataset.selectScroll === 'up')
+            if (up && endJumpHeight === viewport.scrollHeight
+                && Math.ceil(viewport.scrollTop) + viewport.clientHeight + up.offsetHeight >= endJumpHeight) {
+                viewport.scrollTop = endJumpHeight
+            }
+            endJumpHeight = undefined
             const fullHeight = arrows.reduce((height, arrow) => height + arrow.offsetHeight, viewport.clientHeight)
             const range = Math.max(0, viewport.scrollHeight - fullHeight)
             if (range === scrollRange.value) return
@@ -135,6 +147,19 @@ watch([rootContext.open, viewportRef], ([open, viewportPrimitive], _, onCleanup)
             const hasDownButton = arrows.some(arrow => arrow.dataset.selectScroll === 'down')
             if (range && canScrollDown !== hasDownButton) downButtonKey.value = Symbol()
         })
+    }
+    const handleViewportScroll = (event: Event) => {
+        if (event.target !== viewport) return
+        // 选项紧贴视区边缘时保留按键起点。出现间隔后由列表接管导航，避免箭头挂载拉回旧行。
+        if (focusedOption?.contains(doc.activeElement) && optionViewportGap(viewport, focusedOption) > 0) {
+            listbox.focus({ preventScroll: true })
+        }
+        const top = viewport.scrollTop
+        if (top > 0 && Math.ceil(top) >= viewport.scrollHeight - viewport.clientHeight
+            && !listbox.querySelector('[data-select-scroll="up"]')) {
+            endJumpHeight = viewport.scrollHeight
+            measureScrollRange()
+        }
     }
     const Resize = getResizeObserverCtor()
     const resize = Resize && new Resize(() => {
@@ -169,6 +194,7 @@ watch([rootContext.open, viewportRef], ([open, viewportPrimitive], _, onCleanup)
     })
     doc.addEventListener('focusin', trackFocus, true)
     viewport.addEventListener('focusout', releaseBlurredOption)
+    viewport.addEventListener('scroll', handleViewportScroll, true)
     observer.observe(viewport, {
         subtree: true,
         childList: true,
@@ -184,6 +210,7 @@ watch([rootContext.open, viewportRef], ([open, viewportPrimitive], _, onCleanup)
         browsingOnly.value = false
         doc.removeEventListener('focusin', trackFocus, true)
         viewport.removeEventListener('focusout', releaseBlurredOption)
+        viewport.removeEventListener('scroll', handleViewportScroll, true)
     })
 }, { flush: 'post' })
 
@@ -210,6 +237,25 @@ const viewportClasses = computed(() =>
 
 // 为标准选项和纵向留白保留 12 个间距单位，上下两端的滚动箭头均分剩余高度。
 const scrollButtonClass = 'h-6 max-h-[calc((var(--reka-select-content-available-height)-var(--spacing)*12)/2)] overflow-hidden py-0'
+
+const contentListeners = {
+    onKeydown: handleOptionNavigation,
+    onWheelPassive: handleWheel,
+} satisfies NativeElementAttributes
+
+const viewportAttrs = computed(() => ({
+    role: scrollRange.value ? 'group' : 'presentation',
+    tabindex: scrollRange.value ? 0 : undefined,
+    onPointermoveCapture: handleOptionMove,
+    onPointerleaveCapture: handleOptionLeave,
+}) satisfies NativeElementAttributes)
+
+function scrollButtonAttrs(direction: 'up' | 'down') {
+    return {
+        'data-select-scroll': direction,
+        onPointermoveCapture: handleScrollButtonMove,
+    } satisfies NativeElementAttributes
+}
 </script>
 
 <template>
@@ -217,36 +263,29 @@ const scrollButtonClass = 'h-6 max-h-[calc((var(--reka-select-content-available-
         <SelectContentPrimitive
             :key="contentPosition"
             :ref="floatingLayerRef"
-            v-bind="{ ...listboxName($attrs), ...$attrs }"
+            v-bind="mergeProps({ ...listboxName($attrs), ...$attrs }, contentListeners)"
             :class="contentClasses"
             :position="contentPosition"
             :style="[overlayLayerStyle, $attrs.style]"
             @close-auto-focus="handleCloseAutoFocus"
-            @keydown="handleOptionNavigation"
-            @wheel.passive="handleWheel"
         >
             <SelectScrollUpButton
                 v-if="showScrollButtons"
-                data-select-scroll="up"
+                v-bind="scrollButtonAttrs('up')"
                 :class="scrollButtonClass"
-                @pointermove.capture="handleScrollButtonMove"
             />
             <SelectViewportPrimitive
                 ref="viewport"
-                :role="scrollRange ? 'group' : 'presentation'"
-                :tabindex="scrollRange ? 0 : undefined"
+                v-bind="viewportAttrs"
                 :class="viewportClasses"
-                @pointermove.capture="handleOptionMove"
-                @pointerleave.capture="handleOptionLeave"
             >
                 <slot />
             </SelectViewportPrimitive>
             <SelectScrollDownButton
                 v-if="showScrollButtons"
                 :key="downButtonKey"
-                data-select-scroll="down"
+                v-bind="scrollButtonAttrs('down')"
                 :class="scrollButtonClass"
-                @pointermove.capture="handleScrollButtonMove"
             />
         </SelectContentPrimitive>
     </SelectPortalPrimitive>

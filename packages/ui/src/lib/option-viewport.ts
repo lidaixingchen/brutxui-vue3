@@ -8,10 +8,15 @@ export function scrollOptionPage(viewport: Element, key: 'PageDown' | 'PageUp') 
     return viewport.scrollTop !== previous
 }
 
-export function isOptionOutsideViewport(viewport: Element, option: Element) {
+/** 选项与可视区的纵向间距，边缘相接时为零，重叠时为负。 */
+export function optionViewportGap(viewport: Element, option: Element) {
     const row = option.getBoundingClientRect()
     const bounds = viewport.getBoundingClientRect()
-    return row.bottom <= bounds.top || row.top >= bounds.bottom
+    return Math.max(bounds.top - row.bottom, row.top - bounds.bottom)
+}
+
+export function isOptionOutsideViewport(viewport: Element, option: Element) {
+    return optionViewportGap(viewport, option) >= 0
 }
 
 // 选项按导航方向排列，优先从视口内完整露出起始边的选项开始。

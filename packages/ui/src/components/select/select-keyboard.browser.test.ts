@@ -213,6 +213,32 @@ describe('Select 连续按键', () => {
         expect(update).toHaveBeenCalledExactlyOnceWith(options[options.indexOf(current) + 1].value)
     })
 
+    it.each(['popper', 'item-aligned'] as const)('%s 列表定位到末项后从可见行继续，保留当前选中值', async position => {
+        await page.viewport(SHORT_VIEWPORT.width, SHORT_VIEWPORT.height)
+        const update = vi.fn()
+        mounted = mount(Select, {
+            props: { position, options, modelValue: options[0].value, 'onUpdate:modelValue': update },
+        })
+        page.getByRole('combobox').element().focus()
+        await userEvent.keyboard('{Enter}')
+        const first = page.getByRole('option', { name: options[0].label, exact: true })
+        const last = page.getByRole('option', { name: options.at(-1)!.label, exact: true })
+        await expect.element(first).toHaveFocus()
+        const viewport = first.element().closest<HTMLElement>('[data-reka-select-viewport]')!
+        await expect.poll(() => viewport.parentElement?.querySelector('[data-select-scroll="down"]')).toBeTruthy()
+        last.element().scrollIntoView({ block: 'center' })
+        await expect.element(page.getByRole('listbox')).toHaveFocus()
+        await expect.poll(() => viewport.getBoundingClientRect().bottom - last.element().getBoundingClientRect().bottom)
+            .toBeGreaterThanOrEqual(0)
+        await expect.element(first).toHaveAttribute('aria-selected', 'true')
+        expect(update).not.toHaveBeenCalled()
+
+        await userEvent.keyboard('{ArrowUp}')
+        await expect.element(last).toHaveFocus()
+        await userEvent.keyboard('{Enter}')
+        expect(update).toHaveBeenCalledExactlyOnceWith(options.at(-1)!.value)
+    })
+
     it('到达滚动边界、取消滚动或缩放页面时保留选项焦点', async () => {
         mounted = mount(Select, { props: { options, modelValue: options[0].value } })
         const trigger = page.getByRole('combobox')

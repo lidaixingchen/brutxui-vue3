@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import Select from '@/components/select/Select.vue'
 
-const selectedValue = ref('')
+const selectedValue = ref<string | undefined>('')
 const options = [
     { label: 'Apple', value: 'apple' },
     { label: 'Banana (Disabled)', value: 'banana', disabled: true },

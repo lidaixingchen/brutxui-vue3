@@ -371,7 +371,7 @@ defineExpose({ scrollToIndex, measureElement, measure, virtualizer: virtualizerR
                 v-for="virtualRow in virtualItems"
                 :key="virtualRow.key"
                 :ref="onItemRef"
-                :data-index="virtualRow.index"
+                v-bind="{ 'data-index': virtualRow.index }"
                 :class="getItemClasses(virtualRow.index)"
                 :style="{
                     position: 'absolute',

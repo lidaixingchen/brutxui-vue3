@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, createCommentVNode, getCurrentInstance, nextTick, onBeforeUnmount, shallowRef, useId, useSlots, useTemplateRef, watch } from 'vue'
+import { computed, createCommentVNode, getCurrentInstance, nextTick, onBeforeUnmount, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import { injectSelectRootContext, SelectRoot, SelectGroup, SelectValue } from 'reka-ui'
 import SelectTrigger from './SelectTrigger.vue'
 import SelectContent from './SelectContent.vue'
@@ -29,6 +29,7 @@ const {
     id = undefined,
     ariaLabelledby = undefined,
     ariaLabel = undefined,
+    ariaDescribedby = undefined,
     size = 'default',
     variant = 'default',
     errorMessage = undefined,
@@ -155,10 +156,6 @@ function setModelValue(value: string | null) {
     emit('update:modelValue', value ?? undefined)
 }
 
-const slots = useSlots()
-const hasDefaultSlot = computed(() => !!slots.default)
-const hasTriggerSlot = computed(() => !!slots.trigger)
-
 interface OptionGroup {
     key: string
     label: string
@@ -207,16 +204,17 @@ const nativeValidationClasses = computed(() => cn('mt-1 text-sm', brutalDestruct
         @update:model-value="setModelValue"
     >
         <!-- 完全自定义模式：使用默认插槽接管全部内容 -->
-        <slot v-if="hasDefaultSlot" />
+        <slot v-if="$slots.default" />
         <template v-else>
             <!-- 触发器：优先使用具名 trigger 插槽，否则使用内置触发器 -->
-            <slot v-if="hasTriggerSlot" name="trigger" />
+            <slot v-if="$slots.trigger" name="trigger" />
             <SelectTrigger
                 v-else
                 :id="id"
                 :title="computedPlaceholder"
                 :aria-labelledby="ariaLabelledby?.trim() || undefined"
                 :aria-label="ariaLabelledby?.trim() ? undefined : ariaLabel?.trim() || undefined"
+                :aria-describedby="ariaDescribedby"
                 :size="size"
                 :variant="nativeValidationMessage ? 'error' : variant"
                 :error-message="errorMessage || nativeValidationMessage"
@@ -274,7 +272,7 @@ const nativeValidationClasses = computed(() => cn('mt-1 text-sm', brutalDestruct
         <NativeFieldStart ref="nativeFieldStart" />
     </SelectRoot>
     <NativeFieldBoundary ref="nativeFieldEnd" @vue:mounted="bindNativeFieldRoot" @vue:updated="bindNativeFieldRoot" />
-    <p v-if="nativeValidationMessage && (hasDefaultSlot || hasTriggerSlot)" :class="nativeValidationClasses" role="alert">
+    <p v-if="nativeValidationMessage && ($slots.default || $slots.trigger)" :class="nativeValidationClasses" role="alert">
         {{ nativeValidationMessage }}
     </p>
 </template>

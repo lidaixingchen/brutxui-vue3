@@ -1,4 +1,12 @@
+import { elementAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
+
+const triggerLabels = {
+    'aria-label': { zh: '触发器的显式名称，与 ariaLabel 对应。', en: 'Names the trigger, equivalent to ariaLabel.' },
+    'aria-labelledby': { zh: '关联触发器的名称，与 ariaLabelledby 对应。', en: 'Labels the trigger by ID, equivalent to ariaLabelledby.' },
+    'aria-describedby': { zh: '补充说明的元素 ID，与 ariaDescribedby 对应。', en: 'References descriptive text, equivalent to ariaDescribedby.' },
+    ariaDescribedby: { zh: '以空格分隔的说明元素 ID。错误状态下先关联错误信息，再保留各项说明。', en: 'Space-separated description IDs. In the error state, the trigger references the error message first and retains the other descriptions.' },
+}
 
 const content = {
     complete: true,
@@ -17,6 +25,7 @@ const content = {
                 required: { zh: '将选择器标记为必填；一体化触发器在 required 为真时不显示清除操作。', en: 'Marks the select as required; the unified trigger hides its clear action while required is true.' },
                 name: { zh: '传递给 SelectRoot 的表单字段名称。', en: 'The form field name passed to SelectRoot.' },
                 id: { zh: '默认触发器的 DOM ID；自定义 trigger 插槽时由插槽内容自行提供 ID。', en: 'The DOM ID for the built-in trigger. With a custom trigger slot, the slot content supplies its own ID.' },
+                ...triggerLabels,
                 ariaLabelledby: { zh: '默认触发器关联名称元素的 ID；优先于 ariaLabel。自定义 trigger 插槽时由插槽内容自行绑定。', en: 'The ID of the name element associated with the built-in trigger; it takes precedence over ariaLabel. With a custom trigger slot, bind it on the slot content.' },
                 ariaLabel: { zh: '默认触发器的显式无障碍名称；ariaLabelledby 优先，其次为关联的可见 Label，最后使用当前占位文案回退。', en: 'The explicit accessible name of the built-in trigger; ariaLabelledby takes precedence, followed by an associated visible label, then the current placeholder fallback.' },
                 size: { zh: '默认触发器的尺寸变体。', en: 'The size variant of the built-in trigger.' },
@@ -41,6 +50,11 @@ const content = {
         },
         SelectContent: {
             props: {
+                'aria-label': elementAttributes['aria-label'],
+                'aria-labelledby': elementAttributes['aria-labelledby'],
+                'aria-describedby': elementAttributes['aria-describedby'],
+                onKeydown: elementAttributes.onKeydown,
+                onWheel: elementAttributes.onWheel,
                 position: { zh: '控制内容浮层相对触发器的定位方式。', en: 'Controls how the content panel is positioned relative to its trigger.' },
                 class: { zh: '追加到浮动内容面板的自定义 CSS 类。', en: 'Custom CSS classes added to the floating content panel.' },
             },
@@ -87,6 +101,7 @@ const content = {
                 disabled: { zh: '禁用触发器和清除操作。', en: 'Disables the trigger and its clear action.' },
                 id: { zh: '原生触发按钮的 DOM ID。', en: 'The DOM ID of the native trigger button.' },
                 title: { zh: '触发器的悬停提示；未提供显式 ARIA 名称时，默认使用当前语言的 select.placeholder 文案作为无障碍名称回退。', en: 'The trigger hover tooltip. When no explicit ARIA name is provided, the localized select.placeholder text is used as the accessible-name fallback.' },
+                ...triggerLabels,
                 ariaLabelledby: { zh: '关联名称元素的 ID；优先于 ariaLabel、可见 Label 和 title 回退。', en: 'The ID of the associated name element; it takes precedence over ariaLabel, a visible label, and the title fallback.' },
                 ariaLabel: { zh: '触发器的显式无障碍名称；未设置或为空时使用关联的可见 Label 或 title 回退。', en: 'The explicit accessible name of the trigger; when omitted or blank, an associated visible label or the title fallback is used.' },
                 clearable: { zh: '有选中值时显示可通过 Tab 访问的清除按钮。必填或禁用时隐藏。', en: 'Shows a keyboard-accessible clear button for a selected value unless the select is required or disabled.' },
