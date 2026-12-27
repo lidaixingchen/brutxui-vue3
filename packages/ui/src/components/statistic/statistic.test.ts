@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick, onMounted } from 'vue'
 import Statistic from './Statistic.vue'
+import { formatStatisticValue } from './statistic-format'
 import { provideLocale } from '@/composables/useLocale'
 import { en } from '@/locales/en'
 
@@ -80,6 +81,30 @@ describe('Statistic', () => {
             },
         })
         expect(wrapper.text()).toContain('1,235')
+    })
+
+    it.each(['ar-EG', 'fa-IR', 'bn-BD', 'hi-IN', 'de-DE'])('%s 的符号、整数和小数沿用相同的数字系统', locale => {
+        const precision = 4
+        const options = { locale, precision }
+        const intl = new Intl.NumberFormat(locale, {
+            useGrouping: true, minimumFractionDigits: precision, maximumFractionDigits: precision,
+        })
+        for (const value of [-1234567.05, -0.0625, 0, 1.5]) {
+            const actual = formatStatisticValue(String(value), options)
+            expect(actual).toBe(intl.format(value))
+            expect(mount(Statistic, { props: { ...options, value } }).element.textContent).toBe(actual)
+        }
+    })
+
+    it('保留极大读数中的低位、前置零与定制的分隔符', () => {
+        const locale = 'ar-EG'
+        const integer = 900719925474099399n
+        const fraction = '00010500'
+        const digits = new Intl.NumberFormat(locale, { useGrouping: false })
+        const formatted = formatStatisticValue(`${integer}.${fraction}`, {
+            locale, groupSeparator: '', decimalSeparator: '|',
+        })
+        expect(formatted).toBe(digits.format(integer) + '|' + [...fraction].map(n => digits.format(Number(n))).join(''))
     })
 
     it('supports explicit locale override', () => {

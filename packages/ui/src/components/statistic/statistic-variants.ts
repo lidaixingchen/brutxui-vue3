@@ -19,7 +19,7 @@ export const statisticVariants = cva(
 )
 
 export const statisticTitleVariants = cva(
-    'font-bold tracking-wider uppercase text-brutal-muted-foreground select-none wrap-anywhere',
+    'font-bold tracking-wider uppercase text-brutal-muted-foreground wrap-anywhere',
     {
         variants: {
             size: {
@@ -35,7 +35,7 @@ export const statisticTitleVariants = cva(
 )
 
 export const statisticContentVariants = cva(
-    'statistic-content inline-flex w-max max-w-none flex-nowrap items-baseline gap-1.5 whitespace-nowrap font-bold',
+    'statistic-content flex w-full min-w-0 items-baseline gap-1 font-bold',
     {
         variants: {
             size: {
@@ -51,7 +51,7 @@ export const statisticContentVariants = cva(
 )
 
 export const statisticValueVariants = cva(
-    'font-black font-mono tracking-tight text-brutal-fg',
+    'font-mono font-bold tracking-normal tabular-nums text-brutal-fg',
     {
         variants: {
             size: {
@@ -67,7 +67,7 @@ export const statisticValueVariants = cva(
 )
 
 export const statisticTrendVariants = cva(
-    'statistic-trend inline-flex items-center gap-0.5 font-bold',
+    'statistic-trend inline-flex min-w-0 max-w-1/4 shrink-0 items-center gap-0.5 font-bold wrap-anywhere',
     {
         variants: {
             trend: {

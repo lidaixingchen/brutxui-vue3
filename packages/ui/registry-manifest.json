@@ -524,7 +524,10 @@
     "directives": [],
     "lib": [
       "env.ts",
-      "semantic-text-variants.ts"
+      "metric-value.ts",
+      "native-element-attributes.ts",
+      "semantic-text-variants.ts",
+      "slot-utils.ts"
     ]
   },
   "dashboard-shell": {
@@ -1314,9 +1317,11 @@
     ],
     "directives": [],
     "lib": [
-      "env.ts",
       "icon-size-variants.ts",
-      "semantic-text-variants.ts"
+      "metric-value.ts",
+      "native-element-attributes.ts",
+      "semantic-text-variants.ts",
+      "slot-utils.ts"
     ]
   },
   "stepper": {

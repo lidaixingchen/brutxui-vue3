@@ -1,3 +1,4 @@
+import { textElementAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,6 +6,7 @@ const content = {
     members: {
         Statistic: {
             props: {
+                ...textElementAttributes,
                 value: { zh: '要格式化并展示的数值，支持 number、string、bigint 以及空值。', en: 'The value to format and display; accepts number, string, bigint, or an empty value.' },
                 title: { zh: '统计数值上方显示的标题文本。', en: 'The title displayed above the statistic value.' },
                 prefix: { zh: '显示在格式化数值之前的文本，例如货币符号。', en: 'Text displayed before the formatted value, such as a currency symbol.' },

@@ -1,3 +1,4 @@
+import type { TextElementAttributes } from '@/lib/native-element-attributes'
 import type { VariantProps } from 'class-variance-authority'
 import type { statisticVariants, statisticContentVariants } from './statistic-variants'
 
@@ -6,7 +7,7 @@ export type StatisticContentVariantProps = VariantProps<typeof statisticContentV
 
 export type StatisticValue = number | string | bigint | null | undefined
 
-export interface StatisticProps {
+export interface StatisticProps extends /* @vue-ignore */ TextElementAttributes {
     value?: StatisticValue
     title?: string
     prefix?: string

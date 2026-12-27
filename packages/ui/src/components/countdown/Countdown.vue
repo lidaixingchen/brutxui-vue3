@@ -181,6 +181,7 @@ const classes = computed(() =>
     <div :class="classes" :aria-live="isFinished ? 'polite' : 'off'">
         <Statistic
             variant="default"
+            :placeholder="formattedDisplay"
             :size="size"
         >
             <template v-if="title || $slots.title" #title>

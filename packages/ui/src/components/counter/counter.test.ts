@@ -17,14 +17,14 @@ function getDisplaySpan(wrapper: ReturnType<typeof mount>) {
 }
 
 describe('Counter', () => {
-    let rafCallCount: number
+    const frameIntervalMs = 3000
 
     beforeEach(() => {
-        rafCallCount = 0
+        let frame = 0
         vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-            rafCallCount++
-            cb(rafCallCount === 1 ? 0 : 3000)
-            return rafCallCount
+            const id = ++frame
+            cb(id * frameIntervalMs)
+            return id
         })
         vi.stubGlobal('cancelAnimationFrame', () => {})
     })
@@ -49,15 +49,49 @@ describe('Counter', () => {
             media.dispatchEvent(Object.assign(new Event('change'), { matches: true }))
             await nextTick()
             const display = getDisplaySpan(wrapper)
-            expect(display.attributes('aria-label')).toBe(`${stopped ? from : to}%`)
+            expect(display.text()).toBe(`${stopped ? from : to}%`)
             expect(cancelFrame).toHaveBeenCalledWith(frame)
             expect(wrapper.emitted('complete') ?? []).toHaveLength(stopped ? 0 : 1)
             wrapper.vm.play()
             await nextTick()
-            expect(getDisplaySpan(wrapper).attributes('aria-label')).toBe(`${to}%`)
+            expect(getDisplaySpan(wrapper).text()).toBe(`${to}%`)
             expect(wrapper.emitted('complete')).toHaveLength(stopped ? 1 : 2)
         } finally {
             wrapper.unmount()
+        }
+    })
+
+    it('修改时长保持播放进度，播放时提供稳定的目标值，停止时保留当前读数', async () => {
+        const duration = 1000
+        const halfDuration = duration / 2
+        const goal = 120
+        let frame: FrameRequestCallback
+        vi.stubGlobal('requestAnimationFrame', (next: FrameRequestCallback) => {
+            frame = next
+            return 1
+        })
+        const now = vi.spyOn(performance, 'now').mockReturnValue(halfDuration)
+        const wrapper = mount(Counter, { props: { to: goal, duration, suffix: '%', easing: 'linear' } })
+        try {
+            assertCounterExposed(wrapper.vm)
+            frame!(0)
+            frame!(halfDuration)
+            await nextTick()
+            const display = wrapper.get('[aria-live="off"]')
+            expect(display.get('.sr-only').text()).toBe(`${goal}%`)
+            expect(display.get('[aria-hidden="true"] .metric-reading').text()).toBe(`${goal / 2}%`)
+
+            await wrapper.setProps({ duration: 0 })
+            frame!(halfDuration)
+            await nextTick()
+            expect(display.get('.metric-reading').text()).toBe(`${goal / 2}%`)
+            wrapper.vm.stop()
+            await nextTick()
+            expect(getDisplaySpan(wrapper).text()).toBe(`${goal / 2}%`)
+            expect(wrapper.emitted('complete')).toBeUndefined()
+        } finally {
+            wrapper.unmount()
+            now.mockRestore()
         }
     })
 
@@ -70,7 +104,8 @@ describe('Counter', () => {
         expect(classes).toContain('inline-flex')
         expect(classes).toContain('items-baseline')
         expect(classes).toContain('tabular-nums')
-        expect(classes).toContain('font-black')
+        expect(classes).toContain('font-mono')
+        expect(classes).toContain('font-bold')
         expect(classes).toContain('text-brutal-fg')
         expect(classes).toContain('text-4xl')
     })
@@ -107,7 +142,7 @@ describe('Counter', () => {
         const wrapper = mount(Counter, {
             props: { to: 100, title: 'Active Users' },
         })
-        expect(wrapper.element.tagName).toBe('DIV')
+        expect(wrapper.classes()).toContain('flex-col')
         expect(wrapper.text()).toContain('Active Users')
     })
 
@@ -116,7 +151,7 @@ describe('Counter', () => {
             props: { to: 100 },
             slots: { title: '<span>Custom Title</span>' },
         })
-        expect(wrapper.element.tagName).toBe('DIV')
+        expect(wrapper.classes()).toContain('flex-col')
         expect(wrapper.text()).toContain('Custom Title')
     })
 
@@ -124,7 +159,7 @@ describe('Counter', () => {
         const wrapper = mount(Counter, {
             props: { to: 100, card: true },
         })
-        expect(wrapper.classes()).toContain('border-2')
+        expect(wrapper.classes()).toContain('border-3')
         expect(wrapper.classes()).toContain('border-brutal')
         expect(wrapper.classes()).toContain('shadow-brutal')
     })
@@ -153,6 +188,11 @@ describe('Counter', () => {
         expect(getDisplaySpan(wrapper).text()).toBe('1234$&56')
     })
 
+    it.each([[-1, '2'], [2.5, '2.00'], [101, '2.' + '0'.repeat(100)]])('按可显示上限处理小数位 %i', (decimals, expected) => {
+        const wrapper = mount(Counter, { props: { from: 2, to: 2, decimals, autoStart: false } })
+        expect(getDisplaySpan(wrapper).text()).toBe(expected)
+    })
+
     it('shows prefix in display', () => {
         const wrapper = mount(Counter, {
             props: { to: 100, prefix: '$' },
@@ -174,11 +214,13 @@ describe('Counter', () => {
         expect(getDisplaySpan(wrapper).attributes('aria-live')).toBe('polite')
     })
 
-    it('has aria-label attribute', () => {
+    it('读数区域按完整数值播报', async () => {
         const wrapper = mount(Counter, {
             props: { to: 100 },
         })
-        expect(getDisplaySpan(wrapper).attributes('aria-label')).toBeTruthy()
+        await nextTick()
+        expect(getDisplaySpan(wrapper).attributes('aria-atomic')).toBe('true')
+        expect(getDisplaySpan(wrapper).text()).toBe('100')
     })
 
     it('renders as span element', () => {
@@ -226,7 +268,7 @@ describe('Counter', () => {
         const wrapper = mount(Counter, {
             props: { to: 100, variant: 'accent' },
         })
-        expect(getDisplaySpan(wrapper).classes()).toContain('text-brutal-accent')
+        expect(getDisplaySpan(wrapper).classes()).toContain('text-[color-mix(in_srgb,var(--brutal-accent)_var(--brutal-counter-color-weight),var(--brutal-fg))]')
     })
 
     it('applies success variant classes', () => {

@@ -31,7 +31,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/types.ts",
-            "line": 10
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -63,7 +63,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/types.ts",
-            "line": 11
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -95,7 +95,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/types.ts",
-            "line": 12
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -127,7 +127,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/types.ts",
-            "line": 13
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -159,7 +159,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/types.ts",
-            "line": 14
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -191,7 +191,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/types.ts",
-            "line": 15
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -223,7 +223,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/types.ts",
-            "line": 16
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -261,7 +261,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/types.ts",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -293,7 +293,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/types.ts",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -328,7 +328,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/types.ts",
-            "line": 19
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -363,7 +363,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/types.ts",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -401,7 +401,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/types.ts",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -438,7 +438,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/types.ts",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -470,7 +470,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/types.ts",
-            "line": 23
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -502,7 +502,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/types.ts",
-            "line": 24
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -522,6 +522,126 @@
           }
         },
         {
+          "id": "api-component_3Astatistic_2FStatistic-props-dir",
+          "name": "dir",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Sets the text direction of the root element, such as ltr, rtl, or auto.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/statistic/Statistic.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Astatistic_2FStatistic-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "The root element’s DOM ID, used by label references, selectors, and fragment links.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/statistic/Statistic.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Astatistic_2FStatistic-props-lang",
+          "name": "lang",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Identifies the language of the root content for screen-reader pronunciation and browser text processing.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/statistic/Statistic.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Astatistic_2FStatistic-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that provide a supplementary description for the root.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/statistic/Statistic.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Astatistic_2FStatistic-props-aria_2Dhidden",
+          "name": "aria-hidden",
+          "kind": "props",
+          "type": {
+            "text": "Booleanish | undefined",
+            "literals": [
+              "\"false\"",
+              "\"true\"",
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Controls whether the element and descendants are hidden from the accessibility tree, without changing visual display or keyboard focus.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/statistic/Statistic.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Astatistic_2FStatistic-slots-title",
           "name": "title",
           "kind": "slots",
@@ -534,7 +654,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/Statistic.vue",
-            "line": 37
+            "line": 38
           },
           "origin": "declared",
           "nullable": false
@@ -552,7 +672,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/Statistic.vue",
-            "line": 38
+            "line": 39
           },
           "origin": "declared",
           "nullable": false
@@ -570,7 +690,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/Statistic.vue",
-            "line": 39
+            "line": 40
           },
           "origin": "declared",
           "nullable": false
@@ -588,7 +708,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/Statistic.vue",
-            "line": 40
+            "line": 41
           },
           "origin": "declared",
           "nullable": false
@@ -612,7 +732,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/statistic/Statistic.vue",
-            "line": 41
+            "line": 42
           },
           "origin": "declared",
           "nullable": false

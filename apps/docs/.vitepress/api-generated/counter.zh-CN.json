@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
-            "line": 14
+            "line": 18
           },
           "origin": "declared",
           "required": true,
@@ -47,7 +47,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
-            "line": 15
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -79,7 +79,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
-            "line": 16
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -107,11 +107,11 @@
             "literals": [],
             "references": []
           },
-          "description": "显示的小数位数，结果按该位数格式化。",
+          "description": "小数位数，取 0 至 100 之间的整数。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
-            "line": 17
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -143,7 +143,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
-            "line": 18
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -175,7 +175,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
-            "line": 19
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -207,7 +207,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
-            "line": 20
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -235,7 +235,7 @@
             "literals": [],
             "references": []
           },
-          "description": "替代文本前缀的展示型组件；测量布局时会额外挂载一份，因此应避免内部状态和副作用。",
+          "description": "替代文本前缀的组件，在可见读数中挂载一次。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
@@ -267,7 +267,7 @@
             "literals": [],
             "references": []
           },
-          "description": "替代文本后缀的展示型组件；测量布局时会额外挂载一份，因此应避免内部状态和副作用。",
+          "description": "替代文本后缀的组件，在可见读数中挂载一次。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
@@ -672,6 +672,126 @@
           }
         },
         {
+          "id": "api-component_3Acounter_2FCounter-props-dir",
+          "name": "dir",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "设置根元素及其文本的书写方向，例如 ltr、rtl 或 auto。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/counter/Counter.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acounter_2FCounter-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "根元素的 DOM ID，用于标签关联、选择器和页面定位。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/counter/Counter.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acounter_2FCounter-props-lang",
+          "name": "lang",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "标记根元素内容的语言，供读屏发音和浏览器文本处理使用。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/counter/Counter.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acounter_2FCounter-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用为根元素提供补充描述的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/counter/Counter.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acounter_2FCounter-props-aria_2Dhidden",
+          "name": "aria-hidden",
+          "kind": "props",
+          "type": {
+            "text": "Booleanish | undefined",
+            "literals": [
+              "\"false\"",
+              "\"true\"",
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "控制元素及其后代是否从无障碍树中隐藏；不会改变视觉显示或键盘焦点。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/counter/Counter.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Acounter_2FCounter-events-complete",
           "name": "complete",
           "kind": "events",
@@ -718,7 +838,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
-            "line": 140
+            "line": 134
           },
           "origin": "declared",
           "nullable": false,
@@ -737,7 +857,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
-            "line": 140
+            "line": 134
           },
           "origin": "declared",
           "nullable": false,

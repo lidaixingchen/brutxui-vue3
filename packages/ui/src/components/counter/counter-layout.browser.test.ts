@@ -47,9 +47,14 @@ it.each(['rtl', 'ltr'])('%s 窄栏内的长起始值、货币前缀和数量后�
             await nextTick()
             await expect.poll(() => fits(wrapper.element)).toBe(true)
             const value = wrapper.element.querySelector('[aria-live]')!
-            const [prefix, suffix] = Array.from(value.children)
-            expect(prefix.getBoundingClientRect().right).toBeLessThan(suffix.getBoundingClientRect().left)
-            expect(value.getAttribute('aria-label')).toBe('¥-1,234,567元')
+            const prefix = value.querySelector('.metric-reading > span:first-child')!
+            const suffix = value.querySelector('.metric-reading > span:last-child')!
+            expect(prefix.textContent).toBe('¥')
+            expect(suffix.textContent).toBe('元')
+            const start = prefix.getBoundingClientRect()
+            const end = suffix.getBoundingClientRect()
+            expect(start.bottom <= end.top || start.right <= end.left + roundingTolerance).toBe(true)
+            expect(value.textContent).toBe('¥-1,234,567元')
             card.value = true
         }
     } finally {

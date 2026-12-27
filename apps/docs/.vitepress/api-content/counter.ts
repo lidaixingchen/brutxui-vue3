@@ -1,3 +1,4 @@
+import { textElementAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,15 +6,16 @@ const content = {
     members: {
         Counter: {
             props: {
+                ...textElementAttributes,
                 to: { zh: '动画的目标数值，必填。', en: 'The required target value for the count-up animation.' },
                 from: { zh: '动画起始数值；`play()` 也从该值重新开始。', en: 'The starting value; `play()` also restarts from this value.' },
                 duration: { zh: '动画时长，单位为毫秒；非正数使用组件默认时长。', en: 'Animation duration in milliseconds; non-positive values use the component default duration.' },
-                decimals: { zh: '显示的小数位数，结果按该位数格式化。', en: 'The number of displayed decimal places; values are formatted to this precision.' },
+                decimals: { zh: '小数位数，取 0 至 100 之间的整数。', en: 'The number of decimal places, clamped to an integer from 0 through 100.' },
                 decimalSeparator: { zh: '数字整数和小数部分之间显示的分隔符。', en: 'The separator displayed between the integer and fractional parts.' },
                 prefix: { zh: '显示在数值前面的文本，例如货币符号。', en: 'Text displayed before the number, such as a currency symbol.' },
                 suffix: { zh: '显示在数值后面的文本，例如百分号或加号。', en: 'Text displayed after the number, such as a percent sign or plus sign.' },
-                prefixComponent: { zh: '替代文本前缀的展示型组件；测量布局时会额外挂载一份，因此应避免内部状态和副作用。', en: 'A display component used instead of the text prefix. It is mounted again for layout measurement, so avoid internal state and side effects.' },
-                suffixComponent: { zh: '替代文本后缀的展示型组件；测量布局时会额外挂载一份，因此应避免内部状态和副作用。', en: 'A display component used instead of the text suffix. It is mounted again for layout measurement, so avoid internal state and side effects.' },
+                prefixComponent: { zh: '替代文本前缀的组件，在可见读数中挂载一次。', en: 'Replaces the text prefix with a component mounted once in the visible reading.' },
+                suffixComponent: { zh: '替代文本后缀的组件，在可见读数中挂载一次。', en: 'Replaces the text suffix with a component mounted once in the visible reading.' },
                 animatePrefix: { zh: '存在 `prefixComponent` 时是否渲染该组件；关闭后显示 `prefix` 文本。', en: 'Whether to render `prefixComponent` when provided; when false, the `prefix` text is shown.' },
                 animateSuffix: { zh: '存在 `suffixComponent` 时是否渲染该组件；关闭后显示 `suffix` 文本。', en: 'Whether to render `suffixComponent` when provided; when false, the `suffix` text is shown.' },
                 separator: { zh: '千位分隔符；设为空字符串可关闭千分位分组，但仍应用 `decimalSeparator`。', en: 'The thousands separator. An empty string disables digit grouping while retaining `decimalSeparator`.' },

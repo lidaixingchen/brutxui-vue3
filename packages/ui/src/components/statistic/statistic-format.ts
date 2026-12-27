@@ -95,10 +95,14 @@ export function roundFraction(
     return { carry: 0n, fraction: roundedStr }
 }
 
-export function formatStatisticValue(
+export function formatStatisticValue(value: StatisticValue, options: FormatNumberOptions = {}): string {
+    return formatStatisticGroups(value, options).join('')
+}
+
+export function formatStatisticGroups(
     value: StatisticValue,
     options: FormatNumberOptions = {},
-): string {
+): string[] {
     const {
         locale = 'zh-CN',
         precision,
@@ -109,7 +113,7 @@ export function formatStatisticValue(
 
     const parsed = parseNumeric(value)
     if (!parsed) {
-        return placeholder
+        return [placeholder]
     }
 
     const { fracPart } = parsed
@@ -132,54 +136,42 @@ export function formatStatisticValue(
         isNegative = false
     }
 
+    // 让 Intl 决定符号、方向和小数点的位置，实际小数沿用精确舍入后的字符串。
+    const numberOptions: Intl.NumberFormatOptions = {
+        useGrouping: true,
+        minimumFractionDigits: fractionResult ? 1 : 0,
+    }
     let nf: Intl.NumberFormat
     try {
-        nf = new Intl.NumberFormat(locale, { useGrouping: true })
+        nf = new Intl.NumberFormat(locale, numberOptions)
     } catch {
-        nf = new Intl.NumberFormat('zh-CN', { useGrouping: true })
+        nf = new Intl.NumberFormat('zh-CN', numberOptions)
     }
 
-    const bigIntValue = BigInt(intPart)
-    const parts = nf.formatToParts(bigIntValue)
-
-    let defaultDecimalSep = '.'
-    try {
-        const decimalParts = nf.formatToParts(1.1)
-        const found = decimalParts.find((p) => p.type === 'decimal')
-        if (found) defaultDecimalSep = found.value
-    } catch {
-        defaultDecimalSep = '.'
-    }
-
-    const activeDecimalSep = decimalSeparator !== undefined ? decimalSeparator : defaultDecimalSep
-
-    let formattedInt = ''
-    for (const part of parts) {
+    const magnitude = BigInt(intPart)
+    const integer = isNegative ? (magnitude === 0n ? -0 : -magnitude) : magnitude
+    const groups: string[] = []
+    let current = ''
+    for (const part of nf.formatToParts(integer)) {
         if (part.type === 'group') {
-            if (groupSeparator !== undefined) {
-                formattedInt += groupSeparator
-            } else {
-                formattedInt += part.value
-            }
-        } else if (part.type === 'integer') {
-            formattedInt += part.value
+            groups.push(current + (groupSeparator ?? part.value))
+            current = ''
+        } else if (part.type === 'decimal') {
+            current += decimalSeparator ?? part.value
+        } else if (part.type === 'fraction') {
+            current += localizeFraction(fractionResult, nf)
+        } else {
+            current += part.value
         }
     }
+    groups.push(current)
+    return groups
+}
 
-    if (isNegative) {
-        let minusChar = '-'
-        try {
-            const minusParts = nf.formatToParts(-1n)
-            const foundMinus = minusParts.find((p) => p.type === 'minusSign')
-            if (foundMinus) minusChar = foundMinus.value
-        } catch {
-            minusChar = '-'
-        }
-        formattedInt = minusChar + formattedInt
-    }
+function localizeFraction(fraction: string, formatter: Intl.NumberFormat) {
+    const { locale, numberingSystem } = formatter.resolvedOptions()
+    if (numberingSystem === 'latn') return fraction
 
-    if (fractionResult.length > 0) {
-        return formattedInt + activeDecimalSep + fractionResult
-    }
-    return formattedInt
+    const digits = new Intl.NumberFormat(locale, { numberingSystem, useGrouping: false })
+    return fraction.replace(/\d/g, digit => digits.format(Number(digit)))
 }

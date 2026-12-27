@@ -43,7 +43,7 @@ describe('Statistic card layout', () => {
         expect(slotMounts).toBe(1)
     })
 
-    it('scales a long formatted value to its 272px container without horizontal overflow', async () => {
+    it('fits a long formatted value inside its card at a readable size', async () => {
         mounted = mount(defineComponent({
             setup: () => () => h('div', { style: { width: '272px' } }, [
                 h(Statistic, {
@@ -63,10 +63,12 @@ describe('Statistic card layout', () => {
         const viewport = mounted.element.querySelector<HTMLElement>('.statistic-content-viewport')!
         const root = viewport.parentElement!.parentElement!
         const content = mounted.element.querySelector<HTMLElement>('.statistic-content')!
-        const scale = new DOMMatrixReadOnly(getComputedStyle(content).transform).a
+        const reading = content.querySelector<HTMLElement>('.metric-reading')!
 
         expect(mounted.element.textContent).toContain('¥123,456,789.50元')
-        expect(scale).toBeLessThan(1)
+        expect(parseFloat(getComputedStyle(reading).fontSize)).toBeGreaterThanOrEqual(
+            parseFloat(getComputedStyle(document.documentElement).fontSize),
+        )
         expect(content.getBoundingClientRect().width).toBeLessThanOrEqual(viewport.getBoundingClientRect().width)
         expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth)
     })

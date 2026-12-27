@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
-            "line": 14
+            "line": 18
           },
           "origin": "declared",
           "required": true,
@@ -47,7 +47,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
-            "line": 15
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -79,7 +79,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
-            "line": 16
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -107,11 +107,11 @@
             "literals": [],
             "references": []
           },
-          "description": "The number of displayed decimal places; values are formatted to this precision.",
+          "description": "The number of decimal places, clamped to an integer from 0 through 100.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
-            "line": 17
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -143,7 +143,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
-            "line": 18
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -175,7 +175,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
-            "line": 19
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -207,7 +207,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
-            "line": 20
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -235,7 +235,7 @@
             "literals": [],
             "references": []
           },
-          "description": "A display component used instead of the text prefix. It is mounted again for layout measurement, so avoid internal state and side effects.",
+          "description": "Replaces the text prefix with a component mounted once in the visible reading.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
@@ -267,7 +267,7 @@
             "literals": [],
             "references": []
           },
-          "description": "A display component used instead of the text suffix. It is mounted again for layout measurement, so avoid internal state and side effects.",
+          "description": "Replaces the text suffix with a component mounted once in the visible reading.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
@@ -672,6 +672,126 @@
           }
         },
         {
+          "id": "api-component_3Acounter_2FCounter-props-dir",
+          "name": "dir",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Sets the text direction of the root element, such as ltr, rtl, or auto.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/counter/Counter.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acounter_2FCounter-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "The root element’s DOM ID, used by label references, selectors, and fragment links.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/counter/Counter.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acounter_2FCounter-props-lang",
+          "name": "lang",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Identifies the language of the root content for screen-reader pronunciation and browser text processing.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/counter/Counter.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acounter_2FCounter-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that provide a supplementary description for the root.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/counter/Counter.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acounter_2FCounter-props-aria_2Dhidden",
+          "name": "aria-hidden",
+          "kind": "props",
+          "type": {
+            "text": "Booleanish | undefined",
+            "literals": [
+              "\"false\"",
+              "\"true\"",
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Controls whether the element and descendants are hidden from the accessibility tree, without changing visual display or keyboard focus.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/counter/Counter.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Acounter_2FCounter-events-complete",
           "name": "complete",
           "kind": "events",
@@ -718,7 +838,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
-            "line": 140
+            "line": 134
           },
           "origin": "declared",
           "nullable": false,
@@ -737,7 +857,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
-            "line": 140
+            "line": 134
           },
           "origin": "declared",
           "nullable": false,

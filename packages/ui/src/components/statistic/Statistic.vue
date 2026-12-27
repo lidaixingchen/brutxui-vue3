@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, type CSSProperties } from 'vue'
+import { computed } from 'vue'
 import { ArrowUp, ArrowDown } from '@lucide/vue'
 import { cn } from '@/lib/utils'
-import { cancelAnimationFrame, getResizeObserverCtor, requestAnimationFrame } from '@/lib/env'
+import { optionalSlotElement } from '@/lib/slot-utils'
+import { MetricValue } from '@/lib/metric-value'
 import { useLocale } from '@/composables/useLocale'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import type { StatisticProps, StatisticValue } from './types'
@@ -13,7 +14,7 @@ import {
     statisticValueVariants,
     statisticTrendVariants,
 } from './statistic-variants'
-import { formatStatisticValue } from './statistic-format'
+import { formatStatisticGroups } from './statistic-format'
 
 const props = withDefaults(defineProps<StatisticProps>(), {
     value: undefined,
@@ -41,13 +42,9 @@ defineSlots<{
     default?: (props: { value: StatisticValue; formattedValue: string }) => unknown
 }>()
 
+const Title = optionalSlotElement('div')
+const Unit = optionalSlotElement('span')
 const { locale: currentLocale, t } = useLocale()
-
-const rootRef = ref<HTMLElement | null>(null)
-const contentRef = ref<HTMLElement | null>(null)
-const contentScale = ref(1)
-let resizeObserver: ResizeObserver | null = null
-let contentScaleRafId: number | null = null
 
 const resolvedLocale = computed(() => {
     if (props.locale) return props.locale
@@ -57,11 +54,11 @@ const resolvedLocale = computed(() => {
 
 const resolvedPlaceholder = computed(() => props.placeholder ?? '-')
 
-const formattedValue = computed(() => {
+const groups = computed(() => {
     if (props.formatter) {
-        return props.formatter(props.value)
+        return [props.formatter(props.value)]
     }
-    return formatStatisticValue(props.value, {
+    return formatStatisticGroups(props.value, {
         locale: resolvedLocale.value,
         precision: props.precision,
         decimalSeparator: props.decimalSeparator,
@@ -69,6 +66,8 @@ const formattedValue = computed(() => {
         placeholder: resolvedPlaceholder.value,
     })
 })
+
+const formattedValue = computed(() => groups.value.join(''))
 
 const trendLabel = computed(() => {
     if (props.trend === 'up') return t('statistic.up')
@@ -108,101 +107,41 @@ const trendIconClasses = computed(() =>
     cn(iconSizeVariants({ size: iconSize.value }), 'stroke-[3]')
 )
 
-const prefixClasses = computed(() =>
-    cn('text-brutal-muted-foreground font-bold', props.size === 'sm' ? 'text-sm' : props.size === 'lg' ? 'text-xl' : 'text-base')
+const unitClasses = computed(() =>
+    cn('min-w-0 max-w-1/4 shrink-0 font-bold text-brutal-muted-foreground wrap-anywhere', props.size === 'sm' ? 'text-sm' : props.size === 'lg' ? 'text-xl' : 'text-base')
 )
-
-const suffixClasses = computed(() =>
-    cn('text-brutal-muted-foreground font-bold', props.size === 'sm' ? 'text-sm' : props.size === 'lg' ? 'text-xl' : 'text-base')
-)
-
-function updateContentScale() {
-    const content = contentRef.value
-    const viewport = content?.parentElement
-    if (!content || !viewport) return
-
-    const availableWidth = viewport.clientWidth
-    const naturalWidth = content.scrollWidth
-    if (!availableWidth || !naturalWidth) return
-
-    contentScale.value = naturalWidth > availableWidth ? availableWidth / naturalWidth : 1
-}
-
-function scheduleContentScaleUpdate() {
-    if (contentScaleRafId !== null) return
-
-    contentScaleRafId = requestAnimationFrame(() => {
-        contentScaleRafId = null
-        updateContentScale()
-    })
-}
-
-const contentScaleStyle = computed<CSSProperties | undefined>(() => {
-    if (contentScale.value >= 1) return undefined
-
-    return {
-        transform: 'scale(' + contentScale.value + ')',
-        transformOrigin: 'left center',
-    }
-})
-
-onMounted(() => {
-    nextTick(() => {
-        updateContentScale()
-
-        const root = rootRef.value
-        const ResizeObserverCtor = getResizeObserverCtor()
-        if (!root || !ResizeObserverCtor) return
-
-        resizeObserver = new ResizeObserverCtor(scheduleContentScaleUpdate)
-        resizeObserver.observe(root)
-        if (contentRef.value) resizeObserver.observe(contentRef.value)
-    })
-})
-
-onUpdated(scheduleContentScaleUpdate)
-
-onBeforeUnmount(() => {
-    if (contentScaleRafId !== null) {
-        cancelAnimationFrame(contentScaleRafId)
-        contentScaleRafId = null
-    }
-
-    resizeObserver?.disconnect()
-    resizeObserver = null
-})
 </script>
 
 <template>
-    <div ref="rootRef" :class="classes">
-        <div v-if="title || $slots.title" :class="titleClasses">
+    <div :class="classes">
+        <Title v-if="title || $slots.title" :class="titleClasses">
             <slot name="title" :title="title">{{ title }}</slot>
-        </div>
-        <div class="statistic-content-viewport w-full min-w-0 overflow-hidden">
-            <div ref="contentRef" :class="contentClasses" :style="contentScaleStyle">
-                <span v-if="prefix || $slots.prefix" :class="prefixClasses">
+        </Title>
+        <div class="statistic-content-viewport w-full min-w-0">
+            <div :class="contentClasses">
+                <Unit v-if="prefix || $slots.prefix" :class="unitClasses">
                     <slot name="prefix" :prefix="prefix">{{ prefix }}</slot>
-                </span>
+                </Unit>
                 <span v-if="trend && trendPlacement === 'start'" :class="trendClasses">
                     <slot name="trend" :trend="trend" :label="trendLabel">
                         <component :is="trendIcon" :class="trendIconClasses" aria-hidden="true" />
                         <span class="sr-only">{{ trendLabel }}</span>
                     </slot>
                 </span>
-                <span :class="valueClasses">
-                    <slot :value="value" :formatted-value="formattedValue">
-                        {{ formattedValue }}
-                    </slot>
-                </span>
-                <span v-if="trend && trendPlacement === 'end'" :class="trendClasses">
+                <MetricValue :class="valueClasses" :groups="groups">
+                    <template v-if="$slots.default" #default>
+                        <slot :value="value" :formatted-value="formattedValue" />
+                    </template>
+                </MetricValue>
+                <span v-if="trend && trendPlacement === 'end'" class="self-baseline-last" :class="trendClasses">
                     <slot name="trend" :trend="trend" :label="trendLabel">
                         <component :is="trendIcon" :class="trendIconClasses" aria-hidden="true" />
                         <span class="sr-only">{{ trendLabel }}</span>
                     </slot>
                 </span>
-                <span v-if="suffix || $slots.suffix" :class="suffixClasses">
+                <Unit v-if="suffix || $slots.suffix" class="self-baseline-last" :class="unitClasses">
                     <slot name="suffix" :suffix="suffix">{{ suffix }}</slot>
-                </span>
+                </Unit>
             </div>
         </div>
     </div>

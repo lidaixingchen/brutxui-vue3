@@ -1,16 +1,20 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onBeforeUnmount, useSlots, type Component, type CSSProperties } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount, type Component, type CSSProperties } from 'vue';
 import { type VariantProps } from 'class-variance-authority';
+import { optionalSlotElement } from '@/lib/slot-utils';
+import { MetricValue } from '@/lib/metric-value';
+import type { TextElementAttributes } from '@/lib/native-element-attributes';
 import { cn } from '@/lib/utils';
-import { getResizeObserverCtor, requestAnimationFrame, cancelAnimationFrame } from '@/lib/env';
+import { requestAnimationFrame, cancelAnimationFrame } from '@/lib/env';
 import { useReducedMotion } from '@/composables/useReducedMotion';
 import { counterVariants } from './counter-variants';
 
 const DEFAULT_COUNTER_DURATION = 2000
+const MAX_FIXED_DECIMALS = 100
 
 type CounterVariantProps = VariantProps<typeof counterVariants>;
 
-interface CounterProps {
+interface CounterProps extends /* @vue-ignore */ TextElementAttributes {
     to: number;
     from?: number;
     duration?: number;
@@ -18,10 +22,6 @@ interface CounterProps {
     decimalSeparator?: string;
     prefix?: string;
     suffix?: string;
-    // 约束：prefixComponent / suffixComponent 必须是纯展示型（无内部状态）组件。
-    // 缩放测量会将其同时挂载到隐藏的 measure 测量节点与可见节点各一份实例；
-    // 若组件依赖内部状态 / useId / 定时器 / 随机内容 / 动画等副作用，两份实例会重复执行逻辑，
-    // 且可能因状态不同导致测量宽度与实际渲染宽度不一致。
     prefixComponent?: Component;
     suffixComponent?: Component;
     animatePrefix?: boolean;
@@ -63,14 +63,11 @@ const emit = defineEmits<{
     complete: [];
 }>();
 
-const slots = useSlots();
+const Title = optionalSlotElement('span')
+const duration = computed(() => props.duration > 0 ? props.duration : DEFAULT_COUNTER_DURATION)
 const prefersReducedMotion = useReducedMotion()
 const current = ref(props.from);
 const isAnimating = ref(false);
-const rootRef = ref<HTMLElement | null>(null);
-const measureRef = ref<HTMLElement | null>(null);
-const scaleFactor = ref(1);
-const ResizeObserverCtor = getResizeObserverCtor();
 let rafId: number | null = null;
 let startTime: number | null = null;
 
@@ -80,22 +77,20 @@ function easingFn(t: number): number {
     return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
-function formatNumber(val: number): string {
-    const fixed = val.toFixed(props.decimals);
-    // separator 为空串时仅取消千分位，仍需应用自定义 decimalSeparator（toFixed 恒产出 '.'）
-    // 千分位与小数分隔符均用函数形式替换，避免 separator / decimalSeparator 中的
-    // $& / $' / `$` 等被 String.replace 当作特殊模式展开
-    if (!props.separator) return fixed.replace('.', () => props.decimalSeparator);
-    const [int, dec] = fixed.split('.');
-    const formatted = int.replace(/\B(?=(\d{3})+(?!\d))/g, () => props.separator);
-    return dec !== undefined ? `${formatted}${props.decimalSeparator}${dec}` : formatted;
+function formatGroups(val: number): string[] {
+    const precision = Math.min(MAX_FIXED_DECIMALS, Math.max(0, props.decimals))
+    const [int, dec] = val.toFixed(precision).split('.')
+    const groups = int.split(/\B(?=(?:\d{3})+(?!\d))/g)
+    return groups.map((group, index) => {
+        if (index < groups.length - 1) return group + props.separator
+        return dec === undefined ? group : group + props.decimalSeparator + dec
+    })
 }
 
 function animate(ts: number) {
     if (startTime === null) startTime = ts;
     const elapsed = ts - startTime;
-    const duration = props.duration > 0 ? props.duration : DEFAULT_COUNTER_DURATION;
-    const progress = Math.min(elapsed / duration, 1);
+    const progress = Math.min(elapsed / duration.value, 1);
     const eased = easingFn(progress);
     current.value = props.from + (props.to - props.from) * eased;
 
@@ -113,7 +108,6 @@ function play() {
     stop();
     startTime = null;
 
-    // 如果用户偏好减少动画，直接显示目标值
     if (prefersReducedMotion.value) {
         current.value = props.to;
         emit('complete');
@@ -139,35 +133,9 @@ watch(prefersReducedMotion, reduced => {
 
 defineExpose({ play, stop });
 
-function updateScale() {
-    const measure = measureRef.value;
-    const root = rootRef.value;
-    if (!measure || !root) return;
-    const naturalWidth = Math.max(measure.scrollWidth, root.scrollWidth);
-    const constrainedWidth = root.parentElement?.clientWidth ?? root.clientWidth;
-    if (naturalWidth > constrainedWidth) {
-        scaleFactor.value = constrainedWidth / naturalWidth;
-    } else {
-        scaleFactor.value = 1;
-    }
-}
-
 onMounted(() => {
     if (props.autoStart) play();
 });
-
-watch(isAnimating, updateScale, { flush: 'post' });
-
-watch([rootRef, measureRef], ([root, measure], _previous, onCleanup) => {
-    if (!root || !measure) return;
-    updateScale();
-    if (!ResizeObserverCtor) return;
-    const observer = new ResizeObserverCtor(updateScale);
-    observer.observe(root);
-    observer.observe(measure);
-    if (root.parentElement) observer.observe(root.parentElement);
-    onCleanup(() => observer.disconnect());
-}, { flush: 'post' });
 
 onBeforeUnmount(stop);
 
@@ -180,124 +148,70 @@ watch(() => [props.to, props.from] as const, () => {
     }
 });
 
-watch(() => props.duration, (newDuration, oldDuration) => {
+watch(duration, (newDuration, oldDuration) => {
     if (startTime === null || rafId === null) return;
-    if (!newDuration || !oldDuration) return;
     const now = performance.now();
     const elapsed = now - startTime;
     const oldProgress = Math.min(elapsed / oldDuration, 1);
     startTime = now - oldProgress * newDuration;
 });
 
-const formattedCurrent = computed(() => formatNumber(current.value));
+const groups = computed(() => formatGroups(current.value))
+const formattedCurrent = computed(() => groups.value.join(''));
 
-const finalNumber = computed(() => formatNumber(props.to));
+const finalNumber = computed(() => formatGroups(props.to).join(''));
 
 // 动画期间预留较长一端的空间，静止时按当前读数排版。
 const measuredNumber = computed(() => {
     if (!isAnimating.value) return formattedCurrent.value;
-    const start = formatNumber(props.from);
+    const start = formatGroups(props.from).join('');
     return start.length > finalNumber.value.length ? start : finalNumber.value;
 });
 
-const accessibleValue = computed(() =>
-    `${props.prefix}${isAnimating.value ? finalNumber.value : formattedCurrent.value}${props.suffix}`
-);
-
-if (!ResizeObserverCtor) {
-    watch([formattedCurrent, props], updateScale, { flush: 'post' });
-}
-
-const hasCustomPrefix = computed(() => !!props.prefixComponent);
-const hasCustomSuffix = computed(() => !!props.suffixComponent);
-const hasContainer = computed(() => props.card || !!props.title || !!slots.title);
-
-// 居中布局与缩放共用中心点，保持两侧数字都在可见范围内。
-const scaleStyle = computed(() => {
-    if (scaleFactor.value >= 1) return undefined;
-    return {
-        transform: `scale(${scaleFactor.value})`,
-    };
-});
-
+const measure = computed(() => `${props.prefix}${measuredNumber.value}${props.suffix}`)
 const classes = computed(() =>
-    cn(counterVariants({ variant: props.variant, size: props.size }), 'col-start-1 row-start-1 w-max max-w-none', !hasContainer.value && props.class)
-);
-
-const measureClasses = computed(() =>
-    cn(classes.value, 'invisible whitespace-nowrap !max-w-none')
-);
-
-const valueContainerClasses = computed(() => cn(
-    'inline-grid max-w-full min-w-0 grid-cols-[minmax(0,1fr)] items-center overflow-clip',
-    scaleFactor.value < 1 ? 'justify-items-center' : 'justify-items-start'
-));
-
+    cn(counterVariants({ variant: props.variant, size: props.size }))
+)
+const inlineValueClasses = computed(() => cn(classes.value, props.class))
+const inlineClasses = 'inline-flex min-w-0 max-w-full'
 const containerClasses = computed(() =>
     cn(
-        'flex flex-col min-w-0',
-        props.card && 'p-4 border-2 border-brutal bg-brutal-bg shadow-brutal',
-        props.class
+        'flex min-w-0 max-w-full flex-col',
+        props.card && 'rounded-brutal border-3 border-brutal bg-brutal-bg p-4 shadow-brutal',
+        props.class,
     )
-);
+)
 
-const titleClasses = 'text-xs font-bold text-brutal-muted-foreground uppercase tracking-wider mb-2 select-none';
+const titleClasses = 'mb-2 text-xs font-bold tracking-wider text-brutal-muted-foreground uppercase wrap-anywhere'
 </script>
 
 <template>
-    <div v-if="hasContainer" :class="containerClasses">
-        <span v-if="title || $slots.title" :class="titleClasses">
+    <span :class="card || title || $slots.title ? containerClasses : inlineClasses">
+        <Title v-if="title || $slots.title" :class="titleClasses">
             <slot name="title">{{ title }}</slot>
-        </span>
-
-        <span :class="valueContainerClasses" :style="valueStyle">
-            <span ref="measureRef" dir="ltr" :class="measureClasses" aria-hidden="true">
-                <span v-if="animatePrefix && hasCustomPrefix" class="inline-flex">
-                    <component :is="prefixComponent" />
-                </span>
-                <span v-else-if="prefix">{{ prefix }}</span>
-                {{ measuredNumber }}
-                <span v-if="animateSuffix && hasCustomSuffix" class="inline-flex">
-                    <component :is="suffixComponent" />
-                </span>
-                <span v-else-if="suffix">{{ suffix }}</span>
-            </span>
-            <span ref="rootRef" dir="ltr" :class="classes" :style="scaleStyle" :aria-live="isAnimating ? 'off' : 'polite'" :aria-label="accessibleValue">
-                <span v-if="animatePrefix && hasCustomPrefix" class="inline-flex">
-                    <component :is="prefixComponent" />
-                </span>
-                <span v-else-if="prefix">{{ prefix }}</span>
-                {{ formattedCurrent }}
-                <span v-if="animateSuffix && hasCustomSuffix" class="inline-flex">
-                    <component :is="suffixComponent" />
-                </span>
-                <span v-else-if="suffix">{{ suffix }}</span>
-            </span>
-        </span>
-    </div>
-
-    <span v-else :class="valueContainerClasses" :style="valueStyle">
-        <span ref="measureRef" dir="ltr" :class="measureClasses" aria-hidden="true">
-            <span v-if="animatePrefix && hasCustomPrefix" class="inline-flex">
-                <component :is="prefixComponent" />
-            </span>
-            <span v-else-if="prefix">{{ prefix }}</span>
-            {{ measuredNumber }}
-            <span v-if="animateSuffix && hasCustomSuffix" class="inline-flex">
-                <component :is="suffixComponent" />
-            </span>
-            <span v-else-if="suffix">{{ suffix }}</span>
-        </span>
-        <span ref="rootRef" dir="ltr" :class="classes" :style="scaleStyle" :aria-live="isAnimating ? 'off' : 'polite'" :aria-label="accessibleValue">
-            <span v-if="animatePrefix && hasCustomPrefix" class="inline-flex">
-                <component :is="prefixComponent" />
-            </span>
-            <span v-else-if="prefix">{{ prefix }}</span>
-            {{ formattedCurrent }}
-            <span v-if="animateSuffix && hasCustomSuffix" class="inline-flex">
-                <component :is="suffixComponent" />
-            </span>
-            <span v-else-if="suffix">{{ suffix }}</span>
+        </Title>
+        <span
+            dir="ltr"
+            :class="card || title || $slots.title ? classes : inlineValueClasses"
+            :style="valueStyle"
+            :aria-live="isAnimating ? 'off' : 'polite'"
+            aria-atomic="true"
+        >
+            <span v-if="isAnimating" class="sr-only select-none">{{ prefix }}{{ finalNumber }}{{ suffix }}</span>
+            <MetricValue :measure="measure" :groups="groups" :animating="isAnimating">
+                <template #prefix>
+                    <span v-if="animatePrefix && prefixComponent" class="inline-flex max-w-full">
+                        <component :is="prefixComponent" />
+                    </span>
+                    <span v-else-if="prefix">{{ prefix }}</span>
+                </template>
+                <template #suffix>
+                    <span v-if="animateSuffix && suffixComponent" class="inline-flex max-w-full">
+                        <component :is="suffixComponent" />
+                    </span>
+                    <span v-else-if="suffix">{{ suffix }}</span>
+                </template>
+            </MetricValue>
         </span>
     </span>
 </template>

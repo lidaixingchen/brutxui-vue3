@@ -3,8 +3,8 @@ import { brutalDestructiveTextClasses } from '@/lib/semantic-text-variants'
 
 export const counterVariants = cva(
     [
-        'inline-flex items-baseline tabular-nums whitespace-nowrap',
-        'font-black',
+        'inline-flex items-baseline tabular-nums',
+        'font-mono font-bold tracking-normal',
         'max-w-full min-w-0',
         '[--brutal-counter-color-weight:35%]',
     ],
@@ -13,9 +13,7 @@ export const counterVariants = cva(
             variant: {
                 default: 'text-brutal-fg',
                 primary: 'text-[color-mix(in_srgb,var(--brutal-primary)_var(--brutal-counter-color-weight),var(--brutal-fg))]',
-                // accent 作为文字色（黄色高亮）为有意设计：供深色/彩色背景上突出统计值；
-                // 浅色主题下对比度偏低属已知限制（库内 accent 常规用法为表面色 bg-brutal-accent text-brutal-accent-foreground）
-                accent: 'text-brutal-accent',
+                accent: 'text-[color-mix(in_srgb,var(--brutal-accent)_var(--brutal-counter-color-weight),var(--brutal-fg))]',
                 success: 'text-[color-mix(in_srgb,var(--brutal-success)_var(--brutal-counter-color-weight),var(--brutal-fg))]',
                 danger: brutalDestructiveTextClasses,
             },
