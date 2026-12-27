@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, type HTMLAttributes } from 'vue'
+import type { ElementLabelAttributes } from '@/lib/field-attributes'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 import { ProgressRoot, ProgressIndicator } from 'reka-ui'
@@ -8,7 +9,7 @@ import { progressRootVariants, progressIndicatorVariants } from './progress-vari
 type ProgressRootVariantProps = VariantProps<typeof progressRootVariants>
 type ProgressIndicatorVariantProps = VariantProps<typeof progressIndicatorVariants>
 
-interface ProgressProps {
+interface ProgressProps extends /* @vue-ignore */ ElementLabelAttributes {
     class?: string
     modelValue?: number
     max?: number
@@ -74,6 +75,10 @@ const percentage = computed(() => {
 
 const rootModelValue = computed(() => props.indeterminate ? null : sanitizedValue.value)
 
+const indicatorAttrs = { 'aria-hidden': true } satisfies HTMLAttributes
+const label = computed(() => props.showLabel && !props.indeterminate ? `${Math.round(percentage.value)}%` : undefined)
+const getValueText = () => label.value
+
 const labelClasses = computed(() =>
     cn('absolute inset-0 flex items-center justify-center pointer-events-none')
 )
@@ -88,15 +93,15 @@ const labelContentClasses = computed(() =>
         :class="classes"
         :model-value="rootModelValue"
         :max="sanitizedMax"
-        :aria-valuetext="showLabel && !indeterminate ? `${Math.round(percentage)}%` : undefined"
+        :get-value-text="getValueText"
     >
         <ProgressIndicator
             :class="indicatorClasses"
             :style="indicatorStyle"
-            aria-hidden="true"
+            v-bind="indicatorAttrs"
         />
-        <span v-if="showLabel && !indeterminate" :class="labelClasses">
-            <span :class="labelContentClasses">{{ Math.round(percentage) }}%</span>
+        <span v-if="label" :class="labelClasses">
+            <span :class="labelContentClasses">{{ label }}</span>
         </span>
     </ProgressRoot>
 </template>

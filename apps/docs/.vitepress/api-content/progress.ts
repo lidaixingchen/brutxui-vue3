@@ -1,3 +1,4 @@
+import { elementLabelAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,6 +6,7 @@ const content = {
     members: {
         Progress: {
             props: {
+                ...elementLabelAttributes,
                 class: { zh: '追加到进度条根轨道的 CSS 类。', en: 'CSS classes added to the progress root track.' },
                 modelValue: { zh: '当前进度数值；超出范围或非有限值会归一化到 `0...max` 内。', en: 'The current progress value; values outside the range or non-finite values are normalized to `0...max`.' },
                 max: { zh: '进度上限；必须是正的有限数，否则组件回退到 `100`。', en: 'The upper progress bound; non-positive or non-finite values fall back to `100`.' },

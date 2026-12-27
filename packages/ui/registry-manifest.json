@@ -1041,7 +1041,9 @@
     ],
     "composables": [],
     "directives": [],
-    "lib": []
+    "lib": [
+      "field-attributes.ts"
+    ]
   },
   "radio-group": {
     "files": [

@@ -93,3 +93,32 @@ it('业务回调主动将焦点移到列表外时保留目标', async () => {
         wrapper.unmount()
     }
 })
+
+const INITIAL_PROGRESS = 72
+const UPDATED_PROGRESS = 34
+const FULL_PROGRESS = 100
+const TRACK_TOLERANCE = 1
+
+it.each(['text', 'picture', 'picture-card'] as const)('%s 的进度数值、填充比例和文件名同步', async (listType) => {
+    const file = ref<UploadFile>({ ...failedFile(), status: 'uploading', progress: INITIAL_PROGRESS })
+    const wrapper = mount({
+        setup: () => () => h(UploadFileList, { files: [file.value], listType }),
+    })
+    try {
+        const progress = page.getByRole('progressbar', { name: fileName })
+        for (const value of [INITIAL_PROGRESS, UPDATED_PROGRESS]) {
+            file.value.progress = value
+            await nextTick()
+            await expect.element(progress).toHaveAttribute('aria-valuenow', String(value))
+            const track = progress.element()
+            const fill = track.querySelector('[aria-hidden="true"]')!
+            const start = track.getBoundingClientRect().left + track.clientLeft
+            expect(fill.getBoundingClientRect().height).toBeGreaterThan(0)
+            const expected = track.clientWidth * value / FULL_PROGRESS
+            await expect.poll(() => Math.abs(fill.getBoundingClientRect().right - start - expected)).toBeLessThanOrEqual(TRACK_TOLERANCE)
+            await expect.element(page.getByText(`${value}%`, { exact: true })).toBeVisible()
+        }
+    } finally {
+        wrapper.unmount()
+    }
+})

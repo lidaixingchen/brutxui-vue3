@@ -166,7 +166,7 @@ const successStampClasses = computed(() =>
             v-if="file.status === 'uploading'"
             class="absolute inset-0 bg-brutal-bg/80 flex flex-col items-center justify-center"
         >
-            <Progress :value="file.progress" class="w-16 h-1" />
+            <Progress :model-value="file.progress" size="sm" class="w-16 max-w-full" :aria-labelledby="fileNameId" />
             <span class="text-xs mt-1 text-brutal-muted-foreground">{{ file.progress }}%</span>
         </div>
 
@@ -259,7 +259,7 @@ const successStampClasses = computed(() =>
 
             <!-- 进度条 -->
             <div v-if="showProgress" class="mt-2">
-                <Progress :value="file.progress" class="h-1.5" />
+                <Progress :model-value="file.progress" size="sm" :aria-labelledby="fileNameId" />
                 <p class="text-xs text-brutal-muted-foreground mt-1">{{ file.progress }}%</p>
             </div>
 
