@@ -54,7 +54,7 @@ onUnmounted(() => {
             </div>
             <div class="flex justify-center mt-4">
                 <Button size="sm" class="bg-brutal-muted text-xs" @click="restart">
-                    <RotateCcw class="h-3.5 w-3.5 stroke-[3]" />
+                    <RotateCcw class="h-3.5 w-3.5 stroke-[3]" aria-hidden="true" />
                     重新播放动画
                 </Button>
             </div>

@@ -37,7 +37,7 @@ const sizes = ['sm', 'default', 'lg'] as const
                         class="flex items-start gap-2 rounded-brutal p-2 transition-colors hover:bg-brutal-muted"
                     >
                         <div :class="['h-8 w-8 shrink-0 flex items-center justify-center border-2 border-brutal', item.accent, item.foreground]">
-                            <component :is="item.icon" class="h-4 w-4 stroke-[3]" />
+                            <component :is="item.icon" class="h-4 w-4 stroke-[3]" aria-hidden="true" />
                         </div>
                         <div class="flex-1 min-w-0">
                             <p class="text-sm font-bold">
