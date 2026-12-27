@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { TagsInputRoot, type TagsInputRootProps, type TagsInputRootEmits, useForwardExpose, useForwardPropsEmits } from 'reka-ui'
 import { computed } from 'vue'
-import { NativeFormFields } from '@/lib/native-form-fields'
+import { NativeFormFields, nativeFormId } from '@/lib/native-form-fields'
 import { cn } from '@/lib/utils'
-import type { ElementLabelAttributes } from '@/lib/field-attributes'
+import type { FormControlAttributes } from '@/lib/field-attributes'
 import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { focusNativeFormControl } from '@/lib/native-form-focus'
 import { useLocale } from '@/composables/useLocale'
 import { useTagRemoval } from './tags-input-removal'
 import { provideTagsInputLabel } from './tags-input-context'
 
-interface Props extends TagsInputRootProps, /* @vue-ignore */ ElementLabelAttributes {
+interface Props extends TagsInputRootProps, /* @vue-ignore */ FormControlAttributes {
     class?: string
     ariaLabel?: string
 }
@@ -77,7 +77,7 @@ const groupAttrs = computed(() => ({
             v-if="name"
             :name="name"
             :value="tags"
-            :form="$attrs.form"
+            :form="nativeFormId($attrs.form)"
             :required="required"
             :disabled="disabled"
             @focus="onProxyFocus"

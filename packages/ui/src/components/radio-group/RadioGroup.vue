@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RadioGroupRoot } from 'reka-ui'
-import { NativeFormFields } from '@/lib/native-form-fields'
+import { NativeFormFields, nativeFormId } from '@/lib/native-form-fields'
 import { cn } from '@/lib/utils'
-import type { ElementLabelAttributes } from '@/lib/field-attributes'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
+import type { FormControlAttributes } from '@/lib/field-attributes'
 import { focusNativeFormControl, isRekaProxyFocus } from '@/lib/native-form-focus'
 import { canHandleSelectionKey } from '@/lib/selection-keyboard'
 
-interface RadioGroupProps extends /* @vue-ignore */ ElementLabelAttributes {
+interface RadioGroupProps extends /* @vue-ignore */ FormControlAttributes {
     modelValue?: string
     name?: string
     required?: boolean
@@ -58,6 +59,14 @@ function onProxyFocus(event: FocusEvent) {
     const option = root.querySelector<HTMLElement>('[role="radio"]:not(:disabled):not([data-disabled])')
     focusNativeFormControl(event.target, option ?? root)
 }
+
+const groupAttrs = computed(() => ({
+    'aria-label': props.ariaLabel,
+    onFocusCapture: onProxyFocus,
+    onKeydownCapture: trackNavigation,
+    onClickCapture: clearNavigation,
+    onKeyup: finishNavigation,
+} satisfies NativeElementAttributes))
 </script>
 
 <template>
@@ -67,12 +76,8 @@ function onProxyFocus(event: FocusEvent) {
         :required="required"
         :disabled="disabled"
         :orientation="orientation"
-        :aria-label="ariaLabel"
+        v-bind="groupAttrs"
         :class="classes"
-        @focus.capture="onProxyFocus"
-        @keydown.capture="trackNavigation"
-        @click.capture="clearNavigation"
-        @keyup="finishNavigation"
         @update:model-value="(val) => { if (typeof val === 'string') emit('update:modelValue', val) }"
     >
         <slot />
@@ -80,7 +85,7 @@ function onProxyFocus(event: FocusEvent) {
             v-if="name"
             :name="name"
             :value="selection"
-            :form="$attrs.form"
+            :form="nativeFormId($attrs.form)"
             :required="required"
             :disabled="disabled"
         />

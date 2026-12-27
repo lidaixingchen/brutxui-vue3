@@ -84,6 +84,34 @@ describe('原生必填校验焦点', () => {
         expect(document.activeElement).toBe(control.element())
     })
 
+    it('单选、标签和范围滑块随外部表单归属一起移动', async () => {
+        const owner = ref(formId)
+        const disabled = ref(false)
+        const nextOwner = 'next-owner'
+        const fields = () => ({ form: owner.value, disabled: disabled.value, required: true })
+        const { form } = mountFields(() => [
+            h('form', { id: nextOwner }),
+            h(RadioGroup, { ...fields(), name, modelValue: 'ivory', ariaLabel: '纸张' }, () =>
+                h(RadioGroupItem, { value: 'ivory', 'aria-label': '象牙白' })),
+            h(TagsInput, { ...fields(), name: 'ink', modelValue: ['蓝色'] }, () => h(TagsInputInput)),
+            h(Slider, { ...fields(), name: 'tone', modelValue: [25, 75], ariaLabel: '浓度' }),
+        ], true)
+        const next = document.getElementById(nextOwner) as HTMLFormElement
+        const entries = [[name, 'ivory'], ['ink[0]', '蓝色'], ['tone[0]', '25'], ['tone[1]', '75']]
+        expect(Array.from(new FormData(form))).toEqual(entries)
+        expect(Array.from(new FormData(next))).toEqual([])
+        owner.value = nextOwner
+        await nextTick()
+        expect(Array.from(new FormData(form))).toEqual([])
+        expect(Array.from(new FormData(next))).toEqual(entries)
+        disabled.value = true
+        await nextTick()
+        expect(Array.from(new FormData(next))).toEqual([])
+        disabled.value = false
+        await nextTick()
+        expect(Array.from(new FormData(next))).toEqual(entries)
+    })
+
     it('保留单选、标签和滑块的提交值，并只向辅助技术公开可见控件', async () => {
         const tags = ref(['蓝色'])
         const range = ref([20])

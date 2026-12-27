@@ -563,6 +563,29 @@
           }
         },
         {
+          "id": "api-component_3Atags_2Dinput_2FTagsInput-props-form",
+          "name": "form",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "通过表单 ID 关联字段，支持表单外部的输入控件。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tags-input/TagsInput.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Atags_2Dinput_2FTagsInput-events-update_3AmodelValue",
           "name": "update:modelValue",
           "kind": "events",

@@ -16,6 +16,7 @@ const props = defineProps<{
 
 const tooltip = useTemplateRef<HTMLElement>('tooltip')
 const nativeLayer = computed(() => props.anchor.closest('dialog[open], [popover]'))
+const popoverAttrs = { popover: 'manual' } satisfies Pick<HTMLElement, 'popover'>
 const fullscreen = shallowRef(props.anchor.ownerDocument.fullscreenElement)
 const portalTarget = computed(() => {
     if (nativeLayer.value) return nativeLayer.value
@@ -73,7 +74,7 @@ const classes = computed(() => cn(
             <span
                 :id="id"
                 ref="tooltip"
-                :popover="nativeLayer ? 'manual' : undefined"
+                v-bind="nativeLayer ? popoverAttrs : {}"
                 :class="classes"
                 :style="[layerStyle, floatingStyles]"
                 role="tooltip"

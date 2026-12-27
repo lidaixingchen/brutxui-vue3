@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef, useAttrs, useId, useTemplateRef } from 'vue'
+import { computed, shallowRef, useId, useTemplateRef } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import {
     SliderRoot as SliderRootPrimitive,
@@ -7,9 +7,10 @@ import {
     SliderRange as SliderRangePrimitive,
     SliderThumb as SliderThumbPrimitive,
 } from 'reka-ui'
-import { NativeFormFields } from '@/lib/native-form-fields'
+import { NativeFormFields, nativeFormId } from '@/lib/native-form-fields'
 import { cn } from '@/lib/utils'
-import type { ElementLabelAttributes } from '@/lib/field-attributes'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
+import type { FormControlAttributes } from '@/lib/field-attributes'
 import { usePrimitiveDirection } from '@/lib/primitive-direction'
 import SliderTooltip from './SliderTooltip.vue'
 import {
@@ -25,7 +26,7 @@ type SliderRootVariantProps = VariantProps<typeof sliderRootVariants>
 type SliderTrackVariantProps = VariantProps<typeof sliderTrackVariants>
 type SliderThumbVariantProps = VariantProps<typeof sliderThumbVariants>
 
-interface SliderProps extends /* @vue-ignore */ ElementLabelAttributes {
+interface SliderProps extends /* @vue-ignore */ FormControlAttributes {
     modelValue?: number[]
     name?: string
     required?: boolean
@@ -131,7 +132,6 @@ function valueToPercentage(value: number): number {
     return Math.min(100, Math.max(0, pct))
 }
 
-const attrs = useAttrs()
 const slider = useTemplateRef('slider')
 const direction = usePrimitiveDirection(() => props.dir, () => {
     const root = slider.value as (typeof slider.value & { $el: Node }) | null
@@ -214,6 +214,24 @@ function thumbValueText(index: number): string | undefined {
     const value: number | undefined = effectiveModelValue.value[index]
     return value === undefined ? undefined : props.getValueText?.(value, index)
 }
+
+const rootAttrs = computed(() => ({ 'aria-label': props.ariaLabel } satisfies NativeElementAttributes))
+const markAttrs = { 'data-slider-mark': '', 'aria-hidden': 'true' } satisfies NativeElementAttributes
+const notchAttrs = { 'data-slider-thumb-notch': '', 'aria-hidden': 'true' } satisfies NativeElementAttributes
+
+function thumbAttrs(index: number) {
+    const { ariaLabel } = props
+    return {
+        'aria-label': ariaLabel && thumbCount.value > 1 ? `${ariaLabel} ${index + 1}` : ariaLabel || undefined,
+        'aria-labelledby': props.ariaLabelledby,
+        'aria-describedby': thumbDescription(index),
+        'aria-valuetext': thumbValueText(index),
+        onFocus: event => { focusedThumb.value = thumbTarget(index, event) },
+        onBlur: () => clearFocus(index),
+        onPointerenter: event => { hoveredThumb.value = thumbTarget(index, event) },
+        onPointerleave: () => clearHover(index),
+    } satisfies NativeElementAttributes
+}
 </script>
 
 <template>
@@ -227,7 +245,7 @@ function thumbValueText(index: number): string | undefined {
         :disabled="disabled"
         :orientation="orientation"
         :inverted="inverted"
-        :aria-label="ariaLabel"
+        v-bind="rootAttrs"
         :class="rootClasses"
         @update:model-value="emit('update:modelValue', $event ?? [])"
     >
@@ -239,25 +257,17 @@ function thumbValueText(index: number): string | undefined {
                     :key="`mark-${index}`"
                     :class="isMarkFilled(mark, slotValues) ? filledMarkClasses : markClasses"
                     :style="markStyle(mark)"
-                    data-slider-mark
-                    aria-hidden="true"
+                    v-bind="markAttrs"
                 />
             </SliderTrackPrimitive>
             <SliderThumbPrimitive
                 v-for="(_, index) in thumbCount"
                 :key="index"
                 :class="thumbClasses"
-                :aria-label="ariaLabel ? (thumbCount > 1 ? `${ariaLabel} ${index + 1}` : ariaLabel) : undefined"
-                :aria-labelledby="ariaLabelledby"
-                :aria-describedby="thumbDescription(index)"
-                :aria-valuetext="thumbValueText(index)"
-                @focus="focusedThumb = thumbTarget(index, $event)"
-                @blur="clearFocus(index)"
-                @pointerenter="hoveredThumb = thumbTarget(index, $event)"
-                @pointerleave="clearHover(index)"
+                v-bind="thumbAttrs(index)"
                 @vue:before-unmount="clearThumb(index)"
             >
-                <span :class="notchClasses" data-slider-thumb-notch aria-hidden="true" />
+                <span :class="notchClasses" v-bind="notchAttrs" />
             </SliderThumbPrimitive>
             <SliderTooltip
                 v-if="activeThumb && slotValues"
@@ -270,7 +280,7 @@ function thumbValueText(index: number): string | undefined {
                 v-if="name"
                 :name="name"
                 :value="slotValues"
-                :form="attrs.form"
+                :form="nativeFormId($attrs.form)"
                 :required="required"
                 :disabled="disabled"
                 :step="step"
