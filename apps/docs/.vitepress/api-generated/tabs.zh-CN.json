@@ -433,7 +433,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tabs/TabsList.vue",
-            "line": 14
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -469,7 +469,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tabs/TabsList.vue",
-            "line": 15
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -502,7 +502,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tabs/TabsList.vue",
-            "line": 16
+            "line": 15
           },
           "origin": "declared",
           "required": false,

@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { injectTabsRootContext, TabsList as TabsListPrimitive } from 'reka-ui'
 import { cn } from '@/lib/utils'
-import { getResizeObserverCtor } from '@/lib/env'
-import { revealHorizontalItem } from '@/lib/horizontal-visibility'
+import { useActiveItemVisibility } from '@/lib/active-item-visibility'
 import { tabsListVariants } from './tabs-variants'
 import { TABS_ORIENTATION_KEY } from './types'
 
@@ -33,27 +32,15 @@ const classes = computed(() =>
 const root = injectTabsRootContext(null)
 const listRef = ref<{ $el: HTMLElement } | null>(null)
 
-function revealCurrentTab() {
-    const list = listRef.value?.$el
-    if (!list) return
-    const tab = list.querySelector<HTMLElement>('[role="tab"]:focus')
-        ?? list.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
-    if (tab) revealHorizontalItem(list, tab)
-}
-
-watch([listRef, () => root?.modelValue.value, () => root?.dir.value], revealCurrentTab, { flush: 'post' })
-
-watch(listRef, (component, _, onCleanup) => {
-    const ResizeObserver = getResizeObserverCtor()
-    if (!component || !ResizeObserver) return
-    const observer = new ResizeObserver(revealCurrentTab)
-    observer.observe(component.$el)
-    onCleanup(() => observer.disconnect())
-}, { flush: 'post' })
+useActiveItemVisibility(
+    () => listRef.value?.$el,
+    list => list.querySelector('[role="tab"]:focus') ?? list.querySelector('[role="tab"][aria-selected="true"]'),
+    [() => root?.modelValue.value, () => root?.dir.value],
+)
 </script>
 
 <template>
-    <TabsListPrimitive ref="listRef" :class="classes" @focusin="revealCurrentTab" @focusout="revealCurrentTab">
+    <TabsListPrimitive ref="listRef" :class="classes">
         <slot />
     </TabsListPrimitive>
 </template>

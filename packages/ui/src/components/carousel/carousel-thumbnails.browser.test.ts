@@ -13,7 +13,7 @@ const FRAME_WIDTH = 300
 const FRAME_HEIGHT = 220
 const COMPACT_HEIGHT = 150
 
-function mountGallery(position: 'left' | 'right', size: 'full' | 'sm' = 'full') {
+function mountGallery(position: 'left' | 'right' | 'bottom', size: 'full' | 'sm' = 'full') {
     const view = mount({
         setup() {
             provideLocale(en)
@@ -92,4 +92,60 @@ it('键盘逐项浏览侧栏时完整显示焦点，确认时切换画面', asyn
     await expect.element(first).toHaveAttribute('aria-current', 'true')
     await userEvent.keyboard('{Enter}')
     await expect.element(buttons[SLIDE_COUNT - 1]!).toHaveAttribute('aria-current', 'true')
+})
+
+const NARROW_WIDTH = 176
+
+it.each(['left', 'right'] as const)('宽度变化保留选择，%s 侧栏在窄画面下方显示一行缩略图', async position => {
+    const panel = mountGallery(position)
+    const last = page.getByRole('button', { name: `Go to slide ${SLIDE_COUNT}` })
+    await userEvent.click(page.getByRole('button', { name: 'Previous slide' }))
+    await expect.element(last).toHaveAttribute('aria-current', 'true')
+    const strip = last.element().parentElement!
+    const frame = page.getByRole('button', { name: 'Next slide' }).element().parentElement!
+    const visible = () => {
+        const viewport = strip.getBoundingClientRect()
+        const active = last.element().getBoundingClientRect()
+        return active.left >= viewport.left && active.right <= viewport.right
+            && active.top >= viewport.top && active.bottom <= viewport.bottom
+    }
+    panel.style.width = `${NARROW_WIDTH}px`
+    await expect.poll(() => strip.getBoundingClientRect().top >= frame.getBoundingClientRect().bottom).toBe(true)
+    expect(strip.scrollWidth).toBeGreaterThan(strip.clientWidth)
+    expect(strip.scrollHeight).toBeLessThanOrEqual(strip.clientHeight)
+    expect(frame.offsetWidth).toBe(NARROW_WIDTH)
+    expect(panel.scrollHeight).toBe(FRAME_HEIGHT)
+    await expect.poll(visible).toBe(true)
+    panel.dir = 'ltr'
+    await expect.poll(visible).toBe(true)
+    panel.style.width = `${FRAME_WIDTH}px`
+    await expect.poll(() => strip.offsetHeight).toBe(FRAME_HEIGHT)
+    await expect.poll(visible).toBe(true)
+    expect(frame.offsetHeight).toBe(FRAME_HEIGHT)
+})
+
+it('底部缩略图保持单行，焦点与选中项使用独立的视觉标记', async () => {
+    const panel = mountGallery('bottom', 'sm')
+    panel.style.width = `${NARROW_WIDTH}px`
+    const first = page.getByRole('button', { name: 'Go to slide 1', exact: true })
+    await expect.element(first).toHaveAttribute('aria-current', 'true')
+    const strip = first.element().parentElement!
+    const buttons = strip.querySelectorAll('button')
+    expect(strip.scrollWidth).toBeGreaterThan(strip.clientWidth)
+    const background = (index: number) => getComputedStyle(buttons[index]!.firstElementChild!).backgroundColor
+    expect(background(0)).not.toBe(background(1))
+    strip.tabIndex = -1
+    strip.focus()
+    for (const button of buttons) {
+        await userEvent.tab()
+        expect(button).toHaveFocus()
+        const viewport = strip.getBoundingClientRect()
+        const bounds = button.getBoundingClientRect()
+        expect(bounds.top).toBe(buttons[0]!.getBoundingClientRect().top)
+        expect(bounds.left).toBeGreaterThan(viewport.left)
+        expect(bounds.right).toBeLessThan(viewport.right)
+    }
+    await expect.element(first).toHaveAttribute('aria-current', 'true')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(buttons[buttons.length - 1]!).toHaveAttribute('aria-current', 'true')
 })

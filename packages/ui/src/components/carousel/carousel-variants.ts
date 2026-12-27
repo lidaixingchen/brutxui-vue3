@@ -1,10 +1,39 @@
 import { cva } from 'class-variance-authority';
 import { FOCUS_RING_CLASSES } from '@/lib/utils';
+import { brutalHoverLiftSmNoX, brutalPress, brutalVerticalPressTarget } from '@/lib/brutal-interaction-variants';
 
 export const carouselDotButtonClasses = [
     'group/carousel-dot pointer-events-auto grid size-6 shrink-0 cursor-pointer place-items-center rounded-brutal first:ms-auto last:me-auto',
     FOCUS_RING_CLASSES,
 ];
+
+export const carouselThumbnailVariants = cva([
+    'shrink-0 cursor-pointer rounded-brutal border-3 border-brutal transition-all duration-150 motion-reduce:transition-none',
+    FOCUS_RING_CLASSES,
+    brutalHoverLiftSmNoX,
+    brutalPress,
+    brutalVerticalPressTarget,
+], {
+    variants: { size: { sm: 'size-12', md: 'size-16', lg: 'size-20' } },
+    defaultVariants: { size: 'sm' },
+})
+
+export const carouselStripVariants = cva(
+    'flex min-w-0 shrink-0 scroll-p-1 overflow-auto p-1 scrollbar-brutal [scrollbar-width:thin] [justify-content:safe_center]',
+    {
+        variants: {
+            side: {
+                true: [
+                    '@max-3xs/gallery:col-span-full @3xs/gallery:h-0 @3xs/gallery:min-h-full',
+                    '@3xs/gallery:flex-col @3xs/gallery:justify-start',
+                ],
+                false: '',
+            },
+            first: { true: '', false: '' },
+        },
+        compoundVariants: [{ side: true, first: true, class: '@3xs/gallery:order-first' }],
+    },
+)
 
 export const carouselRootVariants = cva(
     'relative overflow-hidden border-3 border-brutal shadow-brutal rounded-brutal',

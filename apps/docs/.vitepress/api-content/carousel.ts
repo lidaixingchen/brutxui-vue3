@@ -23,7 +23,7 @@ const content = {
                     showArrows: ['有多个可停留位置时显示上一页和下一页按钮。', 'Shows previous and next buttons when there is more than one scroll position.'],
                     showDots: ['控制是否显示底部圆点导航；显示缩略图时圆点导航会隐藏。', 'Controls whether bottom dot navigation is shown; dots are hidden when thumbnails are displayed.'],
                     size: ['设置轮播视口的高度预设。', 'Sets the height preset for the carousel viewport.'],
-                    thumbnails: ['配置缩略图导航的显示、位置、尺寸、间距和当前项高亮。', 'Configures thumbnail navigation visibility, position, size, spacing, and current-item highlighting.'],
+                    thumbnails: ['配置缩略图导航的显示、位置、尺寸、间距和当前项高亮。窄栏自动使用底部单行导航。', 'Configures thumbnail navigation visibility, position, size, spacing, and current-item highlighting. Narrow containers place thumbnails below the frame in a single row.'],
                     autoplayIndicator: ['多页时配置播放指示器的类型、位置和悬停暂停行为。', 'Configures the playback indicator and hover pause for carousels with multiple pages.'],
                     parallax: ['配置幻灯片视差效果及其缩放、透明度和动画时长。', 'Configures the slide parallax effect, including scale, opacity, and animation duration.'],
                     class: ['追加到轮播根元素的 CSS 类。', 'CSS classes added to the carousel root element.'],
@@ -31,7 +31,7 @@ const content = {
             },
             slots: describe({
                 default: ['放置 CarouselItem 幻灯片组件。', 'Contains CarouselItem slide components.'],
-                thumbnail: ['自定义缩略图内容；作用域提供当前缩略图 index 和跳转到指定项的 scrollTo 函数。', 'Customizes thumbnail content; the slot scope provides the thumbnail index and a scrollTo function for navigating to a slide.'],
+                thumbnail: ['自定义整个缩略图列表。作用域提供当前页索引 index 和跳转函数 scrollTo。', 'Customizes the entire thumbnail list. The slot receives the selected page index and a scrollTo function.'],
             }),
             exposes: describe({
                 scrollPrev: ['滚动到上一张幻灯片；循环模式下可从第一张回到最后一张。', 'Scrolls to the previous slide; in loop mode it wraps from the first slide to the last.'],

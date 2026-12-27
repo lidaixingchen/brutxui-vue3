@@ -299,7 +299,7 @@
               }
             ]
           },
-          "description": "配置缩略图导航的显示、位置、尺寸、间距和当前项高亮。",
+          "description": "配置缩略图导航的显示、位置、尺寸、间距和当前项高亮。窄栏自动使用底部单行导航。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",
@@ -311,7 +311,7 @@
           "default": {
             "declaration": {
               "kind": "factory",
-              "text": "() => ({ show: false, position: 'bottom', size: 'sm', gap: 8, highlightCurrent: true })",
+              "text": "() => ({ show: false, position: 'bottom', size: 'sm', gap: DEFAULT_THUMBNAIL_GAP_PX, highlightCurrent: true })",
               "source": {
                 "file": "packages/ui/src/components/carousel/Carousel.vue"
               }
@@ -548,7 +548,7 @@
             "literals": [],
             "references": []
           },
-          "description": "自定义缩略图内容；作用域提供当前缩略图 index 和跳转到指定项的 scrollTo 函数。",
+          "description": "自定义整个缩略图列表。作用域提供当前页索引 index 和跳转函数 scrollTo。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue"
@@ -569,7 +569,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 228
+            "line": 197
           },
           "origin": "declared",
           "nullable": false,
@@ -588,7 +588,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 229
+            "line": 198
           },
           "origin": "declared",
           "nullable": false,
@@ -607,7 +607,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 230
+            "line": 199
           },
           "origin": "declared",
           "nullable": false,
@@ -626,7 +626,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 231
+            "line": 200
           },
           "origin": "declared",
           "nullable": false,
@@ -648,7 +648,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 232
+            "line": 201
           },
           "origin": "declared",
           "nullable": false,
@@ -670,7 +670,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 233
+            "line": 202
           },
           "origin": "declared",
           "nullable": false,
@@ -689,7 +689,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 234
+            "line": 203
           },
           "origin": "declared",
           "nullable": false,
@@ -708,7 +708,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 235
+            "line": 204
           },
           "origin": "declared",
           "nullable": false,

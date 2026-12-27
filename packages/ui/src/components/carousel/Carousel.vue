@@ -1,21 +1,21 @@
 <script setup lang="ts">
-import { computed, onDeactivated, ref, watch, type ComputedRef } from 'vue';
+import { computed, onDeactivated, ref, type ComputedRef } from 'vue';
 import { ChevronLeft, ChevronRight } from '@lucide/vue';
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils';
 import { canHandleSelectionKey } from '@/lib/selection-keyboard';
 import { resolveFieldName } from '@/lib/field-attributes';
 import { provideCarouselSlides } from './carousel-slides';
-import { getResizeObserverCtor } from '@/lib/env';
-import { carouselDotButtonClasses, carouselRootVariants } from './carousel-variants';
+import { useActiveItemVisibility } from '@/lib/active-item-visibility';
+import { carouselDotButtonClasses, carouselRootVariants, carouselThumbnailVariants, carouselStripVariants } from './carousel-variants';
 import { dotActiveClasses, dotInactiveClasses, selectedDotClasses, prevButtonClasses, nextButtonClasses } from './carousel-shared';
 import { useLocale } from '@/composables/useLocale';
 import { DEFAULT_AUTOPLAY_INTERVAL_MS } from '@/lib/defaults';
 import { useCarouselState } from '@/composables/useCarouselEnhanced';
 import { useReducedMotion } from '@/composables/useReducedMotion';
-import { brutalHoverLiftSmNoX, brutalPress, brutalVerticalPressTarget } from '@/lib/brutal-interaction-variants';
 import Button from '../button/Button.vue';
 import type { CarouselProps } from './types';
 
+const DEFAULT_THUMBNAIL_GAP_PX = 8;
 const { t } = useLocale();
 
 const props = withDefaults(defineProps<CarouselProps>(), {
@@ -27,7 +27,7 @@ const props = withDefaults(defineProps<CarouselProps>(), {
     showArrows: true,
     showDots: true,
     size: 'default',
-    thumbnails: () => ({ show: false, position: 'bottom', size: 'sm', gap: 8, highlightCurrent: true }),
+    thumbnails: () => ({ show: false, position: 'bottom', size: 'sm', gap: DEFAULT_THUMBNAIL_GAP_PX, highlightCurrent: true }),
     autoplayIndicator: undefined,
     parallax: undefined,
     class: undefined,
@@ -62,40 +62,17 @@ const {
 } = controls;
 provideCarouselSlides(root, { emblaRef, scrollSnaps });
 
-watch([dotScroller, selectedIndex, scrollSnaps], ([scroller]) => {
-    const selectedDot = scroller?.querySelector('[aria-current="true"]');
-    if (!scroller || !selectedDot) return;
-
-    const viewport = scroller.getBoundingClientRect();
-    const dot = selectedDot.getBoundingClientRect();
-    if (dot.left < viewport.left || dot.right > viewport.right) {
-        scroller.scrollLeft += (dot.left + dot.right - viewport.left - viewport.right) / 2;
-    }
-}, { flush: 'post' });
-
 const rootClass = computed(() =>
     cn(carouselRootVariants({ size: props.size }), props.class)
 );
 
-const thumbnailClasses = computed(() => {
-    const sizeMap = {
-        sm: 'w-12 h-12',
-        md: 'w-16 h-16',
-        lg: 'w-20 h-20',
-    }
-    return cn(
-        'shrink-0 cursor-pointer rounded-brutal border-3 border-brutal transition-all duration-150 motion-reduce:transition-none',
-        FOCUS_RING_CLASSES,
-        brutalHoverLiftSmNoX,
-        brutalPress,
-        brutalVerticalPressTarget,
-        sizeMap[props.thumbnails?.size ?? 'sm']
-    )
-})
+const thumbnailClasses = computed(() =>
+    cn(carouselThumbnailVariants({ size: props.thumbnails?.size }))
+)
 
 const thumbnailActiveClasses = computed(() =>
     cn(
-        thumbnailClasses.value, 'border-brutal-primary shadow-brutal',
+        thumbnailClasses.value, 'shadow-brutal [&>div]:bg-brutal-primary [&>div]:text-brutal-primary-foreground',
         'forced-colors:forced-color-adjust-none forced-colors:border-[ButtonText] forced-colors:[box-shadow:none]',
         'forced-colors:[&>div]:bg-[Highlight] forced-colors:[&>div]:text-[HighlightText]'
     )
@@ -108,49 +85,41 @@ const sideThumbnails = computed(() => {
     return props.thumbnails?.show && hasPages.value && position !== 'bottom'
 })
 const thumbnailsFirst = computed(() => (props.thumbnails?.position === 'left') !== rtl.value)
-const thumbnailContainerClasses = computed(() => sideThumbnails.value
-    ? cn('flex h-0 min-h-full flex-col overflow-y-auto scroll-py-1 p-1 scrollbar-brutal',
-        thumbnailsFirst.value ? 'order-first' : 'order-last')
-    : 'flex flex-wrap justify-center px-1 py-2')
+const thumbnailContainerClasses = computed(() => cn(carouselStripVariants({
+    side: !!sideThumbnails.value,
+    first: thumbnailsFirst.value,
+})))
+const thumbnailGapStyle = computed(() => ({ gap: `${props.thumbnails?.gap ?? DEFAULT_THUMBNAIL_GAP_PX}px` }))
 
-function revealThumbnail() {
-    const strip = thumbnailStrip.value
-    if (!sideThumbnails.value || !strip || strip.scrollHeight <= strip.clientHeight) return
-    const target = strip.querySelector(':focus-visible') ?? strip.querySelector('[aria-current="true"]')
-    if (!target) return
-    const viewport = strip.getBoundingClientRect()
-    const item = target.getBoundingClientRect()
-    if (item.top <= viewport.top || item.bottom >= viewport.bottom) {
-        strip.scrollTop += (item.top + item.bottom - viewport.top - viewport.bottom) / 2
-    }
+function activeNavigationItem(strip: HTMLElement) {
+    return strip.querySelector(':focus-visible') ?? strip.querySelector('[aria-current="true"]')
 }
 
-watch([thumbnailStrip, sideThumbnails], ([strip, side], _, onCleanup) => {
-    const ResizeObserver = getResizeObserverCtor()
-    if (!strip || !side || !ResizeObserver) return
-    const observer = new ResizeObserver(revealThumbnail)
-    observer.observe(strip)
-    onCleanup(() => observer.disconnect())
-}, { flush: 'post' })
-
-// 消费 thumbnails.gap 配置（默认 8px，与 Tailwind gap-2 等价）
-const thumbnailGapStyle = computed(() => ({ gap: `${props.thumbnails?.gap ?? 8}px` }))
-
-watch([thumbnailStrip, sideThumbnails, selectedIndex, scrollSnaps, thumbnailGapStyle, () => props.thumbnails?.size],
-    revealThumbnail, { flush: 'post' })
+useActiveItemVisibility(
+    () => dotScroller.value, activeNavigationItem,
+    [selectedIndex, scrollSnaps, rtl],
+)
+useActiveItemVisibility(
+    () => thumbnailStrip.value, activeNavigationItem,
+    [selectedIndex, scrollSnaps, rtl, sideThumbnails, thumbnailGapStyle, () => props.thumbnails?.size],
+)
 
 const wrapperLayout = computed(() => {
     if (!props.thumbnails?.show) return rootClass.value
-    if (!sideThumbnails.value) return 'flex min-w-0 flex-col'
-    // 主画面决定网格行高，侧栏只占这一行，多出的缩略图在栏内滚动。
-    return cn('grid min-w-0 gap-2', props.size === 'full' && 'h-full',
-        thumbnailsFirst.value ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)_auto]')
+    if (!sideThumbnails.value) return cn('flex min-w-0 flex-col gap-2', props.size === 'full' && 'h-full')
+    // 侧栏只占主画面所在的网格行。窄栏把缩略图移到下一行，保留画面宽度。
+    return cn(
+        '@container/gallery [contain-intrinsic-inline-size:var(--container-sm)] grid min-w-0 gap-2',
+        props.size === 'full' && 'h-full grid-rows-[minmax(0,1fr)]',
+        thumbnailsFirst.value ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)_auto]',
+    )
 })
 
 const wrapperClass = computed(() => cn(FOCUS_RING_CLASSES, wrapperLayout.value))
 
 const carouselFrameClass = computed(() => props.thumbnails?.show
-    ? cn('min-w-0', sideThumbnails.value && props.size === 'default' && 'min-h-24', rootClass.value)
+    ? cn('min-h-0 min-w-0', sideThumbnails.value && '@max-3xs/gallery:col-span-full',
+        sideThumbnails.value && props.size === 'default' && 'min-h-24', rootClass.value)
     : 'h-full')
 
 const parallaxStyle = computed(() => {
@@ -304,7 +273,7 @@ defineExpose({
                 <div
                     v-if="showDotButtons"
                     ref="dotScroller"
-                    class="pointer-events-auto mx-auto flex min-w-0 gap-1 overflow-x-auto p-1 scrollbar-brutal"
+                    class="pointer-events-auto mx-auto flex min-w-0 gap-1 overflow-x-auto p-1 scrollbar-brutal [scrollbar-width:thin]"
                     :class="fractionAtBottom ? 'basis-8 grow' : 'w-max'"
                 >
                     <button
@@ -355,7 +324,6 @@ defineExpose({
             ref="thumbnailStrip"
             :class="thumbnailContainerClasses"
             :style="thumbnailGapStyle"
-            @focusin="revealThumbnail"
         >
             <slot name="thumbnail" :index="selectedIndex" :scroll-to="scrollTo">
                 <button

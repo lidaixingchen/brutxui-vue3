@@ -281,6 +281,7 @@
     ],
     "directives": [],
     "lib": [
+      "active-item-visibility.ts",
       "brutal-interaction-variants.ts",
       "defaults.ts",
       "env.ts",
@@ -1357,10 +1358,9 @@
     ],
     "directives": [],
     "lib": [
+      "active-item-visibility.ts",
       "brutal-interaction-variants.ts",
-      "element-direction.ts",
-      "env.ts",
-      "horizontal-visibility.ts"
+      "element-direction.ts"
     ]
   },
   "tags-input": {

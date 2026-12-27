@@ -335,7 +335,7 @@ describe('Carousel indicators and thumbnails', () => {
         await nextTick()
         const container = wrapper.findAll('div').find(el =>
             el.classes().includes('flex') &&
-            el.classes().includes('justify-center') &&
+            el.classes().includes('overflow-auto') &&
             (el.attributes('style') || '').includes('gap: 16px')
         )
         expect(container).toBeDefined()
@@ -349,8 +349,8 @@ describe('Carousel indicators and thumbnails', () => {
         await nextTick()
         const buttons = wrapper.findAll('button[aria-label^="Go to slide"]')
         expect(buttons).toHaveLength(3)
-        expect(buttons[0].classes()).toContain('border-brutal-primary')
-        expect(buttons[1].classes()).not.toContain('border-brutal-primary')
+        expect(buttons[0].classes()).toContain('[&>div]:bg-brutal-primary')
+        expect(buttons[1].classes()).not.toContain('[&>div]:bg-brutal-primary')
     })
 
     it('skips current thumbnail highlight when highlightCurrent=false', async () => {
@@ -360,7 +360,7 @@ describe('Carousel indicators and thumbnails', () => {
         })
         await nextTick()
         const buttons = wrapper.findAll('button[aria-label^="Go to slide"]')
-        expect(buttons[0].classes()).not.toContain('border-brutal-primary')
+        expect(buttons[0].classes()).not.toContain('[&>div]:bg-brutal-primary')
         expect(buttons[0].classes()).not.toContain('shadow-brutal')
     })
 
