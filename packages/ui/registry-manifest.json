@@ -124,6 +124,7 @@
     ],
     "directives": [],
     "lib": [
+      "field-attributes.ts",
       "icon-size-variants.ts",
       "image-feedback.ts",
       "image-request.ts"

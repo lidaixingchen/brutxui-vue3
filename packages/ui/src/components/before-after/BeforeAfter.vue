@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, watch } from 'vue'
-import { ImageOff, LoaderCircle, MoveHorizontal } from '@lucide/vue'
+import { ImageOff, LoaderCircle, LockKeyhole, MoveHorizontal } from '@lucide/vue'
+import { resolveFieldName, type ElementLabelAttributes } from '@/lib/field-attributes'
 import { ImageFeedback } from '@/lib/image-feedback'
 import { useImageRequest } from '@/lib/image-request'
 import { cn } from '@/lib/utils'
@@ -15,7 +16,7 @@ const SLIDER_MAX = 100
 const SLIDER_STEP = 1
 const SLIDER_PAGE_STEP = 10
 
-interface BeforeAfterProps {
+interface BeforeAfterProps extends /* @vue-ignore */ ElementLabelAttributes {
     before: string
     after: string
     beforeAlt?: string
@@ -26,6 +27,9 @@ interface BeforeAfterProps {
     orientation?: 'horizontal' | 'vertical'
     class?: string
     iconSize?: IconSize
+    ariaLabel?: string
+    ariaLabelledby?: string
+    ariaDescribedby?: string
 }
 
 const props = withDefaults(defineProps<BeforeAfterProps>(), {
@@ -37,11 +41,15 @@ const props = withDefaults(defineProps<BeforeAfterProps>(), {
     orientation: 'horizontal',
     class: undefined,
     iconSize: 'md',
+    ariaLabel: undefined,
+    ariaLabelledby: undefined,
+    ariaDescribedby: undefined,
 })
 
 const emit = defineEmits<{ 'update:modelValue': [value: number] }>()
 
 const { t } = useLocale()
+const nameAttrs = computed(() => resolveFieldName(props, t('beforeAfter.comparisonSlider')))
 const prefersReducedMotion = useReducedMotion()
 
 const beforeImage = ref<HTMLImageElement | null>(null)
@@ -182,7 +190,7 @@ const rootClasses = computed(() =>
 
 const handleClasses = computed(() =>
     cn(
-        beforeAfterHandleVariants({ orientation: props.orientation }),
+        beforeAfterHandleVariants({ orientation: props.orientation, disabled: props.disabled }),
         motionTransition.value,
     )
 )
@@ -190,8 +198,8 @@ const handleClasses = computed(() =>
 const iconClasses = computed(() =>
     cn(
         iconSizeVariants({ size: props.iconSize }),
-        'stroke-[3] text-brutal-primary-foreground',
-        props.orientation === 'vertical' && 'rotate-90'
+        'max-h-full max-w-full stroke-[3]',
+        !props.disabled && props.orientation === 'vertical' && 'rotate-90'
     )
 )
 
@@ -259,7 +267,8 @@ const inputStyle = computed(() => {
                 :class="handleClasses"
                 :style="handleStyle"
             >
-                <MoveHorizontal :class="iconClasses" />
+                <LockKeyhole v-if="disabled" :class="iconClasses" aria-hidden="true" />
+                <MoveHorizontal v-else :class="iconClasses" aria-hidden="true" />
             </div>
 
             <input
@@ -269,7 +278,9 @@ const inputStyle = computed(() => {
                 :max="SLIDER_MAX"
                 :value="sliderValue"
                 :disabled="disabled"
-                :aria-label="t('beforeAfter.comparisonSlider')"
+                v-bind="nameAttrs"
+                :aria-describedby="ariaDescribedby?.trim() || undefined"
+                :aria-valuetext="t('beforeAfter.afterVisible', { percent: sliderValue })"
                 :aria-orientation="orientation"
                 dir="ltr"
                 :class="inputClasses"

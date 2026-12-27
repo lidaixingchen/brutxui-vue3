@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
-            "line": 19
+            "line": 20
           },
           "origin": "declared",
           "required": true,
@@ -47,7 +47,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": true,
@@ -71,7 +71,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -104,7 +104,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -137,7 +137,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
-            "line": 23
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -169,7 +169,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
-            "line": 24
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -200,11 +200,11 @@
             ],
             "references": []
           },
-          "description": "禁用原生范围滑块的拖动交互。",
+          "description": "锁定当前分割位置，显示锁形手柄，停用键盘和拖动操作。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
-            "line": 25
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -239,7 +239,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -271,7 +271,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
-            "line": 27
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -316,7 +316,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
-            "line": 28
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -336,6 +336,194 @@
           }
         },
         {
+          "id": "api-component_3Abefore_2Dafter_2FBeforeAfter-props-ariaLabel",
+          "name": "ariaLabel",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "为滑块提供名称，默认使用本地化的对比滑块名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
+            "line": 30
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/before-after/BeforeAfter.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abefore_2Dafter_2FBeforeAfter-props-ariaLabelledby",
+          "name": "ariaLabelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用为滑块命名的外部元素 ID，优先于 ariaLabel。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
+            "line": 31
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/before-after/BeforeAfter.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abefore_2Dafter_2FBeforeAfter-props-ariaDescribedby",
+          "name": "ariaDescribedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用为滑块补充说明的元素 ID，多个 ID 用空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
+            "line": 32
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/before-after/BeforeAfter.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abefore_2Dafter_2FBeforeAfter-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "根元素的 DOM ID，用于标签关联、选择器和页面定位。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/before-after/BeforeAfter.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abefore_2Dafter_2FBeforeAfter-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用为根元素提供补充描述的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/before-after/BeforeAfter.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abefore_2Dafter_2FBeforeAfter-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/before-after/BeforeAfter.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abefore_2Dafter_2FBeforeAfter-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用提供根元素无障碍名称的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/before-after/BeforeAfter.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Abefore_2Dafter_2FBeforeAfter-events-update_3AmodelValue",
           "name": "update:modelValue",
           "kind": "events",
@@ -344,7 +532,7 @@
             "literals": [],
             "references": []
           },
-          "description": "拖动滑块导致位置改变时发出限制在 0 到 100 的新百分比。",
+          "description": "通过键盘或指针调整位置时发出 0 到 100 的新百分比。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue"

@@ -42,6 +42,37 @@ describe('BeforeAfter', () => {
         expect(classes).toContain('rounded-brutal')
     })
 
+    it('把外部名称与说明交给焦点滑块，并朗读效果图可见百分比', async () => {
+        const wrapper = await mountLoaded({
+            ...sources,
+            ariaLabel: '  Print preview  ',
+            ariaLabelledby: '  heading  ',
+            ariaDescribedby: '  instructions  ',
+            modelValue: 42.5,
+        })
+        const slider = wrapper.get('input')
+        expect(slider.attributes('aria-labelledby')).toBe('heading')
+        expect(slider.attributes('aria-describedby')).toBe('instructions')
+        expect(slider.attributes('aria-label')).toBeUndefined()
+        expect(slider.attributes('aria-valuetext')).toBe('After image 42.5% visible')
+        await wrapper.setProps({ ariaLabelledby: ' ', ariaDescribedby: ' ', modelValue: 100 })
+        expect(slider.attributes('aria-labelledby')).toBeUndefined()
+        expect(slider.attributes('aria-describedby')).toBeUndefined()
+        expect(slider.attributes('aria-label')).toBe('Print preview')
+        expect(slider.attributes('aria-valuetext')).toBe('After image 100% visible')
+        await wrapper.setProps({ ariaLabel: ' ' })
+        expect(slider.attributes('aria-label')).toBe(en.beforeAfter.comparisonSlider)
+    })
+
+    it('禁用时显示锁定图标，切回可操作状态后恢复方向箭头', async () => {
+        const wrapper = await mountLoaded({ ...sources, disabled: true, orientation: 'vertical' })
+        expect(wrapper.get('.lucide-lock-keyhole').attributes('aria-hidden')).toBe('true')
+        expect(wrapper.find('.lucide-move-horizontal').exists()).toBe(false)
+        await wrapper.setProps({ disabled: false })
+        expect(wrapper.get('.lucide-move-horizontal').attributes('aria-hidden')).toBe('true')
+        expect(wrapper.find('.lucide-lock-keyhole').exists()).toBe(false)
+    })
+
     it('renders range input', async () => {
         const wrapper = await mountLoaded(sources)
         const input = wrapper.find('input[type="range"]')

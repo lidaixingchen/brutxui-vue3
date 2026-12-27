@@ -60,6 +60,7 @@ export const en: Locale = {
         comparisonSlider: 'Comparison slider',
         beforeUnavailable: 'Before unavailable',
         afterUnavailable: 'After unavailable',
+        afterVisible: 'After image {percent}% visible',
     },
     authCard: {
         welcomeBack: 'Welcome back',

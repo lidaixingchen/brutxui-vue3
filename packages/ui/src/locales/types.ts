@@ -78,6 +78,7 @@ export interface BeforeAfterLocale {
     comparisonSlider: string
     beforeUnavailable?: string
     afterUnavailable?: string
+    afterVisible?: string
 }
 
 export interface AuthCardLocale {

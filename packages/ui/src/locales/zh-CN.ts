@@ -60,6 +60,7 @@ export const zhCN: Locale = {
         comparisonSlider: '对比滑块',
         beforeUnavailable: '原图加载失败',
         afterUnavailable: '效果图加载失败',
+        afterVisible: '效果图显示 {percent}%',
     },
     authCard: {
         welcomeBack: '欢迎回来',

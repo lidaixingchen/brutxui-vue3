@@ -91,6 +91,40 @@ it('底图失败时使用可用图片的完整比例，恢复后保留原分割�
     }
 })
 
+it.each(['horizontal', 'vertical'] as const)('%s 极窄画布在两端完整容纳手柄与图标', async orientation => {
+    const value = ref(0)
+    const comparison = mount({
+        setup: () => () => h(BeforeAfter, {
+            ...images, orientation, modelValue: value.value, iconSize: '2xl',
+            style: { width: '5rem' },
+        }),
+    })
+    try {
+        const slider = page.getByRole('slider')
+        await expect.element(slider).toBeVisible()
+        const icon = comparison.element.querySelector('svg')!
+        const handle = icon.parentElement!
+        const bounds = slider.element().getBoundingClientRect()
+        for (const endpoint of [0, 100]) {
+            value.value = endpoint
+            await nextTick()
+            await Promise.allSettled(handle.getAnimations().map(motion => motion.finished))
+            const frame = handle.getBoundingClientRect()
+            const glyph = icon.getBoundingClientRect()
+            expect(frame.left).toBeGreaterThan(bounds.left)
+            expect(frame.right).toBeLessThan(bounds.right)
+            expect(frame.top).toBeGreaterThan(bounds.top)
+            expect(frame.bottom).toBeLessThan(bounds.bottom)
+            expect(glyph.width).toBeGreaterThan(0)
+            expect(glyph.width).toBeLessThan(frame.width)
+            expect(glyph.height).toBeLessThan(frame.height)
+            expect(slider.element()).toHaveValue(String(endpoint))
+        }
+    } finally {
+        comparison.unmount()
+    }
+})
+
 function expectPosition(comparison: ReturnType<typeof mount>, value: number) {
     expect(page.getByRole('slider').element()).toHaveValue(String(value))
     const divider = comparison.element.querySelector<HTMLElement>('.bg-brutal-fg')!
