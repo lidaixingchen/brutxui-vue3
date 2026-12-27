@@ -14,7 +14,7 @@ export const ImageFeedback: FunctionalComponent<ImageFeedbackProps> = ({ state, 
     const failed = state === 'error'
     const name = failed && alt?.trim() ? `${alt} · ${label}` : label
     return h('div', {
-        class: 'brutx-image-feedback pointer-events-none grid size-full place-items-center overflow-hidden bg-brutal-bg text-brutal-fg select-none',
+        class: 'brutx-image-feedback pointer-events-none grid size-full max-h-[stretch] place-items-center overflow-hidden bg-brutal-bg text-brutal-fg select-none',
         'data-state': state,
         role: failed ? 'img' : 'status',
         'aria-label': name,

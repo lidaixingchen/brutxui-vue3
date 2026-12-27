@@ -279,6 +279,26 @@ it('opens from the keyboard and returns focus to the original preview trigger', 
     }
 })
 
+it.each([
+    { title: '原图', src: wide, selector: 'img' },
+    { title: '错误提示', src: '', selector: '[data-state="error"]' },
+])('宽高比画框中的$title 填满边框内侧', async ({ src, selector }) => {
+    const wrapper = mount(Image, {
+        props: { src, preview: true, class: 'block aspect-video h-auto w-56' },
+    })
+    try {
+        const content = wrapper.element.querySelector<HTMLElement>(selector)!
+        const frame = content.parentElement!
+        if (content instanceof HTMLImageElement) await content.decode()
+        await expect.poll(() => content.clientHeight).toBeGreaterThan(0)
+        expect(content.clientWidth).toBe(frame.clientWidth)
+        expect(content.clientHeight).toBe(frame.clientHeight)
+        expect(frame.scrollHeight).toBe(frame.clientHeight)
+    } finally {
+        wrapper.unmount()
+    }
+})
+
 it('缩略图按实际空间显示预览角标，紧凑时保留预览入口', async () => {
     const size = ref('size-10')
     const wrapper = mount({ setup: () => () => h(Image, { src: wide, preview: true, class: size.value }) })

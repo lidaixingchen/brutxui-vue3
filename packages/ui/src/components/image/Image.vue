@@ -475,7 +475,7 @@ const rootClasses = computed(() =>
             ref="imageRef"
             v-bind="imageAttrs"
             :alt="alt"
-            class="block size-full select-none"
+            class="block size-full max-h-[stretch] select-none"
             :class="{ 'absolute inset-0 opacity-0': isLoading }"
             :style="imageStyle"
         >
