@@ -6,8 +6,11 @@ import { canHandleSelectionKey } from '@/lib/selection-keyboard';
 import { resolveFieldName } from '@/lib/field-attributes';
 import { provideCarouselSlides } from './carousel-slides';
 import { useActiveItemVisibility } from '@/lib/active-item-visibility';
-import { carouselDotButtonClasses, carouselRootVariants, carouselThumbnailVariants, carouselStripVariants } from './carousel-variants';
-import { dotActiveClasses, dotInactiveClasses, selectedDotClasses, prevButtonClasses, nextButtonClasses } from './carousel-shared';
+import {
+    carouselDotButtonClasses, carouselRootVariants, carouselThumbnailVariants, carouselStripVariants,
+    carouselArrowVariants, carouselFractionVariants, carouselFrameClasses, carouselDotStripVariants,
+} from './carousel-variants';
+import { dotActiveClasses, dotInactiveClasses, selectedDotClasses } from './carousel-shared';
 import { useLocale } from '@/composables/useLocale';
 import { DEFAULT_AUTOPLAY_INTERVAL_MS } from '@/lib/defaults';
 import { useCarouselState } from '@/composables/useCarouselEnhanced';
@@ -63,7 +66,8 @@ const {
 provideCarouselSlides(root, { emblaRef, scrollSnaps });
 
 const rootClass = computed(() =>
-    cn(carouselRootVariants({ size: props.size }), props.class)
+    cn(carouselRootVariants({ size: props.size }),
+        props.size !== 'full' && indicator.value === 'fraction' && 'min-h-32', props.class)
 );
 
 const thumbnailClasses = computed(() =>
@@ -105,7 +109,7 @@ useActiveItemVisibility(
 )
 
 const wrapperLayout = computed(() => {
-    if (!props.thumbnails?.show) return rootClass.value
+    if (!props.thumbnails?.show) return cn('grid grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)]', rootClass.value)
     if (!sideThumbnails.value) return cn('flex min-w-0 flex-col gap-2', props.size === 'full' && 'h-full')
     // 侧栏只占主画面所在的网格行。窄栏把缩略图移到下一行，保留画面宽度。
     return cn(
@@ -117,10 +121,15 @@ const wrapperLayout = computed(() => {
 
 const wrapperClass = computed(() => cn(FOCUS_RING_CLASSES, wrapperLayout.value))
 
-const carouselFrameClass = computed(() => props.thumbnails?.show
-    ? cn('min-h-0 min-w-0', sideThumbnails.value && '@max-3xs/gallery:col-span-full',
-        sideThumbnails.value && props.size === 'default' && 'min-h-24', rootClass.value)
-    : 'h-full')
+const carouselFrameClass = computed(() => cn(
+    carouselFrameClasses,
+    'min-h-0 min-w-0',
+    props.thumbnails?.show && [
+        sideThumbnails.value && '@max-3xs/gallery:col-span-full',
+        sideThumbnails.value && props.size === 'default' && 'min-h-24',
+        rootClass.value,
+    ],
+))
 
 const parallaxStyle = computed(() => {
     if (!props.parallax?.enabled) return undefined
@@ -138,6 +147,27 @@ const fractionAtBottom = computed(() => indicator.value === 'fraction' && props.
 const showDotButtons = computed(() =>
     props.showDots && hasPages.value && !props.thumbnails?.show && indicator.value !== 'dots'
 )
+
+const hasTopRow = computed(() =>
+    (indicator.value === 'fraction' && !fractionAtBottom.value)
+    || (indicator.value === 'dots' && props.autoplayIndicator?.position === 'top')
+)
+const viewportClass = computed(() => cn(
+    'col-span-full row-start-2 h-full min-h-0 min-w-0 overflow-hidden border-brutal',
+    hasTopRow.value && 'border-t-3',
+    (showNavigationArrows.value || showDotButtons.value || fractionAtBottom.value
+        || (indicator.value === 'dots' && !hasTopRow.value)) && 'border-b-3',
+))
+const dotStripClasses = carouselDotStripVariants({ interactive: true, top: false })
+const dotIndicatorClasses = computed(() =>
+    cn(carouselDotStripVariants({ interactive: false, top: hasTopRow.value }))
+)
+const prevButtonClasses = carouselArrowVariants({ direction: 'prev' })
+const nextButtonClasses = carouselArrowVariants({ direction: 'next' })
+const fractionClasses = computed(() => cn(carouselFractionVariants({
+    bottom: fractionAtBottom.value,
+    withDots: showDotButtons.value,
+})))
 
 const keyboardEntry = computed(() => hasPages.value && !showNavigationArrows.value && !showDotButtons.value && !props.thumbnails?.show)
 
@@ -233,7 +263,7 @@ defineExpose({
                 </div>
             </div>
 
-            <div ref="emblaRef" class="overflow-hidden h-full">
+            <div ref="emblaRef" :class="viewportClass">
                 <div class="flex h-full">
                     <slot />
                 </div>
@@ -266,54 +296,43 @@ defineExpose({
             </Button>
 
             <div
-                v-if="showDotButtons || indicator === 'fraction'"
-                class="pointer-events-none absolute inset-y-0 z-10 flex flex-wrap content-end items-end justify-end gap-x-2"
-                :class="showNavigationArrows ? 'inset-x-14' : 'inset-x-2'"
+                v-if="showDotButtons"
+                ref="dotScroller"
+                :class="dotStripClasses"
             >
-                <div
-                    v-if="showDotButtons"
-                    ref="dotScroller"
-                    class="pointer-events-auto mx-auto flex min-w-0 gap-1 overflow-x-auto p-1 scrollbar-brutal [scrollbar-width:thin]"
-                    :class="fractionAtBottom ? 'basis-8 grow' : 'w-max'"
+                <button
+                    v-for="(_, i) in scrollSnaps"
+                    :key="i"
+                    type="button"
+                    :aria-label="t('carousel.goToSlide', { index: i + 1 })"
+                    :aria-current="i === selectedIndex ? 'true' : undefined"
+                    :class="carouselDotButtonClasses"
+                    @click="scrollTo(i)"
                 >
-                    <button
-                        v-for="(_, i) in scrollSnaps"
-                        :key="i"
-                        type="button"
-                        :aria-label="t('carousel.goToSlide', { index: i + 1 })"
-                        :aria-current="i === selectedIndex ? 'true' : undefined"
-                        :class="carouselDotButtonClasses"
-                        @click="scrollTo(i)"
-                    >
-                        <span
-                            aria-hidden="true"
-                            class="pointer-events-none motion-reduce:transition-none group-hover/carousel-dot:opacity-75 group-active/carousel-dot:opacity-90"
-                            :class="i === selectedIndex ? dotActiveClasses : dotInactiveClasses"
-                        />
-                    </button>
-                </div>
-                <div
-                    v-if="indicator === 'fraction'"
-                    aria-hidden="true"
-                    class="shrink-0 px-2 py-1 border-3 border-brutal rounded-brutal bg-brutal-bg text-brutal-fg text-xs font-bold tabular-nums"
-                    :class="fractionAtBottom ? 'mb-1' : 'absolute top-2 end-0'"
-                >
-                    <bdi dir="ltr">{{ selectedIndex + 1 }} / {{ scrollSnaps.length }}</bdi>
-                </div>
+                    <span
+                        aria-hidden="true"
+                        class="pointer-events-none motion-reduce:transition-none group-hover/carousel-dot:opacity-75 group-active/carousel-dot:opacity-90"
+                        :class="i === selectedIndex ? dotActiveClasses : dotInactiveClasses"
+                    />
+                </button>
+            </div>
+
+            <div v-if="indicator === 'fraction'" aria-hidden="true" :class="fractionClasses">
+                <bdi dir="ltr">{{ selectedIndex + 1 }} / {{ scrollSnaps.length }}</bdi>
             </div>
 
             <div
                 v-if="indicator === 'dots'"
                 ref="dotScroller"
+                data-slot="carousel-indicator"
                 aria-hidden="true"
-                class="pointer-events-none absolute inset-x-0 z-10 mx-auto flex w-max max-w-full gap-2 overflow-hidden p-1"
-                :class="autoplayIndicator?.position === 'top' ? 'top-3' : 'bottom-3'"
+                :class="dotIndicatorClasses"
             >
                 <div
                     v-for="(_, i) in scrollSnaps"
                     :key="i"
                     :aria-current="i === selectedIndex ? 'true' : undefined"
-                    class="w-2.5 h-2.5 shrink-0 border-3 border-brutal rounded-brutal transition-all duration-300 motion-reduce:transition-none"
+                    class="size-(--dot-size) shrink-0 border-3 border-brutal rounded-brutal transition-all duration-300 motion-reduce:transition-none"
                     :class="i === selectedIndex ? selectedDotClasses : 'bg-brutal-bg'"
                 />
             </div>

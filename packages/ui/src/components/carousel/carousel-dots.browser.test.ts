@@ -236,3 +236,104 @@ it.each([
         wrapper.unmount()
     }
 })
+
+const smallestFrame = 96
+
+it.each(['ltr', 'rtl'] as const)('在 %s 窄栏按整颗页点展示，Tab 切换焦点后可以直接确认', async direction => {
+    const labels = Array.from({ length: indicatorSlides }, (_, index) => String(index + 1))
+    const wrapper = mount({
+        setup() {
+            provideLocale(en)
+            return () => h('div', { dir: direction, style: { width: `${narrowFrame}px` } }, [
+                h(Carousel, { size: 'sm', loop: true }, {
+                    default: () => labels.map(label => h(CarouselItem, { key: label }, () => label)),
+                }),
+            ])
+        },
+    })
+    try {
+        const first = page.getByRole('button', { name: 'Go to slide 1', exact: true })
+        const second = page.getByRole('button', { name: 'Go to slide 2', exact: true })
+        await expect.element(first).toHaveAttribute('aria-current', 'true')
+        const strip = first.element().parentElement!
+        const positions = () => {
+            const area = strip.getBoundingClientRect()
+            const dots = Array.from(strip.children, item => item.getBoundingClientRect())
+            return dots.filter(dot => dot.left < area.right && dot.right > area.left)
+        }
+        const complete = () => {
+            const area = strip.getBoundingClientRect()
+            return positions().every(dot => dot.left >= area.left && dot.right <= area.right)
+        }
+        expect(positions().length).toBeGreaterThan(1)
+        expect(complete()).toBe(true)
+        const panel = wrapper.element as HTMLElement
+        panel.style.width = `${smallestFrame}px`
+        await expect.poll(() => positions().length).toBe(1)
+        expect(complete()).toBe(true)
+        const firstButton = first.element() as HTMLButtonElement
+        firstButton.focus()
+        await userEvent.tab()
+        await expect.element(second).toHaveFocus()
+        await expect.poll(complete).toBe(true)
+        const target = second.element().getBoundingClientRect()
+        expect(document.elementFromPoint(target.x + target.width / 2, target.y + target.height / 2)?.closest('button')).toBe(second.element())
+        await userEvent.keyboard('{Enter}')
+        await expect.element(second).toHaveAttribute('aria-current', 'true')
+        const active = page.getByRole('button', { name: 'Previous slide' })
+        await active.click()
+        await expect.element(first).toHaveAttribute('aria-current', 'true')
+        await expect.poll(complete).toBe(true)
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it.each([
+    { position: undefined, height: undefined },
+    { position: 'top', height: 'h-24' },
+    { position: 'bottom', height: 'h-24' },
+    { position: 'bottom', height: undefined },
+] as const)('短内容保留完整操作区并分开显示页码和导航（$position，$height）', async ({ position, height }) => {
+    const compactWidth = 112
+    const wrapper = mount({
+        setup() {
+            provideLocale(en)
+            return () => h('div', { style: { width: `${compactWidth}px` } }, [
+                h(Carousel, {
+                    loop: true,
+                    class: height,
+                    autoplay: !!position,
+                    autoplayIndicator: position && { type: 'fraction', position },
+                }, {
+                    default: () => Array.from({ length: indicatorSlides }, (_, index) =>
+                        h(CarouselItem, { key: index }, () => h('a', {
+                            href: '#print', class: 'grid h-9 place-items-center',
+                        }, String(index + 1)))),
+                }),
+            ])
+        },
+    })
+    try {
+        const dot = page.getByRole('button', { name: 'Go to slide 1', exact: true })
+        await expect.element(dot).toHaveAttribute('aria-current', 'true')
+        const link = page.getByRole('link', { name: '1', exact: true })
+        const rect = link.element().getBoundingClientRect()
+        const viewport = link.element().parentElement!.parentElement!.parentElement!.getBoundingClientRect()
+        expect(rect.top).toBeGreaterThanOrEqual(viewport.top)
+        expect(rect.bottom).toBeLessThanOrEqual(viewport.bottom)
+        expect(dot.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(viewport.bottom)
+        expect(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.closest('a')).toBe(link.element())
+        const frame = wrapper.element.firstElementChild!
+        const layout = dot.element().parentElement!.parentElement!
+        expect(layout.clientHeight).toBe(frame.clientHeight)
+        if (position) {
+            const label = wrapper.element.querySelector('bdi')!
+            expect(label.getClientRects()).toHaveLength(1)
+            const fraction = label.getBoundingClientRect()
+            expect(fraction.bottom <= viewport.top || fraction.top >= viewport.bottom).toBe(true)
+        }
+    } finally {
+        wrapper.unmount()
+    }
+})

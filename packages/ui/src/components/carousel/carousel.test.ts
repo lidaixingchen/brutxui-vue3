@@ -239,7 +239,7 @@ describe('Carousel indicators and thumbnails', () => {
         // showDots 按钮组被排除，仅 autoplay dots（div）渲染，避免两组重叠
         await nextTick()
         expect(wrapper.findAll('button[aria-label^="Go to slide"]')).toHaveLength(0)
-        expect(wrapper.findAll('.w-2\\.5')).toHaveLength(3)
+        expect(wrapper.findAll('[data-slot="carousel-indicator"] > div')).toHaveLength(3)
         wrapper.unmount()
     })
 
@@ -254,7 +254,7 @@ describe('Carousel indicators and thumbnails', () => {
         })
         await nextTick()
         expect(wrapper.findAll('button[aria-label^="Go to slide"]')).toHaveLength(3)
-        expect(wrapper.findAll('.w-2\\.5')).toHaveLength(0)
+        expect(wrapper.findAll('[data-slot="carousel-indicator"] > div')).toHaveLength(0)
     })
 
     it('positions progress indicator at bottom when position=bottom', async () => {
@@ -320,10 +320,10 @@ describe('Carousel indicators and thumbnails', () => {
             },
         })
         await nextTick()
-        const dot = wrapper.find('.w-2\\.5')
+        const dot = wrapper.find('[data-slot="carousel-indicator"] > div')
         expect(dot.exists()).toBe(true)
         const container = (dot.element.parentElement as HTMLElement | null)
-        expect(container?.className).toContain('top-3')
+        expect(container?.className).toContain('row-start-1')
         wrapper.unmount()
     })
 

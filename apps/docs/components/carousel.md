@@ -210,6 +210,7 @@ import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
 
 ## 可访问性
 
+- 翻页按钮和页点位于画面下方，使用独立的导航栏。高度预设包含导航栏。使用页码指示器时，除 `full` 外画框至少高 `8rem`。
 - 翻页箭头和导航圆点都有可读名称。当前圆点带有 `aria-current="true"`。圆点较多时可横向滚动，切换后当前圆点会进入可视范围。
 - 用 `aria-label` 或 `aria-labelledby` 为轮播和图片命名。每张幻灯片默认朗读它在整组中的位置，支持多张同屏。
 - 幻灯片移出视口或只剩不足 1% 的边缘时，会暂时退出 Tab 和辅助技术的浏览顺序。为某张幻灯片设置 `:aria-hidden="true"` 也会停用它内部的操作。

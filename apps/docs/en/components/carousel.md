@@ -210,6 +210,7 @@ import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
 
 ## Accessibility
 
+- Arrows and page dots sit in a separate bar below the slide. Height presets include this bar. With a fraction indicator, the frame is at least `8rem` tall except in `full` mode.
 - Navigation arrows and dots have accessible names. The current dot has `aria-current="true"`. When the dots overflow, the row scrolls horizontally to keep the current dot in view.
 - Use `aria-label` or `aria-labelledby` to name the carousel and its slides. A slide defaults to its position in the set, even if several slides fit in the frame.
 - Slides with less than 1% visible leave the Tab order and the accessibility tree. Setting `:aria-hidden="true"` also disables interaction within that slide.

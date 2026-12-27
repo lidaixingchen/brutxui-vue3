@@ -223,7 +223,7 @@
             ],
             "references": []
           },
-          "description": "Controls whether bottom dot navigation is shown; dots are hidden when thumbnails are displayed.",
+          "description": "Shows interactive bottom dots. Thumbnails or autoplay dots take their place when enabled.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",
@@ -261,7 +261,7 @@
             ],
             "references": []
           },
-          "description": "Sets the height preset for the carousel viewport.",
+          "description": "Sets frame height including navigation. The default grows with content and full fills available parent height.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",
@@ -569,7 +569,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 197
+            "line": 227
           },
           "origin": "declared",
           "nullable": false,
@@ -588,7 +588,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 198
+            "line": 228
           },
           "origin": "declared",
           "nullable": false,
@@ -607,7 +607,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 199
+            "line": 229
           },
           "origin": "declared",
           "nullable": false,
@@ -626,7 +626,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 200
+            "line": 230
           },
           "origin": "declared",
           "nullable": false,
@@ -648,7 +648,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 201
+            "line": 231
           },
           "origin": "declared",
           "nullable": false,
@@ -670,7 +670,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 202
+            "line": 232
           },
           "origin": "declared",
           "nullable": false,
@@ -689,7 +689,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 203
+            "line": 233
           },
           "origin": "declared",
           "nullable": false,
@@ -708,7 +708,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 204
+            "line": 234
           },
           "origin": "declared",
           "nullable": false,

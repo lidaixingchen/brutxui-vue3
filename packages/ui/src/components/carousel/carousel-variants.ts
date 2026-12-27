@@ -2,10 +2,72 @@ import { cva } from 'class-variance-authority';
 import { FOCUS_RING_CLASSES } from '@/lib/utils';
 import { brutalHoverLiftSmNoX, brutalPress, brutalVerticalPressTarget } from '@/lib/brutal-interaction-variants';
 
+// 两端留白和相邻目标的间隔相同，滚动区宽度为完整步长的整数倍再加一份留白。
+export const carouselDotStripVariants = cva([
+    'mx-auto flex min-w-0 max-w-full gap-(--dot-gap) p-(--dot-gap) scroll-p-(--dot-gap)',
+    '[--dot-step:calc(var(--dot-size)_+_var(--dot-gap))]',
+    'supports-[width:round(1px,1px)]:max-w-[calc(round(down,100%_-_var(--dot-gap),var(--dot-step))_+_var(--dot-gap))]',
+], {
+    variants: {
+        interactive: {
+            true: [
+                '[--dot-size:--spacing(6)] [--dot-gap:--spacing(1)]',
+                'snap-x snap-mandatory overflow-x-auto scrollbar-brutal [scrollbar-width:thin]',
+            ],
+            false: 'pointer-events-none overflow-hidden [--dot-size:--spacing(2.5)] [--dot-gap:--spacing(2)]',
+        },
+        top: {
+            true: 'col-span-full row-start-1',
+            false: 'col-start-2 row-start-3',
+        },
+    },
+})
+
 export const carouselDotButtonClasses = [
-    'group/carousel-dot pointer-events-auto grid size-6 shrink-0 cursor-pointer place-items-center rounded-brutal first:ms-auto last:me-auto',
+    'group/carousel-dot pointer-events-auto grid size-(--dot-size) shrink-0 snap-start cursor-pointer place-items-center rounded-brutal first:ms-auto last:me-auto',
     FOCUS_RING_CLASSES,
 ];
+
+// 内容单独占一行，高度由内容或预设决定。底栏两端留给翻页按钮，中间的页点可以滚动。
+export const carouselFrameClasses = [
+    '@container/carousel [contain-intrinsic-inline-size:var(--container-sm)] relative grid',
+    'grid-cols-[auto_minmax(0,1fr)_auto_auto] grid-rows-[auto_minmax(0,1fr)_auto] items-center',
+    'bg-brutal-bg text-brutal-fg',
+]
+
+export const carouselArrowVariants = cva([
+    'row-start-3 m-1.5 size-9 cursor-pointer transition-[translate,box-shadow,background-color]',
+    '@max-3xs/carousel:m-1 @max-3xs/carousel:size-8',
+    '@max-[8rem]/carousel:size-6 @max-[8rem]/carousel:[&>svg]:size-4',
+    'disabled:cursor-not-allowed disabled:opacity-50',
+], {
+    variants: {
+        direction: {
+            prev: 'col-start-1 @max-[7rem]/carousel:me-0',
+            next: 'col-start-4 @max-[7rem]/carousel:ms-0',
+        },
+    },
+})
+
+export const carouselFractionVariants = cva([
+    'm-1 px-1 py-0.5 border-3 border-brutal rounded-brutal bg-brutal-bg text-xs font-bold tabular-nums',
+    'min-w-0 max-w-full wrap-anywhere text-center',
+], {
+    variants: {
+        bottom: {
+            true: 'row-start-3',
+            false: 'col-span-full row-start-1 justify-self-end',
+        },
+        withDots: { true: '', false: '' },
+    },
+    compoundVariants: [
+        { bottom: true, withDots: false, class: 'col-start-2 col-span-2 justify-self-center' },
+        {
+            bottom: true, withDots: true,
+            class: 'col-start-3 @max-[11rem]/carousel:col-span-full @max-[11rem]/carousel:row-start-4 @max-[11rem]/carousel:justify-self-center',
+        },
+    ],
+})
 
 export const carouselThumbnailVariants = cva([
     'shrink-0 cursor-pointer rounded-brutal border-3 border-brutal transition-all duration-150 motion-reduce:transition-none',
