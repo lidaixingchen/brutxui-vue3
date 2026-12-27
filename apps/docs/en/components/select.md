@@ -29,14 +29,14 @@ When the unified Select has no options, the list displays “No options availabl
 ## Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Select, SelectTrigger, SelectContent, SelectItem, SelectLabel } from 'brutx-ui-vue'
 import { SelectGroup, SelectValue } from 'reka-ui'
 </script>
 
 <template>
     <Select>
-        <SelectTrigger class="w-[280px]">
+        <SelectTrigger aria-label="Fruit" class="w-full max-w-xs">
             <SelectValue placeholder="Select a fruit" />
         </SelectTrigger>
         <SelectContent>
@@ -57,7 +57,7 @@ import { SelectGroup, SelectValue } from 'reka-ui'
 The default slot replaces the full selector and does not provide scoped slot arguments. When composing atomic controls, pass form name, required, and disabled to Select; bind the trigger id and disabled state directly in the slot content.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Select, SelectTrigger, SelectContent, SelectItem } from 'brutx-ui-vue'
 import { SelectValue } from 'reka-ui'
@@ -66,7 +66,7 @@ const isDisabled = ref(false)
 
 <template>
     <Select name="fruit" required :disabled="isDisabled">
-        <SelectTrigger id="fruit-select" :disabled="isDisabled" class="w-[280px]">
+        <SelectTrigger aria-label="Fruit" :disabled="isDisabled" class="w-full max-w-xs">
             <SelectValue placeholder="Select a fruit" />
         </SelectTrigger>
         <SelectContent>
@@ -85,16 +85,44 @@ Calling `form.reset()` or clicking a reset button preserves the parent's current
 
 An `undefined` selection produces an empty string in `FormData`. An explicitly bound `''` omits the field. Both fail required validation. Submission data and validity are available as soon as `form.reset()` returns, and the display updates with Vue. Canceling the reset preserves the current selection.
 
+### Custom trigger
+
+Use the `trigger` slot to customize the trigger while `options` populates the list. Set the name and description on the slotted `SelectTrigger`. With the default slot, provide both the trigger and the list.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Select, SelectTrigger } from 'brutx-ui-vue'
+import { SelectValue } from 'reka-ui'
+
+const food = ref<string>()
+const foodOptions = [
+    { label: 'Apple', value: 'apple' },
+    { label: 'Milk', value: 'milk' },
+]
+</script>
+
+<template>
+    <Select v-model="food" :options="foodOptions">
+        <template #trigger>
+            <SelectTrigger aria-label="Food" class="w-full max-w-xs border-dashed">
+                <SelectValue placeholder="Select a food" />
+            </SelectTrigger>
+        </template>
+    </Select>
+</template>
+```
+
 ### Unified Usage
 
 In addition to using individual atomic components, you can use the pre-packaged unified `Select` component, which supports passing an `options` array and automatically grouping items.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Select } from 'brutx-ui-vue'
 
-const selectedValue = ref('')
+const selectedValue = ref<string>()
 
 const foodOptions = [
     { label: 'Apple', value: 'apple', category: 'fruits', categoryName: 'Fruits' },
@@ -110,8 +138,9 @@ const foodOptions = [
     <Select
         v-model="selectedValue"
         :options="foodOptions"
+        aria-label="Food"
         placeholder="Select your food"
-        class="w-[280px]"
+        class="w-full max-w-xs"
     />
 
     <!-- Auto Grouping Usage -->
@@ -120,8 +149,9 @@ const foodOptions = [
         :options="foodOptions"
         group-field="category"
         group-label="categoryName"
+        aria-label="Food by category"
         placeholder="Select food (Grouped)"
-        class="w-[280px]"
+        class="w-full max-w-xs"
     />
 </template>
 ```
@@ -129,7 +159,7 @@ const foodOptions = [
 ### Using v-model
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import {
     Select,
@@ -139,12 +169,12 @@ import {
 } from 'brutx-ui-vue'
 import { SelectValue } from 'reka-ui'
 
-const selectedFruit = ref('')
+const selectedFruit = ref<string>()
 </script>
 
 <template>
     <Select v-model="selectedFruit">
-        <SelectTrigger class="w-[280px]">
+        <SelectTrigger aria-label="Fruit" class="w-full max-w-xs">
             <SelectValue placeholder="Select a fruit" />
         </SelectTrigger>
         <SelectContent>
@@ -210,15 +240,39 @@ The unified Select props, events, and slots are listed above. When composing ato
 - With the list open, type an option name to focus a match. Spaces inside a search stay part of the name. Confirm with `Enter` immediately or pause for a second before pressing `Space`. IME composition and canceled key events leave the current option in place.
 - With `clearable` enabled and a value selected, tap the clear button or reach it with `Tab` and press `Enter` or `Space`. Focus returns to the trigger. You can also press `Backspace` or `Delete` on the trigger. Required and disabled selects hide the action.
 - Press `Alt + ↓` to open the list. Use unmodified keys to open or clear the field. The trigger ignores key events canceled by the host and does not clear the value during IME composition.
-- A stationary mouse pointer keeps keyboard focus on the current option. Scrolling with the wheel, `PageUp` or `PageDown` moves focus to the list. Press `↓` to focus the first visible enabled option or `↑` to focus the last one.
+- A stationary mouse pointer keeps keyboard focus on the current option. Scrolling the focused option entirely out of view transfers focus to the list without changing the selected value. Scrolling with the wheel, `PageUp` or `PageDown` moves focus to the list. Press `↓` to focus the first visible enabled option or `↑` to focus the last one.
 - If every option is disabled or only a message is shown, the arrows scroll by line, `PageUp` and `PageDown` scroll by page, and `Home` and `End` reach the start and end of the content.
 - When the list or an option has focus, `SelectContent` handles the up and down arrows, `Home`, `End`, `PageUp` and `PageDown` within the list. Listen for these keys with `@keydown` on `SelectContent` or a capture listener on the document. Call `event.preventDefault()` to supply your own navigation.
 - The trigger uses `aria-controls` to reference the list and `aria-expanded` to report its state. Each option exposes selection and availability through `aria-selected` and `aria-disabled`.
 - **Focus Management**: Focus is trapped within the dropdown when open; focus returns to the trigger when closed
 - **Name association**: Use `id` to associate the built-in trigger with a `Label` `for` attribute. Name priority is `ariaLabelledby`, `ariaLabel`, associated visible `Label`, then the current placeholder. The placeholder is exposed through the native `title` fallback, which also shows the browser hover tooltip. With a custom `trigger` slot, bind the ID and ARIA naming attributes on the slot content.
 - The list uses the trigger’s accessible name. A name supplied directly on `SelectContent` takes priority.
+- Use `aria-describedby` for one or more hints. In the error state the trigger references the error before the hints, even when `id` is omitted.
 
 ```vue
-<Label for="country-select">Country or region</Label>
-<Select id="country-select" :options="countries" />
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, Select } from 'brutx-ui-vue'
+
+const fieldId = useId()
+const hintId = useId()
+const country = ref<string>()
+const countries = [
+    { label: 'China', value: 'CN' },
+    { label: 'Singapore', value: 'SG' },
+]
+</script>
+
+<template>
+    <Label :for="fieldId">Country or region</Label>
+    <Select
+        :id="fieldId"
+        v-model="country"
+        :options="countries"
+        :aria-describedby="hintId"
+        :variant="country ? 'default' : 'error'"
+        error-message="Choose a country or region"
+    />
+    <p :id="hintId">Used to calculate shipping.</p>
+</template>
 ```

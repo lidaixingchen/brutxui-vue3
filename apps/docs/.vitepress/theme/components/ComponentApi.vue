@@ -477,7 +477,11 @@ const HASH_TARGET_SCROLL_THRESHOLD_PX = 4
                 </div>
                 <div v-if="showComponentName && !props.subcomponent" class="component-api-filter min-w-0 max-w-full basis-56">
                     <label :for="searchId + '-component-trigger'" class="mb-1 block text-sm font-bold">{{ labels.componentFilter }}</label>
-                    <Select :key="props.data.locale" v-model="selectedComponentId">
+                    <Select
+                        :key="props.data.locale"
+                        :model-value="selectedComponentId"
+                        @update:model-value="selectedComponentId = $event ?? 'all'"
+                    >
                         <SelectTrigger
                             :id="searchId + '-component-trigger'"
                             :title="labels.componentFilter"

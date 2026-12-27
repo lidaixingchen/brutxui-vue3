@@ -28,23 +28,23 @@ description: 选择器组件，可替代浏览器原生下拉，提供更好的�
 ## 用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Select, SelectTrigger, SelectContent, SelectItem, SelectLabel } from 'brutx-ui-vue'
 import { SelectGroup, SelectValue } from 'reka-ui'
 </script>
 
 <template>
     <Select>
-        <SelectTrigger class="w-[280px]">
-            <SelectValue placeholder="Select a fruit" />
+        <SelectTrigger aria-label="水果" class="w-full max-w-xs">
+            <SelectValue placeholder="选择水果" />
         </SelectTrigger>
         <SelectContent>
             <SelectGroup>
-                <SelectLabel>Fruits</SelectLabel>
-                <SelectItem value="apple">Apple</SelectItem>
-                <SelectItem value="banana">Banana</SelectItem>
-                <SelectItem value="orange">Orange</SelectItem>
-                <SelectItem value="grape">Grape</SelectItem>
+                <SelectLabel>水果</SelectLabel>
+                <SelectItem value="apple">苹果</SelectItem>
+                <SelectItem value="banana">香蕉</SelectItem>
+                <SelectItem value="orange">橙子</SelectItem>
+                <SelectItem value="grape">葡萄</SelectItem>
             </SelectGroup>
         </SelectContent>
     </Select>
@@ -56,7 +56,7 @@ import { SelectGroup, SelectValue } from 'reka-ui'
 默认插槽用于完全自定义选择器内容，不提供作用域参数。组合原子组件时，Select 接收表单 name、required 和 disabled；触发器的 id 及禁用状态应在插槽内容中直接绑定。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Select, SelectTrigger, SelectContent, SelectItem } from 'brutx-ui-vue'
 import { SelectValue } from 'reka-ui'
@@ -65,12 +65,12 @@ const isDisabled = ref(false)
 
 <template>
     <Select name="fruit" required :disabled="isDisabled">
-        <SelectTrigger id="fruit-select" :disabled="isDisabled" class="w-[280px]">
-            <SelectValue placeholder="Select a fruit" />
+        <SelectTrigger aria-label="水果" :disabled="isDisabled" class="w-full max-w-xs">
+            <SelectValue placeholder="选择水果" />
         </SelectTrigger>
         <SelectContent>
-            <SelectItem value="apple">Apple</SelectItem>
-            <SelectItem value="banana">Banana</SelectItem>
+            <SelectItem value="apple">苹果</SelectItem>
+            <SelectItem value="banana">香蕉</SelectItem>
         </SelectContent>
     </Select>
 </template>
@@ -84,18 +84,27 @@ const isDisabled = ref(false)
 
 空值 `undefined` 在 `FormData` 中表示为空字符串，显式绑定的 `''` 则省略该字段，两者均无法通过必填校验。调用 `form.reset()` 返回时即可读取重置后的提交值和校验结果，界面随 Vue 更新同步。取消重置会保留当前选择。
 
-### 自定义触发器（trigger 插槽）
+### 自定义触发器
 
-如果你只想替换触发器的样式，同时保留一体化的 `options` 数据驱动渲染，可以使用具名插槽 `trigger`。内容下拉区域（`<SelectContent>`）仍由 `options` prop 驱动，无需重新实现：
+用 `trigger` 插槽替换触发器时，`options` 仍负责生成列表。在插槽内为 `SelectTrigger` 设置名称和说明。使用默认插槽时，请同时提供触发器和列表。
 
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Select, SelectTrigger } from 'brutx-ui-vue'
+import { SelectValue } from 'reka-ui'
+
+const food = ref<string>()
+const foodOptions = [
+    { label: '苹果', value: 'apple' },
+    { label: '牛奶', value: 'milk' },
+]
+</script>
+
 <template>
-    <Select
-        v-model="selectedValue"
-        :options="foodOptions"
-    >
+    <Select v-model="food" :options="foodOptions">
         <template #trigger>
-            <SelectTrigger class="w-[280px] border-dashed">
+            <SelectTrigger aria-label="食物" class="w-full max-w-xs border-dashed">
                 <SelectValue placeholder="请选择食物" />
             </SelectTrigger>
         </template>
@@ -103,18 +112,16 @@ const isDisabled = ref(false)
 </template>
 ```
 
-> **注意**：`trigger` 插槽与 `default` 插槽互斥。使用 `default` 插槽时，全部内容由用户接管（需自行提供 `<SelectContent>`）；使用 `trigger` 插槽时，只替换触发器，`<SelectContent>` 仍由组件自动渲染。
-
 ### 一体化用法
 
 除了使用原子组件拼装，还可以使用封装好的一体化 `Select` 组件，支持传入 `options` 数组并支持自动分组。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Select } from 'brutx-ui-vue'
 
-const selectedValue = ref('')
+const selectedValue = ref<string>()
 
 const foodOptions = [
     { label: '苹果', value: 'apple', category: 'fruits', categoryName: '水果' },
@@ -130,8 +137,9 @@ const foodOptions = [
     <Select
         v-model="selectedValue"
         :options="foodOptions"
+        aria-label="食物"
         placeholder="选择你喜欢的食物"
-        class="w-[280px]"
+        class="w-full max-w-xs"
     />
 
     <!-- 自动分组用法 -->
@@ -140,8 +148,9 @@ const foodOptions = [
         :options="foodOptions"
         group-field="category"
         group-label="categoryName"
+        aria-label="按类别选择食物"
         placeholder="选择食物（分组）"
-        class="w-[280px]"
+        class="w-full max-w-xs"
     />
 </template>
 ```
@@ -149,7 +158,7 @@ const foodOptions = [
 ### 使用 v-model
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import {
     Select,
@@ -159,18 +168,18 @@ import {
 } from 'brutx-ui-vue'
 import { SelectValue } from 'reka-ui'
 
-const selectedFruit = ref('')
+const selectedFruit = ref<string>()
 </script>
 
 <template>
     <Select v-model="selectedFruit">
-        <SelectTrigger class="w-[280px]">
-            <SelectValue placeholder="Select a fruit" />
+        <SelectTrigger aria-label="水果" class="w-full max-w-xs">
+            <SelectValue placeholder="选择水果" />
         </SelectTrigger>
         <SelectContent>
-            <SelectItem value="apple">Apple</SelectItem>
-            <SelectItem value="banana">Banana</SelectItem>
-            <SelectItem value="orange">Orange</SelectItem>
+            <SelectItem value="apple">苹果</SelectItem>
+            <SelectItem value="banana">香蕉</SelectItem>
+            <SelectItem value="orange">橙子</SelectItem>
         </SelectContent>
     </Select>
 </template>
@@ -230,15 +239,39 @@ const selectedFruit = ref('')
 - 展开列表后连续键入选项名称可以定位选项。连续输入期间的空格属于名称的一部分。可直接按 `Enter` 确认，或停顿一秒后按空格。输入法组字和外层已取消的按键会保留当前选项。
 - 开启 `clearable` 且已有选中值时，可直接点按清除按钮，或按 `Tab` 移到按钮后按 `Enter` 或空格。清除后焦点回到触发器。也可在触发器上按 `Backspace` 或 `Delete` 清除。必填或禁用时隐藏清除按钮。
 - 可用 `Alt + ↓` 展开列表。触发器用单键展开或清除，输入法组字或外层已取消按键时保留当前值。
-- 使用键盘选择时，静止的鼠标不会改变当前选项。滚轮或 `PageUp`、`PageDown` 滚动列表后，焦点交给列表。按 `↓` 从可见区域的第一项继续，按 `↑` 从最后一项继续，均跳过禁用项。
+- 使用键盘选择时，静止的鼠标不会改变当前选项。直接滚动到当前项完全离开视区时，焦点也会移交给列表，已选值保留。滚轮或 `PageUp`、`PageDown` 滚动列表后，焦点交给列表。按 `↓` 从可见区域的第一项继续，按 `↑` 从最后一项继续，均跳过禁用项。
 - 所有选项都禁用或只有提示文字时，方向键逐行滚动，`PageUp`、`PageDown` 翻页，`Home`、`End` 到达内容首尾。
 - 列表或选项获得焦点后，`SelectContent` 会在内容区内处理上下方向键、`Home`、`End`、`PageUp` 和 `PageDown`。如需监听这些按键，可直接在 `SelectContent` 上绑定 `@keydown`，或在文档的捕获阶段监听。自定义处理器可用 `event.preventDefault()` 接管导航。
 - 触发器通过 `aria-controls` 关联列表并用 `aria-expanded` 表明展开状态。各选项通过 `aria-selected` 和 `aria-disabled` 标注选中与禁用状态。
 - **焦点管理**：打开时焦点锁定在下拉列表内，关闭时恢复焦点到触发器
 - **名称关联**：一体化触发器可用 `id` 关联 `Label` 的 `for`；名称优先级为 `ariaLabelledby`、`ariaLabel`、关联的可见 `Label`、当前占位文案。占位文案通过原生 `title` 提供名称回退，也会显示浏览器悬停提示。自定义 `trigger` 插槽时，请在插槽内容上绑定 `id` 与 ARIA 名称属性。
 - 下拉列表沿用触发器的名称。直接给 `SelectContent` 指定的名称优先。
+- `aria-describedby` 可关联多条说明。错误态会自动把错误提示放在这些说明之前。即使省略 `id`，触发器仍会关联错误提示。
 
 ```vue
-<Label for="country-select">国家或地区</Label>
-<Select id="country-select" :options="countries" />
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, Select } from 'brutx-ui-vue'
+
+const fieldId = useId()
+const hintId = useId()
+const country = ref<string>()
+const countries = [
+    { label: '中国', value: 'CN' },
+    { label: '新加坡', value: 'SG' },
+]
+</script>
+
+<template>
+    <Label :for="fieldId">国家或地区</Label>
+    <Select
+        :id="fieldId"
+        v-model="country"
+        :options="countries"
+        :aria-describedby="hintId"
+        :variant="country ? 'default' : 'error'"
+        error-message="请选择国家或地区"
+    />
+    <p :id="hintId">用于计算运费。</p>
+</template>
 ```
