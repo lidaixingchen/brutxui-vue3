@@ -32,10 +32,10 @@ The active row is highlighted and the arrows on its ancestors mark the navigatio
 ```vue
 <script setup lang="ts">
 import { ref, useId } from 'vue'
-import { Cascader, Label, type CascaderOption, type CascaderValue } from 'brutx-ui-vue'
+import { Cascader, Label, type CascaderOption, type ComponentProps } from 'brutx-ui-vue'
 
 const id = useId()
-const selected = ref<CascaderValue[]>([])
+const selected = ref<ComponentProps<typeof Cascader>['modelValue']>([])
 const options: CascaderOption[] = [
     {
         value: 'us',
@@ -85,10 +85,10 @@ Set the `multiple` attribute to enable multi-select. The `v-model` bound value w
 ```vue
 <script setup lang="ts">
 import { ref, useId } from 'vue'
-import { Cascader, Label, type CascaderOption, type CascaderValue } from 'brutx-ui-vue'
+import { Cascader, Label, type CascaderOption, type ComponentProps } from 'brutx-ui-vue'
 
 const id = useId()
-const selected = ref<CascaderValue[][]>([])
+const selected = ref<ComponentProps<typeof Cascader>['modelValue']>([])
 const options: CascaderOption[] = [
     {
         value: 'us',
@@ -121,10 +121,10 @@ By default, only leaf nodes can be selected. Set `checkStrictly` to `true` to al
 ```vue
 <script setup lang="ts">
 import { ref, useId } from 'vue'
-import { Cascader, Label, type CascaderOption, type CascaderValue } from 'brutx-ui-vue'
+import { Cascader, Label, type CascaderOption, type ComponentProps } from 'brutx-ui-vue'
 
 const id = useId()
-const selected = ref<CascaderValue[]>([])
+const selected = ref<ComponentProps<typeof Cascader>['modelValue']>([])
 const options: CascaderOption[] = [
     {
         value: 'us',

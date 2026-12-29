@@ -26,7 +26,7 @@ description: 递归节点组件 TreeSelectNode 配合 Popover 的树形下拉选
 ```vue
 <script setup lang="ts">
 import { ref, useId } from 'vue'
-import { Label, TreeSelect, type TreeNode } from 'brutx-ui-vue'
+import { Label, TreeSelect, type ComponentProps, type TreeNode } from 'brutx-ui-vue'
 
 const id = useId()
 const nodes: TreeNode[] = [
@@ -55,7 +55,7 @@ const nodes: TreeNode[] = [
     },
 ]
 
-const selected = ref<string>()
+const selected = ref<ComponentProps<typeof TreeSelect>['modelValue']>()
 </script>
 
 <template>
@@ -76,7 +76,7 @@ const selected = ref<string>()
 ```vue
 <script setup lang="ts">
 import { ref, useId } from 'vue'
-import { Label, TreeSelect, type TreeNode } from 'brutx-ui-vue'
+import { Label, TreeSelect, type ComponentProps, type TreeNode } from 'brutx-ui-vue'
 
 const id = useId()
 const nodes: TreeNode[] = [
@@ -89,7 +89,7 @@ const nodes: TreeNode[] = [
         ],
     },
 ]
-const selected = ref<string[]>([])
+const selected = ref<ComponentProps<typeof TreeSelect>['modelValue']>([])
 </script>
 
 <template>
@@ -130,7 +130,7 @@ const nodes = [
 ```vue
 <script setup lang="ts">
 import { ref, useId } from 'vue'
-import { Button, Label, TreeSelect, type TreeNode } from 'brutx-ui-vue'
+import { Button, Label, TreeSelect, type ComponentProps, type TreeNode } from 'brutx-ui-vue'
 
 const id = useId()
 const nodes: TreeNode[] = [
@@ -143,7 +143,7 @@ const nodes: TreeNode[] = [
         ],
     },
 ]
-const selected = ref<string>()
+const selected = ref<ComponentProps<typeof TreeSelect>['modelValue']>()
 const isOpen = ref(false)
 </script>
 
@@ -234,7 +234,7 @@ interface TreeSelectLocale {
 ```vue
 <script setup lang="ts">
 import { ref, useId } from 'vue'
-import { Button, Label, TreeSelect, type TreeNode } from 'brutx-ui-vue'
+import { Button, Label, TreeSelect, type ComponentProps, type TreeNode } from 'brutx-ui-vue'
 
 const id = useId()
 const nodes: TreeNode[] = [
@@ -247,7 +247,7 @@ const nodes: TreeNode[] = [
         ],
     },
 ]
-const selected = ref<string>()
+const selected = ref<ComponentProps<typeof TreeSelect>['modelValue']>()
 const treeRef = ref<InstanceType<typeof TreeSelect>>()
 
 function folderIds(items: TreeNode[]): string[] {

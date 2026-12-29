@@ -386,6 +386,37 @@ test('双语预览支持数字清空、文本标签往返和局部加载播报',
     }
 })
 
+test('日期与格式示例区分单选、范围和多选的回写结果', async t => {
+    const browser = await launchSiteBrowser()
+    t.after(() => browser.close())
+    const { page, preview, openDemo } = await createDemoPage(browser)
+    for (const locale of ['', 'en/']) {
+        const text = (zh, en) => locale === 'en/' ? en : zh
+        await openDemo(locale, 'calendar')
+        const section = name => preview.locator('section').filter({ has: page.getByRole('heading', { name, exact: true }) })
+        const single = section(text('选择日期', 'Single date'))
+        const range = section(text('选择日期范围', 'Date range'))
+        const choose = (group, day) => group.locator(`.vc-day.in-month.day-${day} .vc-day-content`).click()
+        const singleStatus = single.getByRole('status')
+        const rangeStatus = range.getByRole('status')
+        await choose(single, 12)
+        assert.match(await singleStatus.innerText(), /\d/)
+        const selectedDate = await singleStatus.innerText()
+        await choose(range, 11)
+        await choose(range, 13)
+        assert.match(await rangeStatus.innerText(), /\d.+—.+\d/)
+        assert.equal(await singleStatus.innerText(), selectedDate)
+
+        await openDemo(locale, 'toggle-group')
+        const align = preview.getByRole('group', { name: text('段落对齐', 'Paragraph alignment') })
+        const format = preview.getByRole('group', { name: text('文本格式', 'Text formatting'), exact: true })
+        await align.getByRole('button', { name: text('居中对齐', 'Align center') }).click()
+        for (const name of [text('加粗', 'Bold'), text('斜体', 'Italic')]) await format.getByRole('button', { name }).click()
+        assert.equal(await align.getByRole('button', { pressed: true }).count(), 1)
+        assert.equal(await format.getByRole('button', { pressed: true }).count(), 2)
+    }
+})
+
 test('级联示例按语言显示路径，单选、多选和任意层级可独立操作', async t => {
     const browser = await launchSiteBrowser()
     t.after(() => browser.close())

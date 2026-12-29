@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ToggleGroup, ToggleGroupItem } from 'brutx-ui-vue'
+import { ToggleGroup, ToggleGroupItem, type ComponentProps } from 'brutx-ui-vue'
 import { Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight } from '@lucide/vue'
 import { useI18n } from '@/theme/lib/i18n'
 
+type ToggleGroupValue = ComponentProps<typeof ToggleGroup>['modelValue']
+
 const { text } = useI18n()
-const singleValue = ref('left')
-const multipleValue = ref<string[]>([])
-const outlineValue = ref('bold')
-const smValue = ref('bold')
-const lgValue = ref('bold')
-const horizontalValue = ref<string[]>([])
-const verticalValue = ref<string[]>([])
+const singleValue = ref<ToggleGroupValue>('left')
+const multipleValue = ref<ToggleGroupValue>([])
+const outlineValue = ref<ToggleGroupValue>('bold')
+const smValue = ref<ToggleGroupValue>('bold')
+const lgValue = ref<ToggleGroupValue>('bold')
+const horizontalValue = ref<ToggleGroupValue>([])
+const verticalValue = ref<ToggleGroupValue>([])
 </script>
 
 <template>

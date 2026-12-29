@@ -32,10 +32,10 @@ description: 新粗野主义风格的级联选择器，用于多层级关联数�
 ```vue
 <script setup lang="ts">
 import { ref, useId } from 'vue'
-import { Cascader, Label, type CascaderOption, type CascaderValue } from 'brutx-ui-vue'
+import { Cascader, Label, type CascaderOption, type ComponentProps } from 'brutx-ui-vue'
 
 const id = useId()
-const selected = ref<CascaderValue[]>([])
+const selected = ref<ComponentProps<typeof Cascader>['modelValue']>([])
 const options: CascaderOption[] = [
     {
         value: 'zh',
@@ -85,10 +85,10 @@ const options: CascaderOption[] = [
 ```vue
 <script setup lang="ts">
 import { ref, useId } from 'vue'
-import { Cascader, Label, type CascaderOption, type CascaderValue } from 'brutx-ui-vue'
+import { Cascader, Label, type CascaderOption, type ComponentProps } from 'brutx-ui-vue'
 
 const id = useId()
-const selected = ref<CascaderValue[][]>([])
+const selected = ref<ComponentProps<typeof Cascader>['modelValue']>([])
 const options: CascaderOption[] = [
     {
         value: 'zh',
@@ -121,10 +121,10 @@ const options: CascaderOption[] = [
 ```vue
 <script setup lang="ts">
 import { ref, useId } from 'vue'
-import { Cascader, Label, type CascaderOption, type CascaderValue } from 'brutx-ui-vue'
+import { Cascader, Label, type CascaderOption, type ComponentProps } from 'brutx-ui-vue'
 
 const id = useId()
-const selected = ref<CascaderValue[]>([])
+const selected = ref<ComponentProps<typeof Cascader>['modelValue']>([])
 const options: CascaderOption[] = [
     {
         value: 'zh',

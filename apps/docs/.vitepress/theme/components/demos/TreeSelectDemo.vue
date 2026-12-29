@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
-import { Label, TreeSelect, type TreeNode } from 'brutx-ui-vue'
+import { Label, TreeSelect, type TreeNode, type ComponentProps } from 'brutx-ui-vue'
 import { useI18n } from '@/theme/lib/i18n'
+
+type TreeSelectValue = ComponentProps<typeof TreeSelect>['modelValue']
 
 const { text } = useI18n()
 const id = useId()
@@ -31,8 +33,8 @@ const nodes = computed<TreeNode[]>(() => [
     },
 ])
 
-const selected = ref<string>()
-const selectedMultiple = ref<string[]>([])
+const selected = ref<TreeSelectValue>()
+const selectedMultiple = ref<TreeSelectValue>([])
 </script>
 
 <template>

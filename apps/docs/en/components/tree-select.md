@@ -27,7 +27,7 @@ Node selection marks are separate from current-item highlighting, with stable in
 ```vue
 <script setup lang="ts">
 import { ref, useId } from 'vue'
-import { Label, TreeSelect, type TreeNode } from 'brutx-ui-vue'
+import { Label, TreeSelect, type ComponentProps, type TreeNode } from 'brutx-ui-vue'
 
 const id = useId()
 const nodes: TreeNode[] = [
@@ -56,7 +56,7 @@ const nodes: TreeNode[] = [
     },
 ]
 
-const selected = ref<string>()
+const selected = ref<ComponentProps<typeof TreeSelect>['modelValue']>()
 </script>
 
 <template>
@@ -77,7 +77,7 @@ const selected = ref<string>()
 ```vue
 <script setup lang="ts">
 import { ref, useId } from 'vue'
-import { Label, TreeSelect, type TreeNode } from 'brutx-ui-vue'
+import { Label, TreeSelect, type ComponentProps, type TreeNode } from 'brutx-ui-vue'
 
 const id = useId()
 const nodes: TreeNode[] = [
@@ -90,7 +90,7 @@ const nodes: TreeNode[] = [
         ],
     },
 ]
-const selected = ref<string[]>([])
+const selected = ref<ComponentProps<typeof TreeSelect>['modelValue']>([])
 </script>
 
 <template>
@@ -131,7 +131,7 @@ Bind `v-model:open` to open the file tree from a separate button. Choosing a fil
 ```vue
 <script setup lang="ts">
 import { ref, useId } from 'vue'
-import { Button, Label, TreeSelect, type TreeNode } from 'brutx-ui-vue'
+import { Button, Label, TreeSelect, type ComponentProps, type TreeNode } from 'brutx-ui-vue'
 
 const id = useId()
 const nodes: TreeNode[] = [
@@ -144,7 +144,7 @@ const nodes: TreeNode[] = [
         ],
     },
 ]
-const selected = ref<string>()
+const selected = ref<ComponentProps<typeof TreeSelect>['modelValue']>()
 const isOpen = ref(false)
 </script>
 
@@ -234,7 +234,7 @@ Replace `expandedIds` with a new set of folder IDs, then set `open` to `true` to
 ```vue
 <script setup lang="ts">
 import { ref, useId } from 'vue'
-import { Button, Label, TreeSelect, type TreeNode } from 'brutx-ui-vue'
+import { Button, Label, TreeSelect, type ComponentProps, type TreeNode } from 'brutx-ui-vue'
 
 const id = useId()
 const nodes: TreeNode[] = [
@@ -247,7 +247,7 @@ const nodes: TreeNode[] = [
         ],
     },
 ]
-const selected = ref<string>()
+const selected = ref<ComponentProps<typeof TreeSelect>['modelValue']>()
 const treeRef = ref<InstanceType<typeof TreeSelect>>()
 
 function folderIds(items: TreeNode[]): string[] {

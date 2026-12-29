@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { onUnmounted, ref, useId } from 'vue'
-import { Button, Combobox, Label } from 'brutx-ui-vue'
+import { Button, Combobox, Label, type ComponentProps } from 'brutx-ui-vue'
 import { useI18n } from '@/theme/lib/i18n'
+
+type ComboboxValue = ComponentProps<typeof Combobox>['modelValue']
 
 const { text } = useI18n()
 const id = useId()
@@ -17,8 +19,8 @@ const options = [
     { value: 'svelte', label: 'Svelte' },
 ]
 
-const selected = ref<string>()
-const loadingSelected = ref<string>()
+const selected = ref<ComboboxValue>()
+const loadingSelected = ref<ComboboxValue>()
 const loading = ref(false)
 const loadingOpen = ref(false)
 let loadingTimer: ReturnType<typeof setTimeout>
@@ -32,9 +34,9 @@ function simulateLoading() {
 onUnmounted(() => clearTimeout(loadingTimer))
 
 const creativeOptions = ref([...initialOptions])
-const creativeSelected = ref<string>()
+const creativeSelected = ref<ComboboxValue>()
 const multiOptions = ref([...initialOptions])
-const multiSelected = ref<string[]>([])
+const multiSelected = ref<ComboboxValue>([])
 
 function handleCreate(label: string) {
     const value = label.toLowerCase()
@@ -45,7 +47,8 @@ function handleCreate(label: string) {
 function handleMultiCreate(label: string) {
     const value = label.toLowerCase()
     multiOptions.value.push({ value, label })
-    multiSelected.value = [...multiSelected.value, value]
+    const current = multiSelected.value
+    multiSelected.value = Array.isArray(current) ? [...current, value] : [value]
 }
 </script>
 

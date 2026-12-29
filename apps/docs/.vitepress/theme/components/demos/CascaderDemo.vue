@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
-import { Cascader, Label, type CascaderOption, type CascaderValue } from 'brutx-ui-vue'
+import { Cascader, Label, type CascaderOption, type CascaderValue, type ComponentProps } from 'brutx-ui-vue'
 import { useI18n } from '@/theme/lib/i18n'
+
+type PathSelection = NonNullable<ComponentProps<typeof Cascader>['modelValue']>
 
 const { text } = useI18n()
 const id = useId()
 
-const singleVal = ref<CascaderValue[]>([])
-const multiVal = ref<CascaderValue[][]>([])
-const strictlyVal = ref<CascaderValue[]>([])
+const singleVal = ref<PathSelection>([])
+const multiVal = ref<PathSelection>([])
+const strictlyVal = ref<PathSelection>([])
+const selectedPaths = computed(() => multiVal.value.filter(
+    (path): path is CascaderValue[] => Array.isArray(path),
+))
 
 const options = computed<CascaderOption[]>(() => [
     {
@@ -85,11 +90,11 @@ const options = computed<CascaderOption[]>(() => [
                 clearable
             />
             <ul
-                v-if="multiVal.length"
+                v-if="selectedPaths.length"
                 :aria-label="text('已选路径', 'Selected paths')"
                 class="grid min-w-0 gap-2 font-mono text-sm wrap-anywhere"
             >
-                <li v-for="path in multiVal" :key="path.join('/')" class="border-s-3 border-brutal ps-2">
+                <li v-for="path in selectedPaths" :key="path.join('/')" class="border-s-3 border-brutal ps-2">
                     {{ path.join(' / ') }}
                 </li>
             </ul>

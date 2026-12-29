@@ -89,10 +89,10 @@ const options = [
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Combobox, type ComboboxOption } from 'brutx-ui-vue'
+import { Combobox, type ComboboxOption, type ComponentProps } from 'brutx-ui-vue'
 
 const props = defineProps<{ loadOptions: () => Promise<ComboboxOption[]> }>()
-const selected = ref<string>()
+const selected = ref<ComponentProps<typeof Combobox>['modelValue']>()
 const options = ref<ComboboxOption[]>([])
 const loading = ref(false)
 const failed = ref(false)

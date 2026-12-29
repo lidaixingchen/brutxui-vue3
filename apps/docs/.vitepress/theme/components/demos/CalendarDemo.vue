@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import type { ComponentProps } from 'brutx-ui-vue'
 import { Calendar } from 'brutx-ui-vue/calendar'
 import { useI18n } from '@/theme/lib/i18n'
 
+type CalendarValue = ComponentProps<typeof Calendar>['modelValue']
+
 const { lang, text } = useI18n()
-const selectedDate = ref<Date | null>(null)
-const rangeDate = ref<Date[] | null>(null)
+const selectedDate = ref<CalendarValue>(null)
+const rangeDate = ref<CalendarValue>(null)
 const events = computed(() => [
     { date: new Date(), title: text('设计评审', 'Design review') },
 ])
@@ -23,7 +26,7 @@ const events = computed(() => [
             <h3 class="w-full text-sm font-black">{{ text('选择日期', 'Single date') }}</h3>
             <Calendar v-model="selectedDate" :locale="lang" />
             <p role="status" class="text-xs font-bold">
-                {{ selectedDate ? selectedDate.toLocaleDateString(lang) : text('未选择日期', 'No date selected') }}
+                {{ selectedDate instanceof Date ? selectedDate.toLocaleDateString(lang) : text('未选择日期', 'No date selected') }}
             </p>
         </section>
 
@@ -31,7 +34,7 @@ const events = computed(() => [
             <h3 class="w-full text-sm font-black">{{ text('选择日期范围', 'Date range') }}</h3>
             <Calendar v-model="rangeDate" :locale="lang" is-range />
             <p role="status" class="text-xs font-bold">
-                <template v-if="rangeDate?.length === 2">
+                <template v-if="Array.isArray(rangeDate) && rangeDate.length === 2">
                     {{ rangeDate[0].toLocaleDateString(lang) }} — {{ rangeDate[1].toLocaleDateString(lang) }}
                 </template>
                 <template v-else>{{ text('先选择开始日期，再选择结束日期。', 'Choose a start date, then an end date.') }}</template>
