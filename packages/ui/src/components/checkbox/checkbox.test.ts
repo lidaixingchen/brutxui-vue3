@@ -14,6 +14,19 @@ describe('Checkbox', () => {
         expect(wrapper.find('[role="checkbox"]').exists()).toBe(true)
     })
 
+    it('keeps row focus and click handling on the visible checkbox', async () => {
+        const onClick = vi.fn()
+        const wrapper = mount(Checkbox, {
+            props: { checked: 'indeterminate', name: 'item' },
+            attrs: { tabindex: -1, onClick },
+        })
+        const control = wrapper.get('[role="checkbox"]')
+        expect(control.attributes('tabindex')).toBe('-1')
+        await control.trigger('click')
+        expect(onClick).toHaveBeenCalledTimes(1)
+        expect(wrapper.emitted('update:checked')).toEqual([[true]])
+    })
+
     it('is disabled when disabled=true', () => {
         const wrapper = mount(Checkbox, {
             props: { disabled: true },

@@ -9,6 +9,10 @@ type ToggleProps = InstanceType<typeof Toggle>['$props']
 type ToggleGroupProps = InstanceType<typeof ToggleGroup>['$props']
 
 expectTypeOf<CheckboxProps['id']>().toEqualTypeOf<string | undefined>()
+expectTypeOf<CheckboxProps['tabindex']>().toEqualTypeOf<HTMLAttributes['tabindex']>()
+expectTypeOf<CheckboxProps['onClick']>().toEqualTypeOf<HTMLAttributes['onClick']>()
+expectTypeOf<CheckboxProps['checked']>().toEqualTypeOf<boolean | 'indeterminate' | undefined>()
+expectTypeOf<NonNullable<CheckboxProps['onUpdate:checked']>>().parameters.toEqualTypeOf<[boolean]>()
 expectTypeOf<CheckboxProps['ariaLabelledby']>().toEqualTypeOf<string | undefined>()
 expectTypeOf<ToggleProps['defaultValue']>().toEqualTypeOf<boolean | undefined>()
 expectTypeOf<ToggleProps['name']>().toEqualTypeOf<string | undefined>()

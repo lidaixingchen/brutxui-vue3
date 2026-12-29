@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, type ConcreteComponent, type Component } from 'vue'
+import { computed, ref, useId, type ConcreteComponent, type Component, type InputHTMLAttributes } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { Eye, EyeOff, X } from '@lucide/vue'
 import { useSlots } from 'vue'
@@ -38,7 +38,11 @@ type HTMLInputType =
     | 'url'
     | 'week'
 
-interface InputProps extends /* @vue-ignore */ TextFieldAttributes {
+type InputAttributes = TextFieldAttributes & Pick<InputHTMLAttributes, 'aria-controls' | 'onKeypress'> & {
+    onCompositioncancel?: (event: CompositionEvent) => void
+}
+
+interface InputProps extends /* @vue-ignore */ InputAttributes {
     type?: HTMLInputType
     modelValue?: string
     variant?: NonNullable<InputVariantProps['variant']>

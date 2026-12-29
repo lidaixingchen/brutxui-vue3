@@ -1,5 +1,5 @@
 import type { ApiContent } from '../api-types'
-import { formControlAttributes } from '../api-native-attributes'
+import { elementAttributes, formControlAttributes } from '../api-native-attributes'
 
 const content = {
     complete: true,
@@ -7,6 +7,8 @@ const content = {
         Checkbox: {
             props: {
                 ...formControlAttributes,
+                tabindex: elementAttributes.tabindex,
+                onClick: elementAttributes.onClick,
                 class: { zh: '追加到复选框根交互元素的 CSS 类。', en: 'CSS classes added to the checkbox root interactive element.' },
                 checked: { zh: '受控选中状态，可为选中、未选中或 `indeterminate`；省略时组件使用内部状态。', en: 'The controlled checked state: checked, unchecked, or `indeterminate`. When omitted, the component maintains its own state.' },
                 defaultValue: { zh: '非受控模式的初始状态，仅在 `checked` 未设置时生效。', en: 'The initial state in uncontrolled mode; it only applies when `checked` is not set.' },
@@ -21,7 +23,7 @@ const content = {
                 required: { zh: '设置原生表单必填状态并传递给底层原语。', en: 'Sets the native form required state and passes it to the underlying primitive.' },
             },
             events: {
-                'update:checked': { zh: '选中状态变化时发出新的布尔值或 `indeterminate`，可与 `v-model:checked` 配合。', en: 'Emits the new boolean or `indeterminate` state when it changes; supports `v-model:checked`.' },
+                'update:checked': { zh: '用户切换时发出布尔值，半选状态激活后发出 true。可与 `v-model:checked` 配合。', en: 'Emits a boolean on user toggles, including true when activating an indeterminate checkbox. Supports `v-model:checked`.' },
             },
         },
     },

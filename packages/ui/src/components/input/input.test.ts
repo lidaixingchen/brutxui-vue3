@@ -12,6 +12,21 @@ describe('Input', () => {
         expect(input.attributes('type')).toBe('text')
     })
 
+    it('forwards search control references and composition listeners to the editor', async () => {
+        const onKeypress = vi.fn()
+        const onCompositioncancel = vi.fn()
+        const wrapper = mount(Input, {
+            attrs: { 'aria-controls': 'results', onKeypress, onCompositioncancel },
+        })
+        const editor = wrapper.get('input')
+        expect(editor.attributes('aria-controls')).toBe('results')
+        await editor.trigger('compositionstart')
+        await editor.trigger('compositioncancel')
+        await editor.trigger('keypress', { key: 'Enter' })
+        expect(onCompositioncancel).toHaveBeenCalledTimes(1)
+        expect(onKeypress).toHaveBeenCalledTimes(1)
+    })
+
     it('applies variant classes', async () => {
         const wrapper = mount(Input)
 

@@ -12,6 +12,9 @@ type HardcoreInputProps = InstanceType<typeof HardcoreInput>['$props']
 type NumberInputProps = InstanceType<typeof NumberInput>['$props']
 
 expectTypeOf<InputProps['name']>().toEqualTypeOf<string | undefined>()
+expectTypeOf<InputProps['aria-controls']>().toEqualTypeOf<InputHTMLAttributes['aria-controls']>()
+expectTypeOf<InputProps['onKeypress']>().toEqualTypeOf<InputHTMLAttributes['onKeypress']>()
+expectTypeOf<NonNullable<InputProps['onCompositioncancel']>>().parameters.toEqualTypeOf<[CompositionEvent]>()
 expectTypeOf<InputProps['required']>().toEqualTypeOf<boolean | undefined>()
 expectTypeOf<TextareaProps['id']>().toEqualTypeOf<string | undefined>()
 expectTypeOf<TextareaProps['name']>().toEqualTypeOf<string | undefined>()

@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/checkbox/Checkbox.vue",
-            "line": 17
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -59,7 +59,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/checkbox/Checkbox.vue",
-            "line": 18
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -95,7 +95,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/checkbox/Checkbox.vue",
-            "line": 23
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -130,7 +130,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/checkbox/Checkbox.vue",
-            "line": 24
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -169,7 +169,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/checkbox/Checkbox.vue",
-            "line": 25
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -206,7 +206,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/checkbox/Checkbox.vue",
-            "line": 26
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -238,7 +238,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/checkbox/Checkbox.vue",
-            "line": 28
+            "line": 30
           },
           "origin": "declared",
           "required": false,
@@ -270,7 +270,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/checkbox/Checkbox.vue",
-            "line": 30
+            "line": 32
           },
           "origin": "declared",
           "required": false,
@@ -302,7 +302,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/checkbox/Checkbox.vue",
-            "line": 32
+            "line": 34
           },
           "origin": "declared",
           "required": false,
@@ -334,7 +334,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/checkbox/Checkbox.vue",
-            "line": 34
+            "line": 36
           },
           "origin": "declared",
           "required": false,
@@ -368,7 +368,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/checkbox/Checkbox.vue",
-            "line": 36
+            "line": 38
           },
           "origin": "declared",
           "required": false,
@@ -403,7 +403,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/checkbox/Checkbox.vue",
-            "line": 38
+            "line": 40
           },
           "origin": "declared",
           "required": false,
@@ -515,19 +515,64 @@
           }
         },
         {
+          "id": "api-component_3Acheckbox_2FCheckbox-props-onClick",
+          "name": "onClick",
+          "kind": "props",
+          "type": {
+            "text": "((payload: PointerEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Handles a native click triggered by a pointer, touch, or keyboard activation.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/checkbox/Checkbox.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acheckbox_2FCheckbox-props-tabindex",
+          "name": "tabindex",
+          "kind": "props",
+          "type": {
+            "text": "Numberish | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Sets root focus order: 0 uses document order, while -1 allows programmatic focus outside sequential keyboard navigation.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/checkbox/Checkbox.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Acheckbox_2FCheckbox-events-update_3Achecked",
           "name": "update:checked",
           "kind": "events",
           "type": {
-            "text": "[value: boolean | \"indeterminate\"]",
+            "text": "[value: boolean]",
             "literals": [
-              "\"indeterminate\"",
               "false",
               "true"
             ],
             "references": []
           },
-          "description": "Emits the new boolean or `indeterminate` state when it changes; supports `v-model:checked`.",
+          "description": "Emits a boolean on user toggles, including true when activating an indeterminate checkbox. Supports `v-model:checked`.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/checkbox/Checkbox.vue"

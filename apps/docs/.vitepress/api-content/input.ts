@@ -1,4 +1,4 @@
-import { textFieldAttributes } from '../api-native-attributes'
+import { elementAttributes, textFieldAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -7,6 +7,9 @@ const content = {
         Input: {
             props: {
                 ...textFieldAttributes,
+                'aria-controls': elementAttributes['aria-controls'],
+                onKeypress: elementAttributes.onKeypress,
+                onCompositioncancel: { zh: '监听输入框收到的输入法组合取消事件。', en: 'Handles compositioncancel events dispatched on the input.' },
                 type: { zh: '原生 input 控件的输入类型，决定浏览器提供的输入行为。', en: 'The native input type, which selects the browser-provided input behavior.' },
                 modelValue: { zh: '当前输入值，可通过 v-model 受控绑定。', en: 'The current input value, available for controlled binding with v-model.' },
                 variant: { zh: '输入框的视觉状态变体；error 会启用错误态样式和错误状态语义。', en: 'The visual input variant. The error variant enables error styling and error-state semantics.' },

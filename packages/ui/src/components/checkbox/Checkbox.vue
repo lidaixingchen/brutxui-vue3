@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, type ButtonHTMLAttributes } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 import { nativeFormInputAttrs } from '@/lib/native-form-fields'
@@ -13,7 +13,9 @@ import { useLocale } from '@/composables/useLocale'
 
 type CheckboxVariantProps = VariantProps<typeof checkboxVariants>
 
-interface CheckboxProps extends /* @vue-ignore */ FormControlAttributes {
+type CheckboxAttributes = FormControlAttributes & Pick<ButtonHTMLAttributes, 'tabindex' | 'onClick'>
+
+interface CheckboxProps extends /* @vue-ignore */ CheckboxAttributes {
     class?: string
     checked?: boolean | 'indeterminate'
     /**
@@ -54,7 +56,7 @@ const props = withDefaults(defineProps<CheckboxProps>(), {
 })
 
 const emit = defineEmits<{
-    'update:checked': [value: boolean | 'indeterminate']
+    'update:checked': [value: boolean]
 }>()
 
 const { t } = useLocale()
@@ -68,6 +70,8 @@ const formEntries = computed(() => props.name && !group
     : [])
 
 function onUserToggle(next: boolean | 'indeterminate') {
+    // 半选由外部选择集合决定，用户切换只提交选中或取消。
+    if (next === 'indeterminate') return
     updateValue(next)
     emit('update:checked', next)
 }
