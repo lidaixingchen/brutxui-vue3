@@ -1,4 +1,6 @@
 import { cva } from 'class-variance-authority'
+import { cn } from '@/lib/utils'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { floatingContentAnimationClasses } from '@/lib/floating-animation-classes'
 import { brutalFloatingSurfaceClasses } from '@/lib/floating-content-variants'
 import { collectionItemVariants } from '@/lib/collection-item-variants'
@@ -36,3 +38,13 @@ export const dropdownMenuItemVariants = cva(
         },
     }
 )
+
+export function dropdownMenuItemAttrs(
+    props: { dataTone?: 'danger'; class?: string },
+    inset: boolean,
+) {
+    return {
+        'data-tone': props.dataTone,
+        class: cn(dropdownMenuItemVariants({ inset, tone: props.dataTone }), props.class),
+    } satisfies NativeElementAttributes
+}

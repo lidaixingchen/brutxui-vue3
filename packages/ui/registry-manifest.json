@@ -705,6 +705,7 @@
       "floating-animation-classes.ts",
       "floating-content-variants.ts",
       "icon-size-variants.ts",
+      "native-element-attributes.ts",
       "overlay-layer.ts"
     ]
   },

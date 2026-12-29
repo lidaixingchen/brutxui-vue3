@@ -6,12 +6,13 @@ import {
 } from 'reka-ui'
 import { Check, Minus } from '@lucide/vue'
 import { cn } from '@/lib/utils'
-import { dropdownMenuItemVariants } from './dropdown-menu-variants'
+import { dropdownMenuItemAttrs } from './dropdown-menu-variants'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
 
 interface DropdownMenuCheckboxItemProps {
     modelValue?: boolean | 'indeterminate'
     dataTone?: 'danger'
+    disabled?: boolean
     /** 非受控模式（不传 modelValue）下的初始选中态 */
     defaultChecked?: boolean | 'indeterminate'
     class?: string
@@ -21,13 +22,15 @@ interface DropdownMenuCheckboxItemProps {
 const props = withDefaults(defineProps<DropdownMenuCheckboxItemProps>(), {
     modelValue: undefined,
     dataTone: undefined,
+    disabled: false,
     defaultChecked: false,
     class: undefined,
     iconSize: 'md',
 })
 
 const emit = defineEmits<{
-    'update:modelValue': [value: boolean | 'indeterminate']
+    select: [event: Event]
+    'update:modelValue': [value: boolean]
 }>()
 
 const isControlled = computed(() => props.modelValue !== undefined)
@@ -38,7 +41,7 @@ const checked = computed<boolean | 'indeterminate' | undefined>(() =>
     isControlled.value ? props.modelValue : internalChecked.value
 )
 
-function handleCheckedChange(value: boolean | 'indeterminate') {
+function handleCheckedChange(value: boolean) {
     // 仅在非受控时写内部状态（emit 始终保持）：受控阶段不落内部值，
     // 避免消费方后续把 modelValue 重置为 undefined（切回非受控）时
     // 回落到"最后一次点击值"而非初始 defaultChecked
@@ -50,15 +53,7 @@ function handleCheckedChange(value: boolean | 'indeterminate') {
 
 const isIndeterminate = computed(() => checked.value === 'indeterminate')
 
-const classes = computed(() =>
-    cn(
-        dropdownMenuItemVariants({
-            inset: true,
-            tone: props.dataTone === 'danger' ? 'danger' : 'default',
-        }),
-        props.class
-    )
-)
+const itemAttrs = computed(() => dropdownMenuItemAttrs(props, true))
 
 const iconClasses = computed(() =>
     cn(iconSizeVariants({ size: props.iconSize }), 'stroke-[3]')
@@ -68,8 +63,9 @@ const iconClasses = computed(() =>
 <template>
     <DropdownMenuCheckboxItemPrimitive
         :model-value="checked"
-        :class="classes"
-        :data-tone="props.dataTone"
+        v-bind="itemAttrs"
+        :disabled="disabled"
+        @select="emit('select', $event)"
         @update:model-value="handleCheckedChange"
     >
         <span class="absolute start-2 flex h-4 w-4 shrink-0 items-center justify-center" aria-hidden="true">

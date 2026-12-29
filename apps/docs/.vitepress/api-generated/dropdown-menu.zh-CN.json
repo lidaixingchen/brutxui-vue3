@@ -378,6 +378,41 @@
           }
         },
         {
+          "id": "api-component_3Adropdown_2Dmenu_2FDropdownMenuCheckboxItem-props-disabled",
+          "name": "disabled",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "阻止用户选择此菜单项。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/dropdown-menu/DropdownMenuCheckboxItem.vue",
+            "line": 15
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "false",
+              "source": {
+                "file": "packages/ui/src/components/dropdown-menu/DropdownMenuCheckboxItem.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "false"
+            }
+          }
+        },
+        {
           "id": "api-component_3Adropdown_2Dmenu_2FDropdownMenuCheckboxItem-props-defaultChecked",
           "name": "defaultChecked",
           "kind": "props",
@@ -394,7 +429,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuCheckboxItem.vue",
-            "line": 16
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -426,7 +461,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuCheckboxItem.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -471,7 +506,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuCheckboxItem.vue",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -491,19 +526,35 @@
           }
         },
         {
+          "id": "api-component_3Adropdown_2Dmenu_2FDropdownMenuCheckboxItem-events-select",
+          "name": "select",
+          "kind": "events",
+          "type": {
+            "text": "[event: Event]",
+            "literals": [],
+            "references": []
+          },
+          "description": "通过鼠标或键盘选择菜单项时触发。调用事件的 preventDefault() 可保持菜单打开。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/dropdown-menu/DropdownMenuCheckboxItem.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Adropdown_2Dmenu_2FDropdownMenuCheckboxItem-events-update_3AmodelValue",
           "name": "update:modelValue",
           "kind": "events",
           "type": {
-            "text": "[value: boolean | \"indeterminate\"]",
+            "text": "[value: boolean]",
             "literals": [
-              "\"indeterminate\"",
               "false",
               "true"
             ],
             "references": []
           },
-          "description": "复选框状态变化时发出新状态，可能为 true、false 或 indeterminate。",
+          "description": "选择时发出布尔值，半选状态在激活后变为选中。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuCheckboxItem.vue"
@@ -553,7 +604,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuItem.vue",
-            "line": 8
+            "line": 7
           },
           "origin": "declared",
           "required": false,
@@ -587,7 +638,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuItem.vue",
-            "line": 9
+            "line": 8
           },
           "origin": "declared",
           "required": false,
@@ -622,7 +673,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuItem.vue",
-            "line": 11
+            "line": 9
           },
           "origin": "declared",
           "required": false,
@@ -654,7 +705,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuItem.vue",
-            "line": 12
+            "line": 10
           },
           "origin": "declared",
           "required": false,
@@ -689,7 +740,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuItem.vue",
-            "line": 14
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -721,7 +772,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuItem.vue",
-            "line": 15
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -739,6 +790,23 @@
               "text": "undefined"
             }
           }
+        },
+        {
+          "id": "api-component_3Adropdown_2Dmenu_2FDropdownMenuItem-events-select",
+          "name": "select",
+          "kind": "events",
+          "type": {
+            "text": "[event: Event]",
+            "literals": [],
+            "references": []
+          },
+          "description": "通过鼠标或键盘选择菜单项时触发。调用事件的 preventDefault() 可保持菜单打开。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/dropdown-menu/DropdownMenuItem.vue"
+          },
+          "origin": "declared",
+          "nullable": false
         },
         {
           "id": "api-component_3Adropdown_2Dmenu_2FDropdownMenuItem-slots-default",
@@ -856,7 +924,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuRadioItem.vue",
-            "line": 12
+            "line": 11
           },
           "origin": "declared",
           "required": true,
@@ -879,6 +947,33 @@
             "references": []
           },
           "description": "通过 data-tone=\"danger\" 为危险动作指定高亮色对。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/dropdown-menu/DropdownMenuRadioItem.vue",
+            "line": 12
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adropdown_2Dmenu_2FDropdownMenuRadioItem-props-disabled",
+          "name": "disabled",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "阻止用户选择此菜单项。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuRadioItem.vue",
@@ -916,6 +1011,23 @@
               "kind": "absent"
             }
           }
+        },
+        {
+          "id": "api-component_3Adropdown_2Dmenu_2FDropdownMenuRadioItem-events-select",
+          "name": "select",
+          "kind": "events",
+          "type": {
+            "text": "[event: Event]",
+            "literals": [],
+            "references": []
+          },
+          "description": "通过鼠标或键盘选择菜单项时触发。调用事件的 preventDefault() 可保持菜单打开。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/dropdown-menu/DropdownMenuRadioItem.vue"
+          },
+          "origin": "declared",
+          "nullable": false
         },
         {
           "id": "api-component_3Adropdown_2Dmenu_2FDropdownMenuRadioItem-slots-default",

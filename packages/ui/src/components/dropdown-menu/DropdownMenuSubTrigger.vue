@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { DropdownMenuSubTrigger as DropdownMenuSubTriggerPrimitive, injectDropdownMenuRootContext } from 'reka-ui'
 import { ChevronRight } from '@lucide/vue'
 import { cn } from '@/lib/utils'
-import { dropdownMenuItemVariants } from './dropdown-menu-variants'
+import { dropdownMenuItemAttrs } from './dropdown-menu-variants'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
 
 interface DropdownMenuSubTriggerProps {
@@ -24,15 +24,7 @@ const props = withDefaults(defineProps<DropdownMenuSubTriggerProps>(), {
 
 const { dir } = injectDropdownMenuRootContext()
 
-const classes = computed(() =>
-    cn(
-        dropdownMenuItemVariants({
-            inset: props.inset,
-            tone: props.dataTone === 'danger' ? 'danger' : 'default',
-        }),
-        props.class
-    )
-)
+const itemAttrs = computed(() => dropdownMenuItemAttrs(props, props.inset))
 
 const iconClasses = computed(() =>
     cn(
@@ -44,7 +36,7 @@ const iconClasses = computed(() =>
 </script>
 
 <template>
-    <DropdownMenuSubTriggerPrimitive :class="classes" :disabled="disabled" :data-tone="props.dataTone">
+    <DropdownMenuSubTriggerPrimitive v-bind="itemAttrs" :disabled="disabled">
         <slot />
         <ChevronRight :class="iconClasses" aria-hidden="true" />
     </DropdownMenuSubTriggerPrimitive>

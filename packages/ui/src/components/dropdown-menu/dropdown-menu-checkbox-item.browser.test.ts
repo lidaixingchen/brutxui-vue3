@@ -13,6 +13,7 @@ const triggerLabel = 'View options'
 const itemLabel = 'Show status bar'
 
 async function openMenu(checkboxProps: () => {
+    disabled?: boolean
     modelValue?: CheckedState
     defaultChecked?: CheckedState
     'onUpdate:modelValue': (value: CheckedState) => void
@@ -56,6 +57,19 @@ describe('DropdownMenuCheckboxItem', () => {
         await userEvent.click(checkbox)
         expect(updates).toEqual([true, true])
         await expect.element(checkbox).toHaveAttribute('aria-checked', 'true')
+    })
+
+    it('禁用时保留混合状态并跳过键盘激活', async () => {
+        const updates: CheckedState[] = []
+        const checkbox = await openMenu(() => ({
+            disabled: true,
+            modelValue: 'indeterminate',
+            'onUpdate:modelValue': value => updates.push(value),
+        }))
+        await expect.element(checkbox).toHaveAttribute('aria-disabled', 'true')
+        await userEvent.keyboard('{ArrowDown}{Enter}')
+        expect(updates).toEqual([])
+        await expect.element(checkbox).toHaveAttribute('aria-checked', 'mixed')
     })
 
     it('starts from defaultChecked and applies updates internally', async () => {
