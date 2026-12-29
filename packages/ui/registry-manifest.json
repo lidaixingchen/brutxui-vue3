@@ -1503,7 +1503,8 @@
     "lib": [
       "defaults.ts",
       "env.ts",
-      "icon-size-variants.ts"
+      "icon-size-variants.ts",
+      "native-element-attributes.ts"
     ]
   },
   "toggle": {

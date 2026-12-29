@@ -2,6 +2,7 @@
 import { computed, inject, nextTick, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { X, CheckCircle, AlertCircle, AlertTriangle, Info, Zap } from '@lucide/vue'
 import { type VariantProps } from 'class-variance-authority'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { cn } from '@/lib/utils'
 import Button from '../button/Button.vue'
 import { toastVariants } from './toast-variants'
@@ -280,9 +281,15 @@ const closeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
 const managedRevisions = inject(toastAnnouncementRevisionsKey, null)
 const stackAnnounces = computed(() => props.presentationRevision !== undefined
     && managedRevisions?.value.has(props.presentationRevision))
-const announcementRole = computed(() => getToastAnnouncementRole(props.variant))
-const ariaRole = computed(() => stackAnnounces.value ? 'group' : announcementRole.value)
-const ariaLive = computed(() => stackAnnounces.value ? undefined : announcementRole.value === 'alert' ? 'assertive' : 'polite')
+const toastAttrs = computed(() => {
+    const role = stackAnnounces.value ? 'group' : getToastAnnouncementRole(props.variant)
+    return {
+        'data-state': state.value,
+        inert: state.value !== 'visible',
+        role,
+        'aria-live': role === 'group' ? undefined : role === 'alert' ? 'assertive' : 'polite',
+    } satisfies NativeElementAttributes
+})
 
 const progressBarStyle = computed(() => ({
     animationDuration: `${Math.max(props.duration, 0)}ms`,
@@ -291,7 +298,18 @@ const progressBarStyle = computed(() => ({
 </script>
 
 <template>
-    <div v-show="state !== 'closed'" ref="root" class="brutx-toast" :class="classes" :data-state="state" :inert="state !== 'visible'" :role="ariaRole" :aria-live="ariaLive" tabindex="0" @focusin="rememberPageFocus($event.relatedTarget)" @mouseenter="onMouseEnter" @mouseleave="onMouseLeave" @keydown="onKeydown">
+    <div
+        v-show="state !== 'closed'"
+        ref="root"
+        v-bind="toastAttrs"
+        class="brutx-toast"
+        :class="classes"
+        tabindex="0"
+        @focusin="rememberPageFocus($event.relatedTarget)"
+        @mouseenter="onMouseEnter"
+        @mouseleave="onMouseLeave"
+        @keydown="onKeydown"
+    >
         <div v-if="duration" class="absolute top-0 left-0 right-0 h-1 overflow-hidden" aria-hidden="true">
             <div
                 :key="progressKey"
@@ -319,7 +337,7 @@ const progressBarStyle = computed(() => ({
             </div>
 
             <Button
-                data-brutx-toast-close
+                v-bind="{ 'data-brutx-toast-close': '' }"
                 variant="default"
                 size="icon"
                 class="h-8 w-8 shrink-0"

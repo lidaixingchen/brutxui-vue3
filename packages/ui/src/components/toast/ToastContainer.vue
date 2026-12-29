@@ -160,7 +160,13 @@ watch(
 </script>
 
 <template>
-    <div data-brutx-toast-stack :class="classes" :style="{ ...positionStyle, ...gapStyle }" role="region" :aria-label="t('toast.container')">
+    <div
+        v-bind="{ 'data-brutx-toast-stack': '' }"
+        :class="classes"
+        :style="{ ...positionStyle, ...gapStyle }"
+        role="region"
+        :aria-label="t('toast.container')"
+    >
         <div role="status" aria-atomic="false" aria-relevant="additions" class="sr-only">
             <div v-for="announcement in statusAnnouncements" :key="announcement.id">{{ announcement.text }}</div>
         </div>
