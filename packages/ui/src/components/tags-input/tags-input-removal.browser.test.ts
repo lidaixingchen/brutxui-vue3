@@ -124,10 +124,11 @@ describe('TagsInput 选中标签与删除事件', () => {
     })
 
     it('同名标签只移除点击的那一项', async () => {
-        const { buttons, tags, onRemoveTag } = mountTags(['宁波', '上海', '宁波'])
+        const { buttons, input, tags, onRemoveTag } = mountTags(['宁波', '上海', '宁波'])
         await userEvent.click(buttons.last())
         expect(tags.value).toEqual(['宁波', '上海'])
         expect(onRemoveTag.mock.calls).toEqual([['宁波']])
+        await expect.element(input).toHaveFocus()
     })
 
     it('按展示顺序导航，按选中值移除倒序标签', async () => {
