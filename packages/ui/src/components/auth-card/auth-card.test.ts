@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils'
+import { Lock, Mail } from '@lucide/vue'
 import { en } from '@/locales/en'
 import { LOCALE_INJECTION_KEY } from '@/composables/useLocale'
 import AuthCard from './AuthCard.vue'
@@ -109,11 +110,11 @@ describe('AuthCard', () => {
         const passwordInput = wrapper.findAll('input')[1]
         expect(passwordInput.attributes('type')).toBe('password')
         const toggleButton = wrapper.find('button[aria-label="Show password"]')
-        expect(toggleButton.exists()).toBe(true)
+        expect(toggleButton.get('svg').attributes('aria-hidden')).toBe('true')
         await toggleButton.trigger('click')
         expect(passwordInput.attributes('type')).toBe('text')
         const hideButton = wrapper.find('button[aria-label="Hide password"]')
-        expect(hideButton.exists()).toBe(true)
+        expect(hideButton.get('svg').attributes('aria-hidden')).toBe('true')
         await hideButton.trigger('click')
         expect(passwordInput.attributes('type')).toBe('password')
     })
@@ -229,7 +230,14 @@ describe('AuthCard', () => {
 
     it('marks decorative icons as aria-hidden', () => {
         const wrapper = mount(AuthCard, { ...localeProvide })
-        expect(wrapper.findAll('svg[aria-hidden="true"]').length).toBe(4)
+        const buttons = wrapper.findAll('button')
+        for (const provider of ['Google', 'GitHub']) {
+            const button = buttons.find(item => item.text().includes(provider))
+            expect(button?.get('svg').attributes('aria-hidden')).toBe('true')
+        }
+        for (const icon of [Mail, Lock]) {
+            expect(wrapper.getComponent(icon).attributes('aria-hidden')).toBe('true')
+        }
     })
 
     it('counts password length by Unicode code points', async () => {
