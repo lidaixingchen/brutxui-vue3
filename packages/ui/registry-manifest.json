@@ -742,7 +742,9 @@
       "useLocale.ts"
     ],
     "directives": [],
-    "lib": []
+    "lib": [
+      "navigation-href.ts"
+    ]
   },
   "form": {
     "files": [
@@ -822,7 +824,8 @@
     "directives": [],
     "lib": [
       "env.ts",
-      "icon-size-variants.ts"
+      "icon-size-variants.ts",
+      "navigation-href.ts"
     ]
   },
   "image": {

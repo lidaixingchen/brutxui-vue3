@@ -1,4 +1,4 @@
-import { CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../../src/lib/constants.js';
+import { AVAILABLE_COMPONENTS, CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../../src/lib/constants.js';
 import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
 import os from 'node:os';
@@ -12,10 +12,39 @@ import { compileRegistry, DiskEmitter, DiskFileSystemAdapter } from '../../../re
 import { validateRegistryItemDelivery } from '../../../registry/src/compiler/delivery-validation.js';
 import { ComponentMutationEngine, ensureUtilsFile, writeComponentFiles } from '../../src/api.js';
 import { ProjectContext } from '../../src/lib/project-context.js';
+import { localRegistry, runCli, runNodeProcess, useTestProject } from './helpers.js';
 
+const uiRoot = new URL('../../../ui/', import.meta.url);
+const vueTscPath = createRequire(new URL('package.json', uiRoot)).resolve('vue-tsc/bin/vue-tsc.js');
+const uiDependencies = fileURLToPath(new URL('node_modules/', uiRoot));
+const vueCompilerOptions = { strictTemplates: true };
 const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 const execFileAsync = promisify(execFile);
 const consumerTypecheckTimeoutMs = 30_000;
+const fullRegistryTypecheckTimeoutMs = 60_000;
+
+it('全量安装后按严格模板检查组件和共享模块', async test => {
+    const project = await useTestProject(test);
+    const init = await runCli(project, ['init', '--yes', '--force']);
+    expect(init.code, init.stderr || init.stdout).toBe(0);
+    const install = await runCli(project, ['add', '--all', '--yes', '--no-cache', '--registry', localRegistry]);
+    expect(install.code, install.stderr || install.stdout).toBe(0);
+
+    const installed = await fs.readdir(path.join(project.root, 'src/components/ui'));
+    expect(installed.sort()).toEqual([...AVAILABLE_COMPONENTS].sort());
+
+    await fs.symlink(uiDependencies, path.join(project.root, 'node_modules'), 'junction');
+    await fs.writeJson(path.join(project.root, 'tsconfig.json'), {
+        compilerOptions: {
+            target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', strict: true,
+            skipLibCheck: true, paths: { '@/*': ['./src/*'] }, types: ['vite/client'],
+        },
+        vueCompilerOptions,
+        include: ['src/**/*.ts', 'src/**/*.vue'],
+    });
+    const result = await runNodeProcess(project, [vueTscPath, '--noEmit', '--pretty', 'false']);
+    expect(result.code, result.stdout || result.stderr).toBe(0);
+}, fullRegistryTypecheckTimeoutMs);
 
 it('installs a Registry component with JSX and TSX under custom aliases', async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'brutx-project-components-'));
@@ -115,19 +144,18 @@ it('installs Registry JavaScript specifiers for shared utils and ordinary lib fi
         outputDir: registry,
     };
     const workspace = path.join(root, 'workspace');
-    const uiRoot = new URL('../../../ui/', import.meta.url);
-    const vueTscPath = createRequire(new URL('package.json', uiRoot)).resolve('vue-tsc/bin/vue-tsc.js');
     const tsconfig = {
         compilerOptions: {
             module: 'ESNext', moduleResolution: 'Bundler', strict: true,
             target: 'ES2022', paths: { '@/*': ['./src/*'] }, types: [],
         },
+        vueCompilerOptions,
         include: ['src/**/*.vue', 'src/**/*.ts'],
     };
 
     try {
         await Promise.all([
-            fs.symlink(fileURLToPath(new URL('node_modules/', uiRoot)), path.join(root, 'node_modules'), 'junction'),
+            fs.symlink(uiDependencies, path.join(root, 'node_modules'), 'junction'),
             fs.outputFile(path.join(workspace, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n'),
             fs.outputFile(path.join(paths.componentsDir, 'demo/Demo.vue'), [
                 '<script setup lang="ts">',
@@ -257,8 +285,6 @@ it('installs type dependencies referenced only by Vue generics and JavaScript JS
         manifestPath: path.join(author, 'registry-manifest.json'),
         outputDir: registry,
     };
-    const uiRoot = new URL('../../../ui/', import.meta.url);
-    const vueTscPath = createRequire(new URL('package.json', uiRoot)).resolve('vue-tsc/bin/vue-tsc.js');
     const files = [
         ['Demo.vue', 'default', [
             `<script setup lang="ts" generic="T extends import('../../types/vue-shape').Shape, U = import('../../types/vue-default').Default">`,
@@ -286,7 +312,7 @@ it('installs type dependencies referenced only by Vue generics and JavaScript JS
 
     try {
         await Promise.all([
-            fs.symlink(fileURLToPath(new URL('node_modules/', uiRoot)), path.join(root, 'node_modules'), 'junction'),
+            fs.symlink(uiDependencies, path.join(root, 'node_modules'), 'junction'),
             ...files.map(([filename, , source]) => fs.outputFile(path.join(paths.componentsDir, 'demo', filename), source)),
             ...shapeModules.map(name => fs.outputFile(path.join(paths.typesDir, `${name}.ts`), 'export interface Shape { color: string }\n')),
             fs.outputFile(path.join(paths.typesDir, 'vue-default.ts'), 'export type Default = string\n'),
@@ -298,7 +324,7 @@ it('installs type dependencies referenced only by Vue generics and JavaScript JS
                 aliases: { components: '@/kit', utils: '@/lib/utils', composables: '@/composables' },
                 sharedBase: '@/foundation',
             }),
-            fs.outputJson(path.join(consumer, 'tsconfig.json'), { compilerOptions, include: ['src/**/*'] }),
+            fs.outputJson(path.join(consumer, 'tsconfig.json'), { compilerOptions, vueCompilerOptions, include: ['src/**/*'] }),
             fs.outputJson(path.join(consumer, 'tsconfig.js.json'), { compilerOptions, include: ['src/**/*.js', 'src/**/*.jsx'] }),
         ]);
         const compiled = await compileRegistry({

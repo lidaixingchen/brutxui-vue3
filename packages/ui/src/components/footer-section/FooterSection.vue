@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { cn, FOCUS_RING_CLASSES, isSafeNavigationHref } from '@/lib/utils'
+import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
+import { isSafeNavigationHref } from '@/lib/navigation-href'
 import { useLocale } from '@/composables/useLocale'
 import Button from '../button/Button.vue'
 import Separator from '../separator/Separator.vue'
