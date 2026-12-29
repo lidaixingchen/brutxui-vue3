@@ -56,6 +56,8 @@ const headerRef = ref<HTMLElement | null>(null)
 const containerRef = ref<HTMLElement | null>(null)
 const drawerTrigger = ref<InstanceType<typeof Button> | null>(null)
 const CTA_FOCUS_KEY = 'cta'
+const DESKTOP_ITEM_ATTR = 'data-header-desktop-item'
+const DRAWER_ITEM_ATTR = 'data-header-drawer-item'
 let drawerFocusKey: string | null = null
 let containerObserver: ResizeObserver | undefined
 
@@ -72,7 +74,7 @@ onMounted(() => {
     containerObserver = new ResizeObserver(() => {
         if (!navigationDrawerOpen.value || !isDesktopLayout()) return
         drawerFocusKey = headerRef.value?.ownerDocument.activeElement
-            ?.closest('[data-header-drawer-item]')?.getAttribute('data-header-drawer-item') ?? null
+            ?.closest(`[${DRAWER_ITEM_ATTR}]`)?.getAttribute(DRAWER_ITEM_ATTR) ?? null
         navigationDrawerOpen.value = false
     })
     containerObserver.observe(containerRef.value)
@@ -99,7 +101,7 @@ async function restoreNavigationFocus(event: Event) {
 
     const items = [...header.querySelectorAll<HTMLElement>('nav a[href], nav button, .header-section-actions a[href], .header-section-actions button')]
         .filter(item => !item.matches(':disabled, [aria-disabled="true"]') && item.getClientRects().length > 0)
-    const target = items.find(item => focusKey !== null && item.getAttribute('data-header-desktop-item') === focusKey)
+    const target = items.find(item => focusKey !== null && item.getAttribute(DESKTOP_ITEM_ATTR) === focusKey)
         ?? items[0] ?? header
     target.focus()
 }
@@ -144,7 +146,7 @@ const menuIconClasses = computed(() => iconSizeVariants({ size: props.iconSize }
                         <Button
                             v-for="(item, index) in navigationItems"
                             :key="index"
-                            :data-header-desktop-item="index"
+                            v-bind="{ [DESKTOP_ITEM_ATTR]: index }"
                             type="button"
                             :as-child="Boolean(item.href)"
                             variant="ghost"
@@ -164,7 +166,7 @@ const menuIconClasses = computed(() => iconSizeVariants({ size: props.iconSize }
                             type="button"
                             variant="primary"
                             size="sm"
-                            :data-header-desktop-item="CTA_FOCUS_KEY"
+                            v-bind="{ [DESKTOP_ITEM_ATTR]: CTA_FOCUS_KEY }"
                             class="header-section-cta h-auto min-h-9 max-w-full min-w-0 whitespace-normal break-words"
                             @click="emit('cta-click')"
                         >
@@ -197,7 +199,7 @@ const menuIconClasses = computed(() => iconSizeVariants({ size: props.iconSize }
                     <Button
                         v-for="(item, index) in navigationItems"
                         :key="index"
-                        :data-header-drawer-item="index"
+                        v-bind="{ [DRAWER_ITEM_ATTR]: index }"
                         type="button"
                         :as-child="Boolean(item.href)"
                         variant="ghost"
@@ -213,7 +215,7 @@ const menuIconClasses = computed(() => iconSizeVariants({ size: props.iconSize }
                     <Button
                         type="button"
                         variant="primary"
-                        :data-header-drawer-item="CTA_FOCUS_KEY"
+                        v-bind="{ [DRAWER_ITEM_ATTR]: CTA_FOCUS_KEY }"
                         class="w-full whitespace-normal break-words"
                         @click="handleCtaClick"
                     >

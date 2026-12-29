@@ -83,6 +83,8 @@ const canGoNext = computed(() => !props.linear || !props.validateOnNext || !curr
 
 let navigationTarget: string | undefined
 const wizard = ref<HTMLDivElement | null>(null)
+const ACTIVE_STEP_ATTR = 'data-active-step'
+const NEXT_ACTION_ATTR = 'data-wizard-next'
 const stepContent = ref<HTMLDivElement | null>(null)
 const navigation = ref<HTMLDivElement | null>(null)
 const editableFieldSelector = [
@@ -101,7 +103,7 @@ const editableFieldSelector = [
 ].join(', ')
 
 function focusActivePanel() {
-    const panel = stepContent.value?.querySelector<HTMLElement>(':scope > [data-active-step]')
+    const panel = stepContent.value?.querySelector<HTMLElement>(`:scope > [${ACTIVE_STEP_ATTR}]`)
     if (!panel) return
 
     for (const field of panel.querySelectorAll<HTMLElement>(editableFieldSelector)) {
@@ -127,7 +129,7 @@ watch([activeStepId, canGoNext], async ([stepId, canAdvance], [previousId, could
     const previousFocus = ownerDocument.activeElement
     const replacedFocusedStep = stepChanged && root.contains(previousFocus)
     const blockedNext = !stepChanged && !canAdvance && couldAdvance &&
-        Boolean(navigation.value?.querySelector('[data-wizard-next]:focus'))
+        Boolean(navigation.value?.querySelector(`[${NEXT_ACTION_ATTR}]:focus`))
     if (!didNavigate && !replacedFocusedStep && !blockedNext) return
 
     // 步骤面板的 v-show 与导航按钮的禁用状态更新后才能转移焦点。
@@ -384,7 +386,7 @@ const errorTitleClasses = formWizardErrorTitleVariants()
             <template v-for="(step, index) in steps" :key="step.id">
                 <div
                     v-show="step.id === activeStepId"
-                    :data-active-step="step.id === activeStepId ? '' : undefined"
+                    v-bind="{ [ACTIVE_STEP_ATTR]: step.id === activeStepId ? '' : undefined }"
                     role="tabpanel"
                     :aria-label="step.title"
                     tabindex="-1"
@@ -406,7 +408,7 @@ const errorTitleClasses = formWizardErrorTitleVariants()
         </div>
 
         <!-- Navigation -->
-        <div ref="navigation" :class="navigationClasses" :data-wide="wideNavigation ? '' : undefined">
+        <div ref="navigation" :class="navigationClasses" v-bind="{ 'data-wide': wideNavigation ? '' : undefined }">
             <div :class="stepInfoClasses">
                 <span :class="stepCounterClasses">
                     {{ t('formWizard.stepOf', { current: currentStep + 1, total: steps.length }) }}
@@ -425,7 +427,7 @@ const errorTitleClasses = formWizardErrorTitleVariants()
 
             <Button
                 v-if="!isLastStep"
-                data-wizard-next
+                v-bind="{ [NEXT_ACTION_ATTR]: '' }"
                 :class="nextActionClasses"
                 variant="primary"
                 type="button"

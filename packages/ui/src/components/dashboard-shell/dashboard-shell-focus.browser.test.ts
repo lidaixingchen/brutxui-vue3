@@ -53,6 +53,8 @@ describe('DashboardShell responsive focus', () => {
         await userEvent.keyboard('{Enter}')
 
         const dialog = page.getByRole('dialog', { name: en.dashboardShell.sidebarNavigation })
+        await expect.element(dialog).toHaveAttribute('aria-modal', 'true')
+        await expect.element(dialog).not.toHaveAttribute('aria-describedby')
         const close = dialog.getByRole('button', { name: en.dashboardShell.closeNavigation })
         await expect.element(close).toHaveFocus()
         await userEvent.tab({ shift: true })

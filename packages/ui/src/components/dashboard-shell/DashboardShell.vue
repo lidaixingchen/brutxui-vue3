@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, type HTMLAttributes } from 'vue'
 import { Menu, X } from '@lucide/vue'
 import { DialogRoot, DialogContent, DialogTrigger, DialogOverlay, DialogClose, DialogTitle } from 'reka-ui'
 import { useLocale } from '@/composables/useLocale'
@@ -17,6 +17,10 @@ import {
 } from './dashboard-shell-variants'
 
 const DESKTOP_MIN_WIDTH = 768
+const drawerAttrs = {
+    'aria-modal': true,
+    'aria-describedby': undefined,
+} satisfies HTMLAttributes
 
 interface DashboardShellProps {
     userEmail?: string
@@ -131,8 +135,7 @@ const signOutButtonClasses = computed(() =>
                 v-if="!isDesktop"
                 as="aside"
                 :class="sidebarClasses"
-                aria-modal="true"
-                :aria-describedby="undefined"
+                v-bind="drawerAttrs"
                 @close-auto-focus="onDrawerCloseAutoFocus"
             >
                 <DialogTitle class="sr-only">{{ t('dashboardShell.sidebarNavigation') }}</DialogTitle>
