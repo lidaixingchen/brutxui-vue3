@@ -734,11 +734,11 @@
           "name": "default",
           "kind": "slots",
           "type": {
-            "text": "{ componentField: { name: string; modelValue: unknown; 'onUpdate:modelValue': (value: unknown, shouldValidate?: boolean) => void; onFocusout: (event: FocusEvent) => void; }; }",
+            "text": "{ componentField: { name: string; modelValue: unknown; 'onUpdate:modelValue': (value: unknown, shouldValidate?: boolean) => void; onFocusout: (event: FocusEvent) => void; }; textField: { modelValue: string; name: string; 'onUpdate:modelValue': (value: unknown, shouldValidate?: boolean) => void; onFocusout: (event: FocusEvent) => void; }; }",
             "literals": [],
             "references": []
           },
-          "description": "Field content, typically FormItem. Provides componentField for v-bind on the control, including the field name, current value, value updates, and focusout validation.",
+          "description": "Bind the name, value, updates, and focusout validation with v-bind. componentField preserves the raw value. For string controls, textField displays other values as an empty string and keeps the original value until edited.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/FormField.vue"

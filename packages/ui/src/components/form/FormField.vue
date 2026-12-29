@@ -44,6 +44,11 @@ const componentField = computed(() => ({
     onFocusout: handleFocusout,
 }))
 
+const textField = computed(() => {
+    const binding = componentField.value
+    return { ...binding, modelValue: typeof binding.modelValue === 'string' ? binding.modelValue : '' }
+})
+
 function setError(message: string | undefined) {
     // 空白归一化：空串/纯空白与 undefined 一视同仁（清错而非进入无文案错误态），
     // 与 FormMessage 的 trim 判空保持一致
@@ -61,5 +66,5 @@ provide(formFieldKey, {
 </script>
 
 <template>
-    <slot :component-field="componentField" />
+    <slot :component-field="componentField" :text-field="textField" />
 </template>

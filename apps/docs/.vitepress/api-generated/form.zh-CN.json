@@ -734,11 +734,11 @@
           "name": "default",
           "kind": "slots",
           "type": {
-            "text": "{ componentField: { name: string; modelValue: unknown; 'onUpdate:modelValue': (value: unknown, shouldValidate?: boolean) => void; onFocusout: (event: FocusEvent) => void; }; }",
+            "text": "{ componentField: { name: string; modelValue: unknown; 'onUpdate:modelValue': (value: unknown, shouldValidate?: boolean) => void; onFocusout: (event: FocusEvent) => void; }; textField: { modelValue: string; name: string; 'onUpdate:modelValue': (value: unknown, shouldValidate?: boolean) => void; onFocusout: (event: FocusEvent) => void; }; }",
             "literals": [],
             "references": []
           },
-          "description": "字段内容，通常放置 FormItem。提供 componentField，可通过 v-bind 绑定到控件，传递字段名称、当前值、值更新和失焦校验事件。",
+          "description": "通过 v-bind 传递字段名、值、更新和失焦校验事件。componentField 保留原始值。textField 供字符串控件使用，其他类型显示为空串，编辑前保留原值。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/FormField.vue"

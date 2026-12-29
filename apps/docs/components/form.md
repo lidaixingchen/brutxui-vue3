@@ -25,12 +25,14 @@ pnpm add 'vee-validate@^4.15.1' '@vee-validate/zod@^4.15.1' 'zod@^3.24.0'
 
 ## 用法
 
+字符串控件可用 `v-bind` 绑定插槽提供的 `textField`。当字段值为其他类型时，控件显示空串，编辑前保留表单原值。日期、数字等需要原始值的控件使用 `componentField`。
+
 异步校验期间，修改字段值或启动新一轮表单校验会使等待中的提交失效。只有仍有效的提交通过校验后才触发 `submit`。
 
 实例的 `validateField(path)` 与 vee-validate 表单上下文的字段校验使用同一套规则。校验模式可覆盖未单独注册的路径，例如由 `useFieldArray('users')` 管理的 `users[0].email`。vee-validate 的上下文方法返回 `{ valid, errors }`，Form 实例返回 `valid`。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { toTypedSchema } from '@vee-validate/zod'
 import { z } from 'zod'
@@ -60,22 +62,22 @@ const schema = toTypedSchema(z.object({
         @input="submitted = false"
         @reset="submitted = false"
     >
-        <FormField name="username" v-slot="{ componentField }">
+        <FormField name="username" v-slot="{ textField }">
             <FormItem>
                 <FormLabel>用户名</FormLabel>
                 <FormControl>
-                    <Input v-bind="componentField" required placeholder="Brutx" />
+                    <Input v-bind="textField" required placeholder="Brutx" />
                 </FormControl>
                 <FormDescription>{{ minLength }} 至 {{ maxLength }} 个字符</FormDescription>
                 <FormMessage />
             </FormItem>
         </FormField>
 
-        <FormField name="email" v-slot="{ componentField }">
+        <FormField name="email" v-slot="{ textField }">
             <FormItem>
                 <FormLabel>邮箱</FormLabel>
                 <FormControl>
-                    <Input v-bind="componentField" type="email" required placeholder="a@demo.test" />
+                    <Input v-bind="textField" type="email" required placeholder="a@demo.test" />
                 </FormControl>
                 <FormDescription>仅在本页校验，请使用示例邮箱。</FormDescription>
                 <FormMessage />
@@ -98,20 +100,25 @@ const schema = toTypedSchema(z.object({
 步骤重排时，当前步骤、完成状态和校验错误随 `step.id` 保留。添加、替换或移除某一步骤的 `validator` 时，清除该步骤已有的校验错误和完成状态。移除当前步骤时，向导选择原位置上仍有效的步骤，原位置超出范围时选择最后一步。
 
 ```vue
-<script setup>
-import { ref, useId } from 'vue'
-import { FormWizard } from 'brutx-ui-vue/form'
+<script setup lang="ts">
+import { reactive, ref, useId, watch } from 'vue'
+import { FormWizard, type FormStep } from 'brutx-ui-vue/form'
 import { Input, Label } from 'brutx-ui-vue'
 
 const nameId = useId()
 const addressId = useId()
-const values = ref({ name: '', address: '' })
+const values = reactive({ name: '', address: '' })
 const completed = ref(false)
 
-function required(field, message) {
-    return (values) => values[field]?.trim()
-        ? { valid: true, errors: {} }
-        : { valid: false, errors: { [field]: message } }
+watch(values, () => { completed.value = false })
+
+function required(field: keyof typeof values, message: string): NonNullable<FormStep['validator']> {
+    return (current) => {
+        const value = current[field]
+        return typeof value === 'string' && value.trim()
+            ? { valid: true, errors: {} }
+            : { valid: false, errors: { [field]: message } }
+    }
 }
 
 const steps = [
@@ -123,10 +130,9 @@ const steps = [
 
 <template>
     <FormWizard
-        v-model="values"
+        :model-value="values"
         :steps="steps"
         @complete="completed = true"
-        @input="completed = false"
     >
         <template #step-personal>
             <div class="flex flex-col gap-2">
@@ -153,22 +159,22 @@ const steps = [
 选择账户类型后，表单会显示对应的字段。判断函数接收当前表单的完整值对象，示例使用 `value` 字段区分企业和个人。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { useId } from 'vue'
 import { Input, Label, RadioGroup, RadioGroupItem } from 'brutx-ui-vue'
 import { Form, FormConditional, FormControl, FormField, FormItem, FormLabel } from 'brutx-ui-vue/form'
 
 const id = useId()
 const initialValues = { value: 'company' }
-const showCompany = (values) => values.value === 'company'
-const showPersonal = (values) => values.value === 'personal'
+const showCompany = (values: Record<string, unknown>) => values.value === 'company'
+const showPersonal = (values: Record<string, unknown>) => values.value === 'personal'
 </script>
 
 <template>
     <Form :initial-values="initialValues" label-position="top" class="max-w-sm space-y-4">
-        <FormField name="value" v-slot="{ componentField }">
+        <FormField name="value" v-slot="{ textField }">
             <p :id="id" class="mb-2 font-bold">账户类型</p>
-            <RadioGroup v-bind="componentField" :aria-labelledby="id" orientation="vertical">
+            <RadioGroup v-bind="textField" :aria-labelledby="id" orientation="vertical">
                 <div class="flex items-center gap-3">
                     <RadioGroupItem :id="`${id}-company`" value="company" />
                     <Label :for="`${id}-company`">企业</Label>
@@ -181,19 +187,19 @@ const showPersonal = (values) => values.value === 'personal'
         </FormField>
 
         <FormConditional :when="showCompany">
-            <FormField name="companyName" v-slot="{ componentField }">
+            <FormField name="companyName" v-slot="{ textField }">
                 <FormItem>
                     <FormLabel>公司名称</FormLabel>
-                    <FormControl><Input v-bind="componentField" /></FormControl>
+                    <FormControl><Input v-bind="textField" /></FormControl>
                 </FormItem>
             </FormField>
         </FormConditional>
 
         <FormConditional :when="showPersonal">
-            <FormField name="idNumber" v-slot="{ componentField }">
+            <FormField name="idNumber" v-slot="{ textField }">
                 <FormItem>
                     <FormLabel>证件号码</FormLabel>
-                    <FormControl><Input v-bind="componentField" /></FormControl>
+                    <FormControl><Input v-bind="textField" /></FormControl>
                 </FormItem>
             </FormField>
         </FormConditional>
@@ -206,19 +212,19 @@ const showPersonal = (values) => values.value === 'personal'
 `FormControl` 要求默认插槽只有一个根控件。作用域插槽提供生成的 ID、描述关联、无效状态和表单统一尺寸：
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Input } from 'brutx-ui-vue'
 import { Form, FormField, FormItem, FormLabel, FormControl, FormDescription } from 'brutx-ui-vue/form'
 </script>
 
 <template>
     <Form label-position="top" size="lg" class="max-w-sm">
-        <FormField name="displayName" v-slot="{ componentField }">
+        <FormField name="displayName" v-slot="{ textField }">
             <FormItem>
                 <FormLabel>显示名称</FormLabel>
                 <FormControl v-slot="{ id, ariaDescribedby, ariaInvalid, size }">
                     <Input
-                        v-bind="componentField"
+                        v-bind="textField"
                         :id="id"
                         :size="size"
                         :aria-describedby="ariaDescribedby"
@@ -331,24 +337,24 @@ const {
 通过 `ref` 访问 Form 组件实例后可调用以下方法：
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Button, Input } from 'brutx-ui-vue'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from 'brutx-ui-vue/form'
 
-const formRef = ref(null)
+const formRef = ref<InstanceType<typeof Form> | null>(null)
 const valid = ref(false)
 const initialValues = { username: '' }
 const schema = {
-    username: (value) => !!value.trim() || '请输入用户名',
+    username: (value: string) => !!value.trim() || '请输入用户名',
 }
 
 async function check() {
-    valid.value = await formRef.value.validate()
+    if (formRef.value) valid.value = await formRef.value.validate()
 }
 
 function reset() {
-    formRef.value.resetFields()
+    formRef.value?.resetFields()
     valid.value = false
 }
 </script>
@@ -365,10 +371,10 @@ function reset() {
         @input="valid = false"
         @submit="valid = true"
     >
-        <FormField name="username" v-slot="{ componentField }">
+        <FormField name="username" v-slot="{ textField }">
             <FormItem>
                 <FormLabel>用户名</FormLabel>
-                <FormControl><Input v-bind="componentField" required /></FormControl>
+                <FormControl><Input v-bind="textField" required /></FormControl>
                 <FormMessage />
             </FormItem>
         </FormField>

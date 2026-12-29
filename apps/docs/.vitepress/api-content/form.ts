@@ -58,7 +58,10 @@ const content = {
         },
         FormField: {
             props: { name: { zh: '向 vee-validate 注册的字段名称，在组件生命周期内应保持稳定；更换名称需要处理旧字段值和错误残留。', en: 'The field name registered with vee-validate. Keep it stable during the component lifetime; changing it requires handling retained values and errors for the previous name.' } },
-            slots: { default: { zh: '字段内容，通常放置 FormItem。提供 componentField，可通过 v-bind 绑定到控件，传递字段名称、当前值、值更新和失焦校验事件。', en: 'Field content, typically FormItem. Provides componentField for v-bind on the control, including the field name, current value, value updates, and focusout validation.' } },
+            slots: { default: {
+                zh: '通过 v-bind 传递字段名、值、更新和失焦校验事件。componentField 保留原始值。textField 供字符串控件使用，其他类型显示为空串，编辑前保留原值。',
+                en: 'Bind the name, value, updates, and focusout validation with v-bind. componentField preserves the raw value. For string controls, textField displays other values as an empty string and keeps the original value until edited.',
+            } },
         },
         FormItem: {
             props: { class: { zh: '合并到字段布局容器的 CSS 类，容器按 Form 的标签位置、宽度和尺寸布局。', en: 'CSS classes merged onto the field layout container, which follows the Form label position, width, and size.' } },

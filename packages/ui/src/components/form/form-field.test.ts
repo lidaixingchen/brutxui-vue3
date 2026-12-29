@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { defineComponent, nextTick } from 'vue'
 import Form from './Form.vue'
 import FormControl from './FormControl.vue'
 import FormField from './FormField.vue'
@@ -39,6 +39,47 @@ function mountField(initialValue: string, validationSchema?: Record<string, (val
         },
     })
 }
+
+describe('FormField textField', () => {
+    const content = defineComponent({
+        components: { FormField, FieldInput: Input },
+        template: `<FormField name="username" v-slot="{ textField }">
+            <FieldInput v-bind="textField" />
+        </FormField>`,
+    })
+
+    it('保留文本字段的名称、失焦校验、编辑和重置行为', async () => {
+        const validator = vi.fn((value: unknown) => !!value || '必填')
+        const wrapper = mount(Form, {
+            props: { initialValues: { username: '初始' }, validationSchema: { username: validator } },
+            slots: { default: content },
+        })
+        const input = wrapper.get('input')
+        expect(input.attributes('name')).toBe('username')
+        expect(input.element.value).toBe('初始')
+        await input.setValue('')
+        await flushPromises()
+        validator.mockClear()
+        await input.trigger('focusout')
+        await vi.waitFor(() => expect(validator).toHaveBeenCalled())
+        await input.setValue('编辑')
+        await wrapper.get('form').trigger('submit')
+        await vi.waitFor(() => expect(wrapper.emitted('submit')).toEqual([[{ username: '编辑' }]]))
+        wrapper.vm.resetFields()
+        await nextTick()
+        expect(input.element.value).toBe('初始')
+    })
+
+    it.each([null, { id: 'record' }])('文本绑定用空串展示 %j，提交保留字段原值', async initialValue => {
+        const wrapper = mount(Form, {
+            props: { initialValues: { username: initialValue } },
+            slots: { default: content },
+        })
+        expect(wrapper.findComponent(Input).props('modelValue')).toBe('')
+        await wrapper.get('form').trigger('submit')
+        await vi.waitFor(() => expect(wrapper.emitted('submit')).toEqual([[{ username: initialValue }]]))
+    })
+})
 
 describe('FormField componentField', () => {
     it('binds the initial form value to the component input', () => {

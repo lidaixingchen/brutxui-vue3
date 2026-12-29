@@ -13,10 +13,6 @@ const initialValues = { username: '', email: '' }
 const minLength = 2
 const maxLength = 50
 
-function textField<T extends { modelValue: unknown }>(field: T) {
-    return { ...field, modelValue: String(field.modelValue ?? '') }
-}
-
 const schema = {
     username(value: string) {
         const length = value.trim().length
@@ -44,11 +40,11 @@ const schema = {
         @input="submitted = false"
         @reset="submitted = false"
     >
-        <FormField v-slot="{ componentField }" name="username">
+        <FormField v-slot="{ textField }" name="username">
             <FormItem>
                 <FormLabel>{{ text('用户名', 'Username') }}</FormLabel>
                 <FormControl>
-                    <Input v-bind="textField(componentField)" required placeholder="Brutx" />
+                    <Input v-bind="textField" required placeholder="Brutx" />
                 </FormControl>
                 <FormDescription>
                     {{ text(`${minLength} 至 ${maxLength} 个字符`, `${minLength} to ${maxLength} characters`) }}
@@ -56,11 +52,11 @@ const schema = {
                 <FormMessage />
             </FormItem>
         </FormField>
-        <FormField v-slot="{ componentField }" name="email">
+        <FormField v-slot="{ textField }" name="email">
             <FormItem>
                 <FormLabel>{{ text('邮箱', 'Email') }}</FormLabel>
                 <FormControl>
-                    <Input ref="emailInput" v-bind="textField(componentField)" type="email" required placeholder="a@demo.test" />
+                    <Input ref="emailInput" v-bind="textField" type="email" required placeholder="a@demo.test" />
                 </FormControl>
                 <FormDescription>{{ text('仅在本页校验，请使用示例邮箱。', 'Use a sample email. This preview runs locally.') }}</FormDescription>
                 <FormMessage />

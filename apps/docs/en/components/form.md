@@ -26,12 +26,14 @@ pnpm add 'vee-validate@^4.15.1' '@vee-validate/zod@^4.15.1' 'zod@^3.24.0'
 
 ## Usage
 
+For controls with a string model, bind the `textField` slot prop using `v-bind`. It displays an empty string for other values and keeps the original form value until the user edits the field. Use `componentField` when the control needs the original value, such as a date or a number.
+
 Changing field values or starting a new form validation invalidates a submission that is awaiting asynchronous validation. A submission emits `submit` only if it passes validation while still current.
 
 The instance method `validateField(path)` and vee-validate's form-context field validation use the same rules. The schema can validate paths without a separately registered field, such as `users[0].email` managed by `useFieldArray('users')`. The vee-validate context method returns `{ valid, errors }`, and the Form instance returns `valid`.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { toTypedSchema } from '@vee-validate/zod'
 import { z } from 'zod'
@@ -61,22 +63,22 @@ const schema = toTypedSchema(z.object({
         @input="submitted = false"
         @reset="submitted = false"
     >
-        <FormField name="username" v-slot="{ componentField }">
+        <FormField name="username" v-slot="{ textField }">
             <FormItem>
                 <FormLabel>Username</FormLabel>
                 <FormControl>
-                    <Input v-bind="componentField" required placeholder="Brutx" />
+                    <Input v-bind="textField" required placeholder="Brutx" />
                 </FormControl>
                 <FormDescription>{{ minLength }} to {{ maxLength }} characters</FormDescription>
                 <FormMessage />
             </FormItem>
         </FormField>
 
-        <FormField name="email" v-slot="{ componentField }">
+        <FormField name="email" v-slot="{ textField }">
             <FormItem>
                 <FormLabel>Email</FormLabel>
                 <FormControl>
-                    <Input v-bind="componentField" type="email" required placeholder="a@demo.test" />
+                    <Input v-bind="textField" type="email" required placeholder="a@demo.test" />
                 </FormControl>
                 <FormDescription>Use a sample email. This preview runs locally.</FormDescription>
                 <FormMessage />
@@ -99,20 +101,25 @@ A wizard-style form built on the `Stepper` component, supporting step validation
 When steps are reordered, the wizard preserves the active step, completion status, and validation errors by `step.id`. Adding, replacing, or removing a step's `validator` clears that step's validation errors and completion status. If the active step is removed, the wizard selects the step at its former position or the last step if that position is out of range.
 
 ```vue
-<script setup>
-import { ref, useId } from 'vue'
-import { FormWizard } from 'brutx-ui-vue/form'
+<script setup lang="ts">
+import { reactive, ref, useId, watch } from 'vue'
+import { FormWizard, type FormStep } from 'brutx-ui-vue/form'
 import { Input, Label } from 'brutx-ui-vue'
 
 const nameId = useId()
 const addressId = useId()
-const values = ref({ name: '', address: '' })
+const values = reactive({ name: '', address: '' })
 const completed = ref(false)
 
-function required(field, message) {
-    return (values) => values[field]?.trim()
-        ? { valid: true, errors: {} }
-        : { valid: false, errors: { [field]: message } }
+watch(values, () => { completed.value = false })
+
+function required(field: keyof typeof values, message: string): NonNullable<FormStep['validator']> {
+    return (current) => {
+        const value = current[field]
+        return typeof value === 'string' && value.trim()
+            ? { valid: true, errors: {} }
+            : { valid: false, errors: { [field]: message } }
+    }
 }
 
 const steps = [
@@ -124,10 +131,9 @@ const steps = [
 
 <template>
     <FormWizard
-        v-model="values"
+        :model-value="values"
         :steps="steps"
         @complete="completed = true"
-        @input="completed = false"
     >
         <template #step-personal>
             <div class="flex flex-col gap-2">
@@ -154,22 +160,22 @@ const steps = [
 Select an account type to see its fields. The predicate receives all current form values and reads the `value` field to distinguish company and personal accounts.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { useId } from 'vue'
 import { Input, Label, RadioGroup, RadioGroupItem } from 'brutx-ui-vue'
 import { Form, FormConditional, FormControl, FormField, FormItem, FormLabel } from 'brutx-ui-vue/form'
 
 const id = useId()
 const initialValues = { value: 'company' }
-const showCompany = (values) => values.value === 'company'
-const showPersonal = (values) => values.value === 'personal'
+const showCompany = (values: Record<string, unknown>) => values.value === 'company'
+const showPersonal = (values: Record<string, unknown>) => values.value === 'personal'
 </script>
 
 <template>
     <Form :initial-values="initialValues" label-position="top" class="max-w-sm space-y-4">
-        <FormField name="value" v-slot="{ componentField }">
+        <FormField name="value" v-slot="{ textField }">
             <p :id="id" class="mb-2 font-bold">Account type</p>
-            <RadioGroup v-bind="componentField" :aria-labelledby="id" orientation="vertical">
+            <RadioGroup v-bind="textField" :aria-labelledby="id" orientation="vertical">
                 <div class="flex items-center gap-3">
                     <RadioGroupItem :id="`${id}-company`" value="company" />
                     <Label :for="`${id}-company`">Company</Label>
@@ -182,19 +188,19 @@ const showPersonal = (values) => values.value === 'personal'
         </FormField>
 
         <FormConditional :when="showCompany">
-            <FormField name="companyName" v-slot="{ componentField }">
+            <FormField name="companyName" v-slot="{ textField }">
                 <FormItem>
                     <FormLabel>Company name</FormLabel>
-                    <FormControl><Input v-bind="componentField" /></FormControl>
+                    <FormControl><Input v-bind="textField" /></FormControl>
                 </FormItem>
             </FormField>
         </FormConditional>
 
         <FormConditional :when="showPersonal">
-            <FormField name="idNumber" v-slot="{ componentField }">
+            <FormField name="idNumber" v-slot="{ textField }">
                 <FormItem>
                     <FormLabel>ID number</FormLabel>
-                    <FormControl><Input v-bind="componentField" /></FormControl>
+                    <FormControl><Input v-bind="textField" /></FormControl>
                 </FormItem>
             </FormField>
         </FormConditional>
@@ -207,19 +213,19 @@ const showPersonal = (values) => values.value === 'personal'
 `FormControl` requires exactly one root control. Its scoped slot provides the generated ID, description and invalid-state attributes, and the shared form size:
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Input } from 'brutx-ui-vue'
 import { Form, FormField, FormItem, FormLabel, FormControl, FormDescription } from 'brutx-ui-vue/form'
 </script>
 
 <template>
     <Form label-position="top" size="lg" class="max-w-sm">
-        <FormField name="displayName" v-slot="{ componentField }">
+        <FormField name="displayName" v-slot="{ textField }">
             <FormItem>
                 <FormLabel>Display name</FormLabel>
                 <FormControl v-slot="{ id, ariaDescribedby, ariaInvalid, size }">
                     <Input
-                        v-bind="componentField"
+                        v-bind="textField"
                         :id="id"
                         :size="size"
                         :aria-describedby="ariaDescribedby"
@@ -332,24 +338,24 @@ Assigning to `currentStep.value` follows the same rules as calling `goToStep()` 
 Access the Form component instance via `ref` to call the following methods:
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Button, Input } from 'brutx-ui-vue'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from 'brutx-ui-vue/form'
 
-const formRef = ref(null)
+const formRef = ref<InstanceType<typeof Form> | null>(null)
 const valid = ref(false)
 const initialValues = { username: '' }
 const schema = {
-    username: (value) => !!value.trim() || 'Enter a username',
+    username: (value: string) => !!value.trim() || 'Enter a username',
 }
 
 async function check() {
-    valid.value = await formRef.value.validate()
+    if (formRef.value) valid.value = await formRef.value.validate()
 }
 
 function reset() {
-    formRef.value.resetFields()
+    formRef.value?.resetFields()
     valid.value = false
 }
 </script>
@@ -366,10 +372,10 @@ function reset() {
         @input="valid = false"
         @submit="valid = true"
     >
-        <FormField name="username" v-slot="{ componentField }">
+        <FormField name="username" v-slot="{ textField }">
             <FormItem>
                 <FormLabel>Username</FormLabel>
-                <FormControl><Input v-bind="componentField" required /></FormControl>
+                <FormControl><Input v-bind="textField" required /></FormControl>
                 <FormMessage />
             </FormItem>
         </FormField>

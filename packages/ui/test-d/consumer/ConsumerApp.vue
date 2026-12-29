@@ -6,6 +6,7 @@ import {
     DataTable,
     Form,
     FormField,
+    Input,
     Select,
     VirtualScroll,
 } from 'brutx-ui-vue'
@@ -89,7 +90,9 @@ function handleSubmit(values: Record<string, unknown>) {
         />
 
         <Form autocomplete="off" novalidate @input="lastSubmittedValue = undefined" @submit="handleSubmit">
-            <FormField name="username" />
+            <FormField v-slot="{ textField }" name="username">
+                <Input v-bind="textField" />
+            </FormField>
         </Form>
         <SubForm @reset="lastSubmittedValue = undefined" @submit="handleSubmit" />
 
