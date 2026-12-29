@@ -1,3 +1,4 @@
+import { fieldNameAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,6 +6,7 @@ const content = {
     members: {
         Combobox: {
             props: {
+                ...fieldNameAttributes,
                 options: { zh: '可供选择的选项列表；每项含字符串 value、显示 label 和可选 disabled。', en: 'The available options. Each item has a string value, a display label, and an optional disabled flag.' },
                 modelValue: { zh: '当前选中的字符串值或值数组，通过 v-model 绑定；多选时使用字符串数组。', en: 'The selected string or array of strings, bound with v-model; multiple mode uses an array.' },
                 multiple: { zh: '启用多选模式后，用户可同时选择多个选项。', en: 'Enables multiple selection so users can choose more than one option.' },

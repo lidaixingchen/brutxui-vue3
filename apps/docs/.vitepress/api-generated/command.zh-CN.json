@@ -11,6 +11,108 @@
       },
       "members": [
         {
+          "id": "api-component_3Acommand_2FCommand-props-modelValue",
+          "name": "modelValue",
+          "kind": "props",
+          "type": {
+            "text": "string | string[] | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "当前选中的命令值，多选时为字符串数组。搜索词由 CommandInput 独立管理。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/command/Command.vue",
+            "line": 15
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/command/Command.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acommand_2FCommand-props-multiple",
+          "name": "multiple",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "允许选择多个命令项。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/command/Command.vue",
+            "line": 16
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "false",
+              "source": {
+                "file": "packages/ui/src/components/command/Command.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "false"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acommand_2FCommand-props-disabled",
+          "name": "disabled",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "禁用命令搜索与条目选择。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/command/Command.vue",
+            "line": 17
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "false",
+              "source": {
+                "file": "packages/ui/src/components/command/Command.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "false"
+            }
+          }
+        },
+        {
           "id": "api-component_3Acommand_2FCommand-props-class",
           "name": "class",
           "kind": "props",
@@ -27,7 +129,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/Command.vue",
-            "line": 14
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -62,7 +164,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/Command.vue",
-            "line": 15
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -97,7 +199,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/Command.vue",
-            "line": 16
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -115,6 +217,23 @@
               "text": "false"
             }
           }
+        },
+        {
+          "id": "api-component_3Acommand_2FCommand-events-update_3AmodelValue",
+          "name": "update:modelValue",
+          "kind": "events",
+          "type": {
+            "text": "[value: string | string[] | undefined]",
+            "literals": [],
+            "references": []
+          },
+          "description": "选择变化时发出字符串或字符串数组。取消单选时发出 undefined。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/command/Command.vue"
+          },
+          "origin": "declared",
+          "nullable": false
         },
         {
           "id": "api-component_3Acommand_2FCommand-slots-default",
@@ -146,7 +265,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/Command.vue",
-            "line": 136
+            "line": 162
           },
           "origin": "declared",
           "nullable": false,
@@ -413,7 +532,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandGroup.vue",
-            "line": 9
+            "line": 10
           },
           "origin": "declared",
           "required": false,
@@ -441,7 +560,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandGroup.vue",
-            "line": 10
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -491,7 +610,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandInput.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -523,7 +642,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandInput.vue",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -555,7 +674,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandInput.vue",
-            "line": 19
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -587,7 +706,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandInput.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -619,7 +738,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandInput.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -656,7 +775,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandInput.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -672,6 +791,52 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acommand_2FCommandInput-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/command/CommandInput.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acommand_2FCommandInput-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用提供根元素无障碍名称的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/command/CommandInput.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },
@@ -748,7 +913,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandItem.vue",
-            "line": 11
+            "line": 12
           },
           "origin": "declared",
           "required": true,
@@ -775,7 +940,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandItem.vue",
-            "line": 12
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -803,7 +968,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandItem.vue",
-            "line": 13
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -870,7 +1035,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandList.vue",
-            "line": 17
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -898,7 +1063,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandList.vue",
-            "line": 18
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -968,6 +1133,80 @@
             "file": "packages/ui/src/components/command/CommandList.vue"
           },
           "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acommand_2FCommandList-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/command/CommandList.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acommand_2FCommandList-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用提供根元素无障碍名称的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/command/CommandList.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acommand_2FCommandList-props-aria_2Dbusy",
+          "name": "aria-busy",
+          "kind": "props",
+          "type": {
+            "text": "Booleanish | undefined",
+            "literals": [
+              "\"false\"",
+              "\"true\"",
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "标记区域正在更新，提示辅助技术等待更新完成再呈现变化。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/command/CommandList.vue"
+          },
+          "origin": "fallthrough",
           "required": false,
           "nullable": false,
           "default": {

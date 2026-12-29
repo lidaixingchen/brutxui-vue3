@@ -23,7 +23,7 @@ const classes = computed(() =>
 <template>
     <hr
         :class="classes"
-        data-slot="command-separator"
+        v-bind="{ 'data-slot': 'command-separator' }"
         aria-hidden="true"
     >
 </template>

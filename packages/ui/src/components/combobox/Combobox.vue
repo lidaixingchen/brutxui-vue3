@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch, type ComputedRef } from 'vue'
 import { Check, ChevronsUpDown } from '@lucide/vue'
+import type { FieldNameAttributes } from '@/lib/field-attributes'
 import { cn } from '@/lib/utils'
 import { buttonVariants } from '../button/button-variants'
 import { comboboxTriggerVariants, comboboxContentVariants, comboboxCheckboxVariants } from './combobox-variants'
@@ -24,7 +25,7 @@ import { useSelectionDisplayText } from '@/composables/useSelectionDisplayText'
 
 import { type ComboboxOption } from './combobox-types'
 
-interface ComboboxProps {
+interface ComboboxProps extends /* @vue-ignore */ FieldNameAttributes {
     options: ComboboxOption[]
     modelValue?: string | string[]
     multiple?: boolean

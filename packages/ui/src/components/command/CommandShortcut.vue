@@ -21,7 +21,7 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <span :class="classes" data-slot="command-shortcut">
+    <span :class="classes" v-bind="{ 'data-slot': 'command-shortcut' }">
         <slot />
     </span>
 </template>

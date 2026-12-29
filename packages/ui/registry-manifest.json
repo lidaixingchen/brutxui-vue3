@@ -436,6 +436,7 @@
     "directives": [],
     "lib": [
       "brutal-interaction-variants.ts",
+      "field-attributes.ts",
       "floating-content-variants.ts",
       "icon-size-variants.ts",
       "selection-panel-name.ts"
@@ -466,6 +467,7 @@
       "container-classes.ts",
       "env.ts",
       "field-attributes.ts",
+      "native-element-attributes.ts",
       "option-viewport.ts",
       "pointer-position.ts",
       "primitive-direction.ts",

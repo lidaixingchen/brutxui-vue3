@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch, type ObjectDirective } from 'vue'
+import { computed, ref, shallowRef, watch, type HTMLAttributes, type ObjectDirective } from 'vue'
 import { ListboxContent, injectListboxRootContext, useId, type ListboxContentProps } from 'reka-ui'
 import type { ClassValue } from 'clsx'
+import type { FieldNameAttributes } from '@/lib/field-attributes'
 import { observePointerPosition } from '@/lib/pointer-position'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import { injectCommandRootContext } from './command-context'
@@ -13,7 +15,7 @@ import { injectCommandRootContext } from './command-context'
  * 依赖 ListboxRoot 提供的上下文（由 `<Command>` 包裹）：脱离 Command 单独使用时，
  * reka-ui 会在运行时抛出明确的注入错误。支持透传 `as` / `asChild` 自定义渲染元素。
  */
-interface CommandListProps extends ListboxContentProps {
+interface CommandListProps extends ListboxContentProps, /* @vue-ignore */ FieldNameAttributes, /* @vue-ignore */ Pick<HTMLAttributes, 'aria-busy'> {
     id?: string
     class?: ClassValue
 }
@@ -57,7 +59,12 @@ watch(list, (viewport, _, onCleanup) => {
 // 避免它们退化为根元素上的普通 DOM 属性
 const delegatedProps = computed(() => {
     const { class: _, ...rest } = props
-    return { ...rest, id: props.id?.trim() || fallbackId }
+    return {
+        ...rest,
+        id: props.id?.trim() || fallbackId,
+        'aria-label': t('command.listLabel'),
+        'data-slot': 'command-list',
+    } satisfies NativeElementAttributes
 })
 
 const classes = computed(() =>
@@ -70,7 +77,7 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <ListboxContent v-list-viewport v-bind="delegatedProps" :class="classes" :aria-label="t('command.listLabel')" data-slot="command-list">
+    <ListboxContent v-list-viewport v-bind="delegatedProps" :class="classes">
         <slot />
     </ListboxContent>
 </template>

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, type InputHTMLAttributes } from 'vue'
 import type { ClassValue } from 'clsx'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { cn } from '@/lib/utils'
-import { resolveFieldName } from '@/lib/field-attributes'
+import { resolveFieldName, type FieldNameAttributes } from '@/lib/field-attributes'
 import { canHandleSelectionKey } from '@/lib/selection-keyboard'
 import { createSelectionKeyTarget } from '@/lib/selection-key-target'
 import { useLocale } from '@/composables/useLocale'
@@ -13,7 +14,7 @@ import { ListboxFilter } from 'reka-ui'
 
 defineOptions({ inheritAttrs: false })
 
-interface CommandInputProps {
+interface CommandInputProps extends /* @vue-ignore */ FieldNameAttributes {
     id?: string
     ariaLabel?: string
     ariaLabelledby?: string
@@ -88,6 +89,19 @@ function handleFilterInput(value: string) {
     emit('update:modelValue', value)
 }
 
+function filterAttrs(attrs: Record<string, unknown>) {
+    return {
+        id: inputId.value,
+        title: nameAttrs.value ? undefined : t('command.searchLabel'),
+        ...attrs,
+        ...nameAttrs.value,
+        placeholder: resolvedPlaceholder.value,
+        role: 'searchbox',
+        'aria-autocomplete': 'list',
+        'aria-controls': controls.value,
+    } satisfies NativeElementAttributes<InputHTMLAttributes>
+}
+
 const wrapperClasses = computed(() =>
     cn(commandInputWrapperVariants())
 )
@@ -104,21 +118,15 @@ const inputClasses = computed(() =>
 </script>
 
 <template>
-    <div :class="wrapperClasses" data-slot="command-input">
+    <div :class="wrapperClasses" v-bind="{ 'data-slot': 'command-input' }">
         <slot name="icon">
             <Search class="size-5 shrink-0 stroke-[3] text-brutal-muted-foreground" aria-hidden="true" />
         </slot>
         <ListboxFilter
-            :id="inputId"
-            :title="nameAttrs ? undefined : t('command.searchLabel')"
-            v-bind="{ ...$attrs, ...nameAttrs }"
+            v-bind="filterAttrs($attrs)"
             :as="SearchInput"
             :model-value="searchValue"
-            :placeholder="resolvedPlaceholder"
             :class="inputClasses"
-            role="searchbox"
-            aria-autocomplete="list"
-            :aria-controls="controls"
             @update:model-value="handleFilterInput"
         />
     </div>

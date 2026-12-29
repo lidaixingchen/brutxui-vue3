@@ -91,6 +91,41 @@ describe('Command virtual focus browser behavior', () => {
         expect(selectedValues).toEqual(['first', 'second'])
     })
 
+    it.each([false, true])('命令选择独立于搜索词并响应列表禁用状态，multiple 为 %s', async multiple => {
+        const selected = ref<string | string[] | undefined>(multiple ? [] : undefined)
+        const updates: (string | string[] | undefined)[] = []
+        const disabled = ref(false)
+        mounted = mount(defineComponent({
+            setup: () => () => h(Command, {
+                multiple,
+                modelValue: selected.value,
+                disabled: disabled.value,
+                'onUpdate:modelValue': value => {
+                    selected.value = value
+                    updates.push(value)
+                },
+            }, () => [
+                h(CommandInput, { 'aria-label': '筛选操作' }),
+                h(CommandList, { 'aria-label': '操作', 'aria-busy': disabled.value }, () =>
+                    h(CommandItem, { value: 'open' }, () => '打开')),
+            ]),
+        }))
+        const field = page.getByRole('searchbox', { name: '筛选操作' })
+        const list = page.getByRole('listbox', { name: '操作' })
+        const item = list.getByRole('option', { name: '打开' })
+        await field.fill('打')
+        await item.click()
+        await expect.element(item).toHaveAttribute('aria-selected', 'true')
+        await item.click()
+        await expect.element(item).toHaveAttribute('aria-selected', 'false')
+        expect(updates).toEqual(multiple ? [['open'], []] : ['open', undefined])
+        await expect.element(field).toHaveValue('打')
+        disabled.value = true
+        await expect.element(field).toBeDisabled()
+        await expect.element(item).toHaveAttribute('aria-disabled', 'true')
+        await expect.element(list).toHaveAttribute('aria-busy', 'true')
+    })
+
     it('按列表和组标题导航，跨过视觉分隔线并继续按搜索结果选取', async () => {
         mounted = mount(defineComponent({
             setup: () => () => h('div', [

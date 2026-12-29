@@ -27,7 +27,7 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <p v-if="isRender" :class="classes" data-slot="command-empty" role="status">
+    <p v-if="isRender" :class="classes" v-bind="{ 'data-slot': 'command-empty' }" role="status">
         <slot>{{ t('command.emptyText') }}</slot>
     </p>
 </template>

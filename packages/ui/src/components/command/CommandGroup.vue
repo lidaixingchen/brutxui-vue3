@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount } from 'vue'
 import { ListboxGroup, useId } from 'reka-ui'
 import type { ClassValue } from 'clsx'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { cn } from '@/lib/utils'
 import { injectCommandRootContext, provideCommandGroupContext } from './command-context'
 
@@ -20,6 +21,14 @@ const isRender = computed(() => {
     if (!rootContext.filterSearch.value) return true
     return rootContext.filterState.value.groups.has(id)
 })
+
+const groupAttrs = computed(() => ({
+    id,
+    'aria-labelledby': props.title ? headingId : undefined,
+    'data-slot': 'command-group',
+    'data-command-group': isRender.value ? 'visible' : 'filtered',
+    role: 'group',
+} satisfies NativeElementAttributes))
 
 const classes = computed(() =>
     cn(
@@ -49,16 +58,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <ListboxGroup
-        v-show="isRender"
-        :id="id"
-        :class="classes"
-        :aria-labelledby="title ? headingId : undefined"
-        data-slot="command-group"
-        :data-command-group="isRender ? 'visible' : 'filtered'"
-        role="group"
-    >
-        <div v-if="title" :id="headingId" :class="headingClasses" data-slot="command-group-heading" aria-hidden="true">
+    <ListboxGroup v-show="isRender" v-bind="groupAttrs" :class="classes">
+        <div v-if="title" :id="headingId" :class="headingClasses" v-bind="{ 'data-slot': 'command-group-heading' }" aria-hidden="true">
             {{ title }}
         </div>
         <slot />

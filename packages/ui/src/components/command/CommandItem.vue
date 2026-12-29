@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, useAttrs, useTemplateRef, watch, watchEffect, type ComponentPublicInstance } from 'vue'
+import { computed, onBeforeUnmount, useAttrs, useTemplateRef, watch, watchEffect, type ComponentPublicInstance, type HTMLAttributes } from 'vue'
 import { injectListboxRootContext, ListboxItem, Primitive, useId, type PrimitiveProps } from 'reka-ui'
 import type { ClassValue } from 'clsx'
 import { getMutationObserverCtor } from '@/lib/env'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { cn } from '@/lib/utils'
 import { commandItemVariants } from './command-variants'
 import { injectCommandRootContext, injectCommandGroupContext, injectCommandSelectionContext } from './command-context'
@@ -54,18 +55,15 @@ const isDisabled = computed(() => props.disabled || listboxContext.disabled.valu
 
 function getItemAttrs() {
     const { as: _as, asChild: _asChild, 'as-child': _asChildAttr, ...itemAttrs } = attrs
-    return itemAttrs
+    return {
+        id,
+        ...itemAttrs,
+        'aria-disabled': isDisabled.value || undefined,
+    } satisfies NativeElementAttributes
 }
 
 function hasBooleanAttr(value: unknown): boolean {
     return value === '' || Boolean(value)
-}
-
-function getSurfaceAttrs(): PrimitiveProps {
-    return {
-        as: attrs.as as PrimitiveProps['as'],
-        asChild: hasBooleanAttr(attrs.asChild ?? attrs['as-child']),
-    }
 }
 
 function isAvailable() {
@@ -77,6 +75,19 @@ const selectionAttrs = computed(() => {
     const selected = selection(props.value)
     return { 'aria-selected': selected, 'data-state': selected ? 'checked' : 'unchecked' }
 })
+
+function getSurfaceAttrs(surface: HTMLAttributes & PrimitiveProps & { 'as-child'?: boolean }) {
+    return {
+        as: surface.as,
+        asChild: hasBooleanAttr(surface.asChild ?? surface['as-child']),
+        ...selectionAttrs.value,
+        role: isVisible.value ? 'option' : undefined,
+        'data-slot': isVisible.value ? 'command-item' : undefined,
+        hidden: !isVisible.value || surface.hidden,
+        inert: !isVisible.value || surface.inert,
+        'aria-hidden': !isAvailable() || surface['aria-hidden'],
+    } satisfies PrimitiveProps & NativeElementAttributes
+}
 
 // 收集插槽显示文本，跳过显式隐藏及读屏专用的子元素。
 function getSearchableText(el: HTMLElement): string {
@@ -152,12 +163,10 @@ onBeforeUnmount(() => {
 
 <template>
     <ListboxItem
-        :id="id"
         v-bind="getItemAttrs()"
         as-child
         :value="value"
         :disabled="disabled || !isAvailable()"
-        :aria-disabled="isDisabled || undefined"
         @select="handleSelect"
     >
         <!-- Reka 导航排除禁用项。隐藏时保留插槽实例供搜索索引追踪显示文案。 -->
@@ -165,12 +174,7 @@ onBeforeUnmount(() => {
             v-show="isVisible"
             ref="item"
             :class="classes"
-            :role="isVisible ? 'option' : undefined"
-            :data-slot="isVisible ? 'command-item' : undefined"
-            v-bind="{ ...getSurfaceAttrs(), ...selectionAttrs }"
-            :hidden="!isVisible || attrs.hidden"
-            :inert="!isVisible || attrs.inert"
-            :aria-hidden="!isAvailable() || attrs['aria-hidden']"
+            v-bind="getSurfaceAttrs(attrs)"
         >
             <slot />
         </Primitive>

@@ -1,16 +1,20 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { panelContainerSize, queryContainerGrid } from '@/lib/container-classes'
-import { ListboxRoot, useFilter } from 'reka-ui'
+import { ListboxRoot, useFilter, type AcceptableValue } from 'reka-ui'
 import type { ClassValue } from 'clsx'
 import { usePrimitiveDirection } from '@/lib/primitive-direction'
 import { isStationaryPointer } from '@/lib/pointer-position'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { cn } from '@/lib/utils'
 import { provideCommandRootContext } from './command-context'
 import { useCommandFocus } from './command-focus'
 import { createCommandNavigation } from './command-navigation'
 
 interface CommandProps {
+    modelValue?: string | string[]
+    multiple?: boolean
+    disabled?: boolean
     class?: ClassValue
     dir?: 'ltr' | 'rtl'
     disableFilter?: boolean
@@ -20,7 +24,14 @@ const props = withDefaults(defineProps<CommandProps>(), {
     class: undefined,
     dir: undefined,
     disableFilter: false,
+    modelValue: undefined,
+    multiple: false,
+    disabled: false,
 })
+
+const emit = defineEmits<{
+    'update:modelValue': [value: string | string[] | undefined]
+}>()
 
 const allItems = ref<Map<string, string>>(new Map())
 const allGroups = ref<Map<string, Set<string>>>(new Map())
@@ -34,12 +45,21 @@ const commandFocus = useCommandFocus()
 
 const navigation = createCommandNavigation()
 
+function isCommandValue(value: AcceptableValue | AcceptableValue[] | undefined): value is string | string[] | undefined {
+    return value === undefined || typeof value === 'string'
+        || (Array.isArray(value) && value.every(item => typeof item === 'string'))
+}
+
+function updateSelection(value: AcceptableValue | AcceptableValue[] | undefined) {
+    if (isCommandValue(value)) emit('update:modelValue', value)
+}
+
 function handleKeydown(event: KeyboardEvent) {
     if (!event.defaultPrevented) commandFocus.handleKeydown(event)
 }
 
 function handlePointerLeave(event: PointerEvent) {
-    if (isStationaryPointer(event)) event.stopPropagation()
+    if (event.target === event.currentTarget && isStationaryPointer(event)) event.stopPropagation()
 }
 
 function handlePointerMove(event: PointerEvent) {
@@ -50,6 +70,12 @@ function handlePointerMove(event: PointerEvent) {
     }
     commandFocus.handlePointerMove()
 }
+
+const rootListeners = {
+    onKeydownCapture: handleKeydown,
+    onPointerleaveCapture: handlePointerLeave,
+    onPointermoveCapture: handlePointerMove,
+} satisfies NativeElementAttributes
 
 const { contains } = useFilter({ sensitivity: 'base' })
 
@@ -152,9 +178,11 @@ const classes = computed(() =>
         :dir="direction"
         :highlight-on-hover="true"
         as="div"
-        @keydown.capture="handleKeydown"
-        @pointerleave.capture.self="handlePointerLeave"
-        @pointermove.capture="handlePointerMove"
+        v-bind="rootListeners"
+        :model-value="modelValue"
+        :multiple="multiple"
+        :disabled="disabled"
+        @update:model-value="updateSelection"
     >
         <div class="@container/command flex min-h-0 min-w-0 flex-col" :class="panelContainerSize">
             <slot />

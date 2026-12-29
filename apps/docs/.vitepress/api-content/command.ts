@@ -1,3 +1,4 @@
+import { elementAttributes, fieldNameAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,6 +6,18 @@ const content = {
     "members": {
         "Command": {
             "props": {
+                "modelValue": {
+                    "zh": "当前选中的命令值，多选时为字符串数组。搜索词由 CommandInput 独立管理。",
+                    "en": "The selected command value, or a string array in multiple mode. CommandInput manages the query separately."
+                },
+                "multiple": {
+                    "zh": "允许选择多个命令项。",
+                    "en": "Enables selection of multiple command items."
+                },
+                "disabled": {
+                    "zh": "禁用命令搜索与条目选择。",
+                    "en": "Disables command search and item selection."
+                },
                 "class": {
                     "zh": "追加到命令列表根容器的 class 值。",
                     "en": "Class values appended to the command root container."
@@ -16,6 +29,12 @@ const content = {
                 "disableFilter": {
                     "zh": "关闭组件内部的条目文本过滤；适用于外部自行过滤列表的场景。",
                     "en": "Disables internal filtering of item text, for cases where the list is filtered externally."
+                }
+            },
+            "events": {
+                "update:modelValue": {
+                    "zh": "选择变化时发出字符串或字符串数组。取消单选时发出 undefined。",
+                    "en": "Emits the selected string or string array. Clearing a single selection emits undefined."
                 }
             },
             "slots": {
@@ -113,6 +132,7 @@ const content = {
         },
         "CommandInput": {
             "props": {
+                ...fieldNameAttributes,
                 "id": {
                     "zh": "原生搜索框的 ID，可通过 Label 的 for 关联可见标签。",
                     "en": "ID of the search input. Use it with the for attribute of a visible Label."
@@ -189,6 +209,8 @@ const content = {
         },
         "CommandList": {
             "props": {
+                ...fieldNameAttributes,
+                "aria-busy": elementAttributes['aria-busy'],
                 "id": {
                     "zh": "结果列表的 ID，供同一 Command 中的搜索框关联。未指定时自动生成。",
                     "en": "ID of the results list, referenced by the search field in the same Command. Generated when omitted."
