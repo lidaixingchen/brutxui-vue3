@@ -38,7 +38,7 @@ const columns: DataTableColumn<ConsumerUser>[] = [
     },
 ]
 
-const selectedValue = ref<string>('option1')
+const selectedValue = ref<string | undefined>('option1')
 const options: SelectOption[] = [
     { label: 'Option 1', value: 'option1' },
     { label: 'Option 2', value: 'option2' },
@@ -93,10 +93,12 @@ function handleSubmit(values: Record<string, unknown>) {
         <Select
             v-model="selectedValue"
             :options="options"
+            clearable
         />
         <SubSelect
             v-model="selectedValue"
             :options="options"
+            clearable
         />
 
         <div>Count: {{ selectedUserCount }}</div>
