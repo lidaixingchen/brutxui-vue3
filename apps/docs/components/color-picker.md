@@ -24,11 +24,11 @@ description: 新粗野主义风格的颜色选择器组件，支持 HEX/RGB/HSL 
 ### 基础用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ColorPicker } from 'brutx-ui-vue'
 
-const color = ref(null)
+const color = ref<string | null>(null)
 </script>
 
 <template>
@@ -41,11 +41,11 @@ const color = ref(null)
 触发按钮和弹出面板共用字段名称，优先级为 `ariaLabelledby`、显式 `ariaLabel`、关联的原生 `<label>`，最后是本地化 `title` 回退。未设置两个 ARIA 名称属性时，组件会将本地化占位文案设为 `title`；没有原生 Label 时它可作为无障碍名称，浏览器也可能显示原生悬停提示。关联的 Label 仍作为名称来源，`title` 与可见占位文本或颜色值分开。面板内的色值输入框继续使用颜色格式作为名称。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref, useId } from 'vue'
 import { ColorPicker, Label } from 'brutx-ui-vue'
 
-const color = ref(null)
+const color = ref<string | null>(null)
 const id = useId()
 </script>
 
@@ -66,12 +66,12 @@ const id = useId()
 每个选择器填满所在列。列宽较小时，色值换到色块和操作按钮下方。多个选择器可以使用响应式网格，宽屏并排，窄屏分行。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ColorPicker } from 'brutx-ui-vue'
 
-const rgbColor = ref('rgb(239, 71, 111)')
-const hslColor = ref('hsl(165, 94%, 43%)')
+const rgbColor = ref<string | null>('rgb(239, 71, 111)')
+const hslColor = ref<string | null>('hsl(165, 94%, 43%)')
 </script>
 
 <template>
@@ -89,11 +89,11 @@ const hslColor = ref('hsl(165, 94%, 43%)')
 启用 `showAlpha` 后，面板会显示透明度滑块，输出值含 alpha 通道：
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ColorPicker } from 'brutx-ui-vue'
 
-const color = ref('#4A90D999')
+const color = ref<string | null>('#4A90D999')
 </script>
 
 <template>
@@ -106,11 +106,11 @@ const color = ref('#4A90D999')
 内置 Tailwind CSS 默认调色板，也可自定义预设：
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ColorPicker } from 'brutx-ui-vue'
 
-const color = ref(null)
+const color = ref<string | null>(null)
 const presets = [
     '#FF6B6B',
     '#4ECDC4',
@@ -128,11 +128,11 @@ const presets = [
 预设也支持带标签的对象格式（可选 `disabled` 字段禁用单个色块）：
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ColorPicker } from 'brutx-ui-vue'
 
-const color = ref(null)
+const color = ref<string | null>(null)
 const presets = [
     { label: '珊瑚红', value: '#FF6B6B' },
     { label: '薄荷青', value: '#4ECDC4' },
@@ -150,11 +150,11 @@ const presets = [
 启用 `showHistory` 后，用户选择的颜色会自动记录到历史，默认存储在 localStorage：
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ColorPicker } from 'brutx-ui-vue'
 
-const color = ref(null)
+const color = ref<string | null>(null)
 const historyLimit = 20
 </script>
 
@@ -172,11 +172,11 @@ const historyLimit = 20
 ### 可清除
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ColorPicker } from 'brutx-ui-vue'
 
-const color = ref('#EF476F')
+const color = ref<string | null>('#EF476F')
 </script>
 
 <template>
@@ -187,11 +187,11 @@ const color = ref('#EF476F')
 ### 禁用状态
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ColorPicker } from 'brutx-ui-vue'
 
-const color = ref('#EF476F')
+const color = ref<string | null>('#EF476F')
 </script>
 
 <template>
@@ -208,11 +208,11 @@ const color = ref('#EF476F')
 | `lg` | 大尺寸 |
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ColorPicker } from 'brutx-ui-vue'
 
-const color = ref('#EF476F')
+const color = ref<string | null>('#EF476F')
 </script>
 
 <template>
@@ -302,14 +302,14 @@ const {
 `ColorPicker` 实例的 `open` 属性是可读写的布尔值。读取它可以查询面板状态，赋值可以打开或关闭面板。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Button, ColorPicker } from 'brutx-ui-vue'
 
-const color = ref('#06D6A0')
-const pickerRef = ref()
+const color = ref<string | null>('#06D6A0')
+const pickerRef = ref<InstanceType<typeof ColorPicker> | null>(null)
 
-function setPickerOpen(open) {
+function setPickerOpen(open: boolean) {
     if (pickerRef.value) pickerRef.value.open = open
 }
 </script>

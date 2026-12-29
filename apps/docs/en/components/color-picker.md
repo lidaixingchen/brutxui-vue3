@@ -25,11 +25,11 @@ The color picker provides a saturation/brightness selection area, a hue slider, 
 ### Basic Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ColorPicker } from 'brutx-ui-vue'
 
-const color = ref(null)
+const color = ref<string | null>(null)
 </script>
 
 <template>
@@ -42,11 +42,11 @@ const color = ref(null)
 The trigger and popup panel share the first available name from `ariaLabelledby`, explicit `ariaLabel`, an associated native `<label>`, then a localized `title` fallback. When both ARIA name props are unset, the component sets `title` to the localized placeholder text. It can supply the accessible name when no native label is associated, and the browser may show its native tooltip. An associated label remains the name source; `title` is separate from the visible placeholder or color value. The color input inside the panel keeps the format as its name.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref, useId } from 'vue'
 import { ColorPicker, Label } from 'brutx-ui-vue'
 
-const color = ref(null)
+const color = ref<string | null>(null)
 const id = useId()
 </script>
 
@@ -67,12 +67,12 @@ Supports `hex` (default), `rgb`, and `hsl` formats. `modelValue` outputs in the 
 Each picker fills its column. In a narrow column, the value moves below the swatch and controls. Use a responsive grid to place multiple pickers side by side on wide screens and stack them on narrow screens.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ColorPicker } from 'brutx-ui-vue'
 
-const rgbColor = ref('rgb(239, 71, 111)')
-const hslColor = ref('hsl(165, 94%, 43%)')
+const rgbColor = ref<string | null>('rgb(239, 71, 111)')
+const hslColor = ref<string | null>('hsl(165, 94%, 43%)')
 </script>
 
 <template>
@@ -90,11 +90,11 @@ const hslColor = ref('hsl(165, 94%, 43%)')
 When `showAlpha` is enabled, the panel displays an opacity slider and the output value includes the alpha channel:
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ColorPicker } from 'brutx-ui-vue'
 
-const color = ref('#4A90D999')
+const color = ref<string | null>('#4A90D999')
 </script>
 
 <template>
@@ -107,11 +107,11 @@ const color = ref('#4A90D999')
 Includes the Tailwind CSS default color palette out of the box, or you can customize presets:
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ColorPicker } from 'brutx-ui-vue'
 
-const color = ref(null)
+const color = ref<string | null>(null)
 const presets = [
     '#FF6B6B',
     '#4ECDC4',
@@ -129,11 +129,11 @@ const presets = [
 Presets also support an object format with labels (optional `disabled` field to disable individual swatches):
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ColorPicker } from 'brutx-ui-vue'
 
-const color = ref(null)
+const color = ref<string | null>(null)
 const presets = [
     { label: 'Coral Red', value: '#FF6B6B' },
     { label: 'Mint Green', value: '#4ECDC4' },
@@ -151,11 +151,11 @@ const presets = [
 When `showHistory` is enabled, user-selected colors are automatically recorded to history, stored in localStorage by default:
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ColorPicker } from 'brutx-ui-vue'
 
-const color = ref(null)
+const color = ref<string | null>(null)
 const historyLimit = 20
 </script>
 
@@ -173,11 +173,11 @@ const historyLimit = 20
 ### Clearable
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ColorPicker } from 'brutx-ui-vue'
 
-const color = ref('#EF476F')
+const color = ref<string | null>('#EF476F')
 </script>
 
 <template>
@@ -188,11 +188,11 @@ const color = ref('#EF476F')
 ### Disabled State
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ColorPicker } from 'brutx-ui-vue'
 
-const color = ref('#EF476F')
+const color = ref<string | null>('#EF476F')
 </script>
 
 <template>
@@ -209,11 +209,11 @@ const color = ref('#EF476F')
 | `lg` | Large size |
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ColorPicker } from 'brutx-ui-vue'
 
-const color = ref('#EF476F')
+const color = ref<string | null>('#EF476F')
 </script>
 
 <template>
@@ -303,14 +303,14 @@ The `emit` function must support the four events shown above.
 `ColorPicker` exposes a writable boolean property named `open`. Read it to check the panel state or assign a new value to open or close the panel.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Button, ColorPicker } from 'brutx-ui-vue'
 
-const color = ref('#06D6A0')
-const pickerRef = ref()
+const color = ref<string | null>('#06D6A0')
+const pickerRef = ref<InstanceType<typeof ColorPicker> | null>(null)
 
-function setPickerOpen(open) {
+function setPickerOpen(open: boolean) {
     if (pickerRef.value) pickerRef.value.open = open
 }
 </script>

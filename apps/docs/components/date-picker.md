@@ -30,11 +30,11 @@ pnpm add v-calendar
 ### DatePicker 单日期选择
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { DatePicker } from 'brutx-ui-vue/date-picker'
 
-const date = ref(null)
+const date = ref<Date | null>(null)
 </script>
 
 <template>
@@ -56,11 +56,11 @@ const date = ref(null)
 ### 带快捷选项
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { DatePicker } from 'brutx-ui-vue/date-picker'
 
-const date = ref(null)
+const date = ref<Date | null>(null)
 
 const shortcuts = [
     { label: '今天', value: () => new Date() },
@@ -85,11 +85,11 @@ const shortcuts = [
 ### DatePickerRange 日期范围选择
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { DatePickerRange } from 'brutx-ui-vue/date-picker'
+import { DatePickerRange, type DateRange } from 'brutx-ui-vue/date-picker'
 
-const dateRange = ref(null)
+const dateRange = ref<DateRange | null>(null)
 </script>
 
 <template>
@@ -104,11 +104,11 @@ const dateRange = ref(null)
 ### DateTimePicker 日期时间选择
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { DateTimePicker } from 'brutx-ui-vue/date-picker'
 
-const dateTime = ref(null)
+const dateTime = ref<Date | null>(null)
 </script>
 
 <template>
@@ -136,11 +136,11 @@ const dateTime = ref(null)
 `TimePicker` 基于 Select 组件组合小时、分钟和可选的秒下拉框，使用 `disabled`、`showSeconds`、`timeStep`、`embedded` 和 `ariaLabel` 配置。弹出日期选择器的 `open`、`readonly`、`clearable`、`size`、`variant`、`shortcuts`、`minDate`、`maxDate` 和 `displayFormat` 不属于其公开属性。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { TimePicker } from 'brutx-ui-vue/date-picker'
 
-const time = ref(null)
+const time = ref<Date | null>(null)
 </script>
 
 <template>
@@ -151,11 +151,11 @@ const time = ref(null)
 ### WeekPicker 周选择
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { WeekPicker } from 'brutx-ui-vue/date-picker'
 
-const week = ref(null)
+const week = ref<Date | null>(null)
 </script>
 
 <template>
@@ -170,11 +170,11 @@ const week = ref(null)
 ### MonthPicker 月份选择
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { MonthPicker } from 'brutx-ui-vue/date-picker'
 
-const month = ref(null)
+const month = ref<Date | null>(null)
 </script>
 
 <template>
@@ -185,11 +185,11 @@ const month = ref(null)
 ### YearPicker 年份选择
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { YearPicker } from 'brutx-ui-vue/date-picker'
 
-const year = ref(null)
+const year = ref<Date | null>(null)
 </script>
 
 <template>
@@ -215,11 +215,11 @@ const year = ref(null)
 ### 日期范围限制
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { DatePicker } from 'brutx-ui-vue/date-picker'
 
-const date = ref(null)
+const date = ref<Date | null>(null)
 const minDate = new Date(2026, 0, 1)
 const maxDate = new Date(2026, 11, 31)
 </script>
@@ -371,13 +371,13 @@ const {
 > 注意：`DatePickerRange` 和 `TimePicker` 未暴露 `open`。`DatePicker`、`DateTimePicker`、`WeekPicker`、`MonthPicker`、`YearPicker` 同时支持 `v-model:open` 双向绑定，推荐使用 `v-model:open` 替代直接操作 ref。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { DatePicker } from 'brutx-ui-vue/date-picker'
 import { Button } from 'brutx-ui-vue/button'
 
-const pickerRef = ref()
-const date = ref(null)
+const pickerRef = ref<InstanceType<typeof DatePicker> | null>(null)
+const date = ref<Date | null>(null)
 </script>
 
 <template>

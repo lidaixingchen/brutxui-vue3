@@ -31,11 +31,11 @@ pnpm add v-calendar
 ### DatePicker - Single Date Selection
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { DatePicker } from 'brutx-ui-vue/date-picker'
 
-const date = ref(null)
+const date = ref<Date | null>(null)
 </script>
 
 <template>
@@ -57,11 +57,11 @@ Date, date and time, range, week, month, and year pickers share the field name b
 ### With Shortcuts
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { DatePicker } from 'brutx-ui-vue/date-picker'
 
-const date = ref(null)
+const date = ref<Date | null>(null)
 
 const shortcuts = [
     { label: 'Today', value: () => new Date() },
@@ -86,11 +86,11 @@ const shortcuts = [
 ### DatePickerRange - Date Range Selection
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { DatePickerRange } from 'brutx-ui-vue/date-picker'
+import { DatePickerRange, type DateRange } from 'brutx-ui-vue/date-picker'
 
-const dateRange = ref(null)
+const dateRange = ref<DateRange | null>(null)
 </script>
 
 <template>
@@ -105,11 +105,11 @@ const dateRange = ref(null)
 ### DateTimePicker - Date Time Selection
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { DateTimePicker } from 'brutx-ui-vue/date-picker'
 
-const dateTime = ref(null)
+const dateTime = ref<Date | null>(null)
 </script>
 
 <template>
@@ -137,11 +137,11 @@ const dateTime = ref(null)
 `TimePicker` combines Select components for hours, minutes, and optional seconds, configured through `disabled`, `showSeconds`, `timeStep`, `embedded`, and `ariaLabel`. The popup date-picker props `open`, `readonly`, `clearable`, `size`, `variant`, `shortcuts`, `minDate`, `maxDate`, and `displayFormat` are not part of its public props.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { TimePicker } from 'brutx-ui-vue/date-picker'
 
-const time = ref(null)
+const time = ref<Date | null>(null)
 </script>
 
 <template>
@@ -152,11 +152,11 @@ const time = ref(null)
 ### WeekPicker - Week Selection
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { WeekPicker } from 'brutx-ui-vue/date-picker'
 
-const week = ref(null)
+const week = ref<Date | null>(null)
 </script>
 
 <template>
@@ -171,11 +171,11 @@ const week = ref(null)
 ### MonthPicker - Month Selection
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { MonthPicker } from 'brutx-ui-vue/date-picker'
 
-const month = ref(null)
+const month = ref<Date | null>(null)
 </script>
 
 <template>
@@ -186,11 +186,11 @@ const month = ref(null)
 ### YearPicker - Year Selection
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { YearPicker } from 'brutx-ui-vue/date-picker'
 
-const year = ref(null)
+const year = ref<Date | null>(null)
 </script>
 
 <template>
@@ -216,11 +216,11 @@ For a read-only `DatePickerRange`, Enter and Space do not open the panel, while 
 ### Date Range Constraints
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { DatePicker } from 'brutx-ui-vue/date-picker'
 
-const date = ref(null)
+const date = ref<Date | null>(null)
 const minDate = new Date(2026, 0, 1)
 const maxDate = new Date(2026, 11, 31)
 </script>
@@ -372,13 +372,13 @@ const {
 > Note: `DatePickerRange` and `TimePicker` do not expose `open`. `DatePicker`, `DateTimePicker`, `WeekPicker`, `MonthPicker`, and `YearPicker` also support `v-model:open` two-way binding. Using `v-model:open` is recommended over directly manipulating the ref.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { DatePicker } from 'brutx-ui-vue/date-picker'
 import { Button } from 'brutx-ui-vue/button'
 
-const pickerRef = ref()
-const date = ref(null)
+const pickerRef = ref<InstanceType<typeof DatePicker> | null>(null)
+const date = ref<Date | null>(null)
 </script>
 
 <template>

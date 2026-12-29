@@ -28,11 +28,12 @@ pnpm add v-calendar
 ### 单日期选择
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
+import type { ComponentProps } from 'brutx-ui-vue'
 import { Calendar } from 'brutx-ui-vue/calendar'
 
-const date = ref(null)
+const date = ref<ComponentProps<typeof Calendar>['modelValue']>(null)
 </script>
 
 <template>
@@ -43,11 +44,12 @@ const date = ref(null)
 ### 日期范围选择
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
+import type { ComponentProps } from 'brutx-ui-vue'
 import { Calendar } from 'brutx-ui-vue/calendar'
 
-const dateRange = ref(null)
+const dateRange = ref<ComponentProps<typeof Calendar>['modelValue']>(null)
 </script>
 
 <template>
@@ -156,7 +158,8 @@ const events = [
 卡片模式下，`eventRenderer` 控制每条日程的显示内容。自定义样式时请保留日程标题。
 
 ```vue
-<script setup>
+<script setup lang="ts">
+import type { ComponentProps } from 'brutx-ui-vue'
 import { Calendar } from 'brutx-ui-vue/calendar'
 import { h } from 'vue'
 
@@ -166,7 +169,7 @@ const events = [
     { date: today, title: '产品发布' },
 ]
 
-function renderEvent(event) {
+const renderEvent: NonNullable<ComponentProps<typeof Calendar>['eventRenderer']> = (event) => {
     return h('strong', { class: 'wrap-anywhere' }, event.title)
 }
 </script>

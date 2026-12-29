@@ -29,11 +29,12 @@ pnpm add v-calendar
 ### Single Date Selection
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
+import type { ComponentProps } from 'brutx-ui-vue'
 import { Calendar } from 'brutx-ui-vue/calendar'
 
-const date = ref(null)
+const date = ref<ComponentProps<typeof Calendar>['modelValue']>(null)
 </script>
 
 <template>
@@ -44,11 +45,12 @@ const date = ref(null)
 ### Date Range Selection
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
+import type { ComponentProps } from 'brutx-ui-vue'
 import { Calendar } from 'brutx-ui-vue/calendar'
 
-const dateRange = ref(null)
+const dateRange = ref<ComponentProps<typeof Calendar>['modelValue']>(null)
 </script>
 
 <template>
@@ -155,7 +157,8 @@ const events = [
 In card mode, `eventRenderer` provides the content of each event. Keep the event title available when using a custom design.
 
 ```vue
-<script setup>
+<script setup lang="ts">
+import type { ComponentProps } from 'brutx-ui-vue'
 import { Calendar } from 'brutx-ui-vue/calendar'
 import { h } from 'vue'
 
@@ -165,7 +168,7 @@ const events = [
     { date: today, title: 'Product Launch' },
 ]
 
-function renderEvent(event) {
+const renderEvent: NonNullable<ComponentProps<typeof Calendar>['eventRenderer']> = (event) => {
     return h('strong', { class: 'wrap-anywhere' }, event.title)
 }
 </script>
