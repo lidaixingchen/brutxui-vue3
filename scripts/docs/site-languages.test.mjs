@@ -310,36 +310,79 @@ test('标签示例关联必填控件，邮箱格式提示跟随输入修正', as
     }
 })
 
+async function createDemoPage(browser, viewport) {
+    const page = await createSitePage(browser, viewport)
+    const preview = page.locator('[data-brutx-preview]')
+    async function openDemo(locale, name) {
+        const response = await page.goto(url(component(locale, name)).href)
+        assert.equal(response.status(), 200)
+        await page.waitForFunction(() => Boolean(document.querySelector('#app')?.__vue_app__))
+        return response
+    }
+    return { page, preview, openDemo }
+}
+
 test('演示单选组按页面语言命名，切换选项后更新对应内容', async t => {
     const browser = await launchSiteBrowser()
     t.after(() => browser.close())
     const narrowScreen = { width: 320, height: 824 }
-    const page = await createSitePage(browser, narrowScreen)
+    const { preview, openDemo } = await createDemoPage(browser, narrowScreen)
     for (const locale of ['', 'en/']) {
         const text = (zh, en) => locale === 'en/' ? en : zh
-        const preview = page.locator('[data-brutx-preview]')
-        async function openDemo(name) {
-            assert.equal((await page.goto(url(component(locale, name)).href)).status(), 200)
-            await page.waitForFunction(() => Boolean(document.querySelector('#app')?.__vue_app__))
-        }
         async function select(groupName, option) {
             const group = preview.getByRole('radiogroup', { name: groupName, exact: true })
             await group.getByRole('radio', { name: option, exact: true }).click()
             await group.getByRole('radio', { name: option, exact: true, checked: true }).waitFor()
             assert.ok(await group.evaluate(node => node.scrollWidth <= node.clientWidth), groupName)
         }
-        await openDemo('chat-bubble')
+        await openDemo(locale, 'chat-bubble')
         await select(text('配色', 'Color'), text('主色', 'Primary'))
         await select(text('尺寸', 'Size'), text('大号', 'Large'))
-        await openDemo('code-block')
+        await openDemo(locale, 'code-block')
         await select(text('编程语言', 'Language'), 'Python')
         await preview.getByText('print.py', { exact: true }).waitFor()
-        await openDemo('statistic')
+        await openDemo(locale, 'statistic')
         await select(text('印刷周报', 'Weekly print report'), text('上周', 'Last week'))
         await preview.getByText(text('上周的数据用作比较基准。', 'Last week is the baseline for comparison.'), { exact: true }).waitFor()
-        await openDemo('timeline')
+        await openDemo(locale, 'timeline')
         await select(text('排列方式', 'Layout'), text('横排', 'Horizontal'))
         await preview.getByText(text('横向滑动', 'Swipe sideways')).waitFor()
+    }
+})
+
+test('双语预览支持数字清空、文本标签往返和局部加载播报', async t => {
+    const browser = await launchSiteBrowser()
+    t.after(() => browser.close())
+    const { preview, openDemo } = await createDemoPage(browser)
+    for (const locale of ['', 'en/']) {
+        const text = (zh, en) => locale === 'en/' ? en : zh
+
+        await openDemo(locale, 'number-input')
+        const field = preview.getByRole('spinbutton', { name: text('两侧按钮', 'Buttons on both sides') })
+        await field.fill('')
+        await field.press('Tab')
+        assert.equal(await field.inputValue(), '')
+        await field.fill('12')
+        await field.press('Enter')
+        assert.equal(await field.inputValue(), '12')
+
+        await openDemo(locale, 'tags-input')
+        const tags = preview.getByRole('group', { name: text('默认标签', 'Default tags') })
+        const input = tags.getByRole('textbox')
+        await input.fill('typography')
+        await input.press('Enter')
+        await tags.getByRole('button', { name: /typography/ }).click()
+        await tags.getByText('typography', { exact: true }).waitFor({ state: 'detached' })
+
+        const response = await openDemo(locale, 'loading')
+        assert.ok((await response.text()).includes(text('当前在线', 'Online now')))
+        const toggle = preview.getByRole('button', { name: text('读取流量', 'Load traffic'), exact: true })
+        const status = preview.getByRole('status', { name: text('正在读取流量…', 'Loading traffic…') })
+        await toggle.click()
+        await status.waitFor()
+        await toggle.click()
+        await status.waitFor({ state: 'hidden' })
+        assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
     }
 })
 

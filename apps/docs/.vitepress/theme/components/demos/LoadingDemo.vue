@@ -49,17 +49,15 @@ const { loading: trafficBusy, toggle: toggleTraffic } = useLoadingPreview()
             <Button variant="accent" size="sm" :aria-pressed="trafficBusy" @click="toggleTraffic">
                 {{ text('读取流量', 'Load traffic') }}
             </Button>
-            <ClientOnly>
-                <div
-                    v-loading="trafficBusy"
-                    :loading-text="text('正在读取流量…', 'Loading traffic…')"
-                    class="flex min-h-40 flex-col justify-center rounded-brutal border-3 border-brutal bg-brutal-muted p-4 shadow-brutal"
-                >
-                    <h4 class="mb-2 text-lg font-black">{{ text('访问概览', 'Traffic') }}</h4>
-                    <p class="text-sm font-bold">{{ text('当前在线', 'Online now') }} 3,421</p>
-                    <p class="mt-1 text-sm font-bold">{{ text('今日流量', 'Today') }} 15.4 GB</p>
-                </div>
-            </ClientOnly>
+            <div
+                v-loading="trafficBusy"
+                v-bind="{ 'loading-text': text('正在读取流量…', 'Loading traffic…') }"
+                class="flex min-h-40 flex-col justify-center rounded-brutal border-3 border-brutal bg-brutal-muted p-4 shadow-brutal"
+            >
+                <h4 class="mb-2 text-lg font-black">{{ text('访问概览', 'Traffic') }}</h4>
+                <p class="text-sm font-bold">{{ text('当前在线', 'Online now') }} 3,421</p>
+                <p class="mt-1 text-sm font-bold">{{ text('今日流量', 'Today') }} 15.4 GB</p>
+            </div>
         </div>
         <p class="text-sm font-bold">{{ text('再次点击可提前结束，两秒后自动结束。', 'Press again to stop early. Each preview ends after two seconds.') }}</p>
     </div>

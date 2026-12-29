@@ -5,23 +5,25 @@ import DemoField from '@/theme/components/DemoField.vue'
 import { useI18n } from '@/theme/lib/i18n'
 
 const { text } = useI18n()
-const split = ref(10)
-const stacked = ref(20)
-const sound = ref(10)
+const amounts = ref<Record<'split' | 'stacked' | 'sound', number | null>>({
+    split: 10,
+    stacked: 20,
+    sound: 10,
+})
 </script>
 
 <template>
     <div class="flex w-full min-w-0 max-w-xs flex-col gap-6 wrap-anywhere">
         <DemoField v-slot="{ id }" :label="text('两侧按钮', 'Buttons on both sides')">
-            <NumberInput :id="id" v-model="split" :min="0" :max="100" layout="split" />
+            <NumberInput :id="id" v-model="amounts.split" :min="0" :max="100" layout="split" />
         </DemoField>
         <DemoField v-slot="{ id }" :label="text('堆叠按钮', 'Stacked buttons')">
-            <NumberInput :id="id" v-model="stacked" :min="0" :max="100" layout="stacked" />
+            <NumberInput :id="id" v-model="amounts.stacked" :min="0" :max="100" layout="stacked" />
         </DemoField>
         <DemoField v-slot="{ id }" :label="text('机械音效', 'Mechanical sound')">
             <NumberInput
                 :id="id"
-                v-model="sound"
+                v-model="amounts.sound"
                 :aria-describedby="`${id}-hint`"
                 :min="0"
                 :max="100"

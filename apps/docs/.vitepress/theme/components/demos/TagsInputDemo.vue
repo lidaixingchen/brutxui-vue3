@@ -19,7 +19,11 @@ const examples = ref([
 <template>
     <div class="w-full min-w-0 max-w-sm space-y-6">
         <DemoField v-for="example in examples" :key="example.label" v-slot="{ id }" :label="example.label">
-            <TagsInput v-model="example.tags" :aria-label="example.label">
+            <TagsInput
+                :model-value="example.tags"
+                :aria-label="example.label"
+                @update:model-value="example.tags = $event.map(String)"
+            >
                 <TagsInputItem v-for="tag in example.tags" :key="tag" :value="tag" :variant="example.variant">
                     <TagsInputItemText>{{ tag }}</TagsInputItemText>
                     <TagsInputItemDelete />
