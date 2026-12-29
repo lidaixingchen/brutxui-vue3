@@ -19,13 +19,16 @@ description: 全局通知气泡组件，支持成功、失败、信息等多种�
 
 ## 用法
 
+使用 Vue Router 时，将提示容器与路由视图并列放在应用根组件中，切换页面时容器会保持挂载。
+
 ```vue
 <script setup>
+import { RouterView } from 'vue-router'
 import { ToastContainer } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <router-view />
+    <RouterView />
     <ToastContainer />
 </template>
 ```

@@ -20,13 +20,16 @@ A neo-brutalist notification toast system providing the `useToast` composable, 5
 
 ## Usage
 
+In an app that uses Vue Router, place the toast container next to the route view so it stays mounted across page changes.
+
 ```vue
 <script setup>
+import { RouterView } from 'vue-router'
 import { ToastContainer } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <router-view />
+    <RouterView />
     <ToastContainer />
 </template>
 ```

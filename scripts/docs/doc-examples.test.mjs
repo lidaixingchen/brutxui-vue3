@@ -150,7 +150,7 @@ test('Vite 初始化预览覆盖默认、指南、已有配置与自定义共享
 test('技能与文档的完整 BrutxUI 示例使用当前包声明进行严格模板检查', t => {
   const { dir, write } = project(t)
   const ui = path.join(root, 'packages/ui')
-  symlinkSync(path.join(ui, 'node_modules'), path.join(dir, 'node_modules'), 'junction')
+  symlinkSync(path.join(root, 'apps/docs/node_modules'), path.join(dir, 'node_modules'), 'junction')
   const paths = Object.fromEntries(catalog.api.entries.filter(entry => entry.output.types)
     .map(entry => [entry.subpath.replace(/^\./, 'brutx-ui-vue'), [path.resolve(ui, entry.output.types)]]))
   const { aliases, sharedBase } = JSON.parse(read(configFile))
@@ -160,7 +160,7 @@ test('技能与文档的完整 BrutxUI 示例使用当前包声明进行严格�
   write('tsconfig.json', JSON.stringify({
     compilerOptions: {
       target: 'ES2022', module: 'ESNext', moduleResolution: 'bundler', strict: true, skipLibCheck: true,
-      noEmit: true, types: [], paths,
+      allowJs: true, checkJs: true, noEmit: true, types: [], paths,
     },
     vueCompilerOptions: { strictTemplates: true },
     include: ['*.vue'],
