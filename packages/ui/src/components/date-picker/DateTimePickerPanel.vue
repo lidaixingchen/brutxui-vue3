@@ -10,7 +10,7 @@ import {
     datePickerCalendarPanelVariants,
     datePickerFooterVariants,
 } from './date-picker-variants'
-import { type DatePickerShortcut } from './types'
+import { type DatePickerPanelAttributes, type DatePickerShortcut } from './types'
 import DatePickerShortcuts from './DatePickerShortcuts.vue'
 import { isDateWithinBounds, timeOptionAvailabilityKey, withLocalTime } from './date-picker-utils'
 import TimePicker from './TimePicker.vue'
@@ -19,7 +19,7 @@ import { useCalendarDayEvents } from './calendar-day-events'
 import { CalendarComponent } from './calendar-component'
 import './panel-styles.css'
 
-interface DateTimePickerPanelProps {
+interface DateTimePickerPanelProps extends /* @vue-ignore */ DatePickerPanelAttributes {
     modelValue?: Date | null
     minDate?: Date
     maxDate?: Date

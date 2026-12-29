@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { DatePickerPanelAttributes } from './types'
 import { computed } from 'vue'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { cn } from '@/lib/utils'
@@ -10,7 +11,7 @@ import Button from '../button/Button.vue'
 import CalendarGrid from '../calendar/CalendarGrid.vue'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
 
-interface MonthPickerPanelProps {
+interface MonthPickerPanelProps extends /* @vue-ignore */ DatePickerPanelAttributes {
     modelValue?: Date | null
     minDate?: Date
     maxDate?: Date

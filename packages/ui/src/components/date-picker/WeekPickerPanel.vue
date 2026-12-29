@@ -13,7 +13,7 @@ import {
     datePickerCalendarColumnClasses,
     datePickerCalendarPanelVariants,
 } from './date-picker-variants'
-import { type DatePickerShortcut } from './types'
+import { type DatePickerPanelAttributes, type DatePickerShortcut } from './types'
 import DatePickerShortcuts from './DatePickerShortcuts.vue'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
 import { useCalendarDayEvents } from './calendar-day-events'
@@ -25,7 +25,7 @@ const DatePicker = defineAsyncCalendar(async () => {
     return calendar.DatePicker
 })
 
-interface WeekPickerPanelProps {
+interface WeekPickerPanelProps extends /* @vue-ignore */ DatePickerPanelAttributes {
     modelValue?: Date | null
     weekStartsOn?: 0 | 1
     minDate?: Date

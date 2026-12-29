@@ -1,8 +1,13 @@
+import type { HTMLAttributes } from 'vue'
+import type { FieldNameAttributes } from '@/lib/field-attributes'
+
+export type DatePickerPanelAttributes = Pick<HTMLAttributes, 'role' | 'aria-label'>
+
 export type DatePickerSize = 'sm' | 'default' | 'lg'
 export type DatePickerVariant = 'default' | 'error' | 'success'
 
 /** 六个 Picker 共享的基础字段（避免接口间字段漂移） */
-export interface DatePickerBaseProps {
+export interface DatePickerBaseProps extends /* @vue-ignore */ FieldNameAttributes {
     displayFormat?: string
     minDate?: Date
     maxDate?: Date

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
-import { DatePicker, type createDatePicker } from 'v-calendar'
+import { type Calendar, DatePicker, type createDatePicker } from 'v-calendar'
 import 'v-calendar/style.css'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { useLocale } from '@/composables/useLocale'
@@ -44,7 +44,12 @@ function isSameMonth(a: Date, b: Date | undefined) {
     return a.getFullYear() === b?.getFullYear() && a.getMonth() === b.getMonth()
 }
 
-const initialPage = computed(() => pageForDate(selectionDate(selection.value) ?? toCalendarDate(new Date())))
+// DatePicker 将日历属性交给内部的 Calendar。
+type CalendarPageProps = Pick<InstanceType<typeof Calendar>['$props'], 'initialPage'>
+const calendarPage = computed(() => ({
+    initialPage: pageForDate(selectionDate(selection.value) ?? toCalendarDate(new Date())),
+} satisfies CalendarPageProps))
+
 let completedRange: CalendarRange | undefined
 let pendingDayFocus: HTMLElement | undefined
 
@@ -154,7 +159,7 @@ defineExpose({ isDragging, selectedRange, finishDrag })
         :locale="datePickerLocale"
         :min-date="minDate"
         :max-date="maxDate"
-        :initial-page="initialPage"
+        v-bind="calendarPage"
         @keydown.capture="handleCalendarHeaderKeydown"
         @update:model-value="handleUpdate"
         @drag="handleDrag"

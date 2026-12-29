@@ -257,7 +257,7 @@ function getDayEvents(day: { date?: Date; startDate?: Date; inMonth?: boolean })
                                 <span>{{ day.label }}</span>
                                 <span
                                     class="absolute top-0.5 right-0.5 block h-1 w-1 sm:h-1.5 sm:w-1.5 rounded-full bg-brutal-primary border border-brutal"
-                                    data-testid="calendar-event-dot"
+                                    v-bind="{ 'data-testid': 'calendar-event-dot' }"
                                 />
                             </div>
                         </TooltipTrigger>
@@ -267,7 +267,7 @@ function getDayEvents(day: { date?: Date; startDate?: Date; inMonth?: boolean })
                                     v-for="(event, index) in getDayEvents(day)"
                                     :key="`${event.title}-${index}`"
                                     class="font-bold"
-                                    data-testid="calendar-tooltip-event-title"
+                                    v-bind="{ 'data-testid': 'calendar-tooltip-event-title' }"
                                 >
                                     {{ event.title }}
                                 </div>
@@ -291,7 +291,7 @@ function getDayEvents(day: { date?: Date; startDate?: Date; inMonth?: boolean })
                                 {{ day.label }}
                             </span>
                         </div>
-                        <div class="flex flex-col gap-1 w-full items-stretch forced-colors:forced-color-adjust-auto" data-testid="calendar-event-list">
+                        <div class="flex flex-col gap-1 w-full items-stretch forced-colors:forced-color-adjust-auto" v-bind="{ 'data-testid': 'calendar-event-list' }">
                             <template v-for="(event, index) in getDayEvents(day)" :key="`${event.title}-${index}`">
                                 <KeepAlive v-if="eventRenderer">
                                     <component :is="eventRenderer(event)" v-if="!disabled" />
@@ -300,7 +300,7 @@ function getDayEvents(day: { date?: Date; startDate?: Date; inMonth?: boolean })
                                     v-if="!eventRenderer || disabled"
                                     class="text-xs leading-snug px-1.5 py-0.5 bg-brutal-bg text-brutal-fg border border-brutal shadow-brutal-sm rounded-brutal font-mono wrap-anywhere text-left"
                                     :title="event.title"
-                                    data-testid="calendar-card-event-badge"
+                                    v-bind="{ 'data-testid': 'calendar-card-event-badge' }"
                                 >
                                     {{ event.title }}
                                 </div>
@@ -313,7 +313,7 @@ function getDayEvents(day: { date?: Date; startDate?: Date; inMonth?: boolean })
                             <span
                                 aria-hidden="true"
                                 class="absolute top-0.5 right-0.5 block h-1 w-1 sm:h-1.5 sm:w-1.5 rounded-full bg-brutal-primary border border-brutal"
-                                data-testid="calendar-event-dot"
+                                v-bind="{ 'data-testid': 'calendar-event-dot' }"
                             />
                             <span v-for="(event, index) in getDayEvents(day)" :key="index" class="sr-only">
                                 {{ event.title }}

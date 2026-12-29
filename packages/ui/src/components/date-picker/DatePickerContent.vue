@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { injectPopoverRootContext } from 'reka-ui'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { getResizeObserverCtor, observeViewportResize } from '@/lib/env'
 import { useSelectionPanelName } from '@/lib/selection-panel-name'
 import PopoverContent from '../popover/PopoverContent.vue'
@@ -24,6 +25,11 @@ const props = withDefaults(defineProps<{
 const context = injectPopoverRootContext()
 const panelName = useSelectionPanelName(context.triggerElement, context.open, () => props.fallbackLabel)
 const prioritizePanel = ref(false)
+const contentAttrs = computed(() => ({
+    ...panelName.value,
+    'data-slot': 'date-picker-content',
+    'data-brutx-calendar-compact': prioritizePanel.value || undefined,
+} satisfies NativeElementAttributes))
 const classes = computed(() => datePickerContentVariants({ withCalendar: props.kind !== 'grid' }))
 
 watch([context.open, context.triggerElement], ([open, trigger], _, onCleanup) => {
@@ -59,10 +65,8 @@ function focusPanel(event: Event) {
 
 <template>
     <PopoverContent
-        v-bind="panelName"
-        data-slot="date-picker-content"
+        v-bind="contentAttrs"
         :class="classes"
-        :data-brutx-calendar-compact="prioritizePanel || undefined"
         align="start"
         :prioritize-position="prioritizePanel"
         @open-auto-focus="focusPanel"

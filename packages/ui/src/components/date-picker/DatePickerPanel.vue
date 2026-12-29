@@ -8,14 +8,14 @@ import {
     datePickerCalendarColumnClasses,
     datePickerCalendarPanelVariants,
 } from './date-picker-variants'
-import { type DatePickerShortcut } from './types'
+import { type DatePickerPanelAttributes, type DatePickerShortcut } from './types'
 import DatePickerShortcuts from './DatePickerShortcuts.vue'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
 import { useCalendarDayEvents } from './calendar-day-events'
 import { CalendarComponent } from './calendar-component'
 import './panel-styles.css'
 
-interface DatePickerPanelProps {
+interface DatePickerPanelProps extends /* @vue-ignore */ DatePickerPanelAttributes {
     modelValue?: Date | null
     minDate?: Date
     maxDate?: Date

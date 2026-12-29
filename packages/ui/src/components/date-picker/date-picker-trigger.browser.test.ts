@@ -267,6 +267,9 @@ describe.each(PICKERS)('$name dialog semantics', ({ component }) => {
 
         const dialogs = document.querySelectorAll('[role="dialog"]')
         expect(dialogs).toHaveLength(1)
+        const panel = dialogs[0].querySelector('[role="presentation"]')
+        expect(panel).not.toBeNull()
+        expect(panel?.hasAttribute('aria-label')).toBe(false)
         expect(document.getElementById(getControls(root).trigger.getAttribute('aria-controls')!)).toBe(dialogs[0])
         await expect.element(page.getByRole('dialog')).toHaveAccessibleName(ariaLabel)
     })
@@ -292,7 +295,7 @@ describe.each(PICKERS)('$name external accessible name', ({ component }) => {
         await expect.element(trigger).toHaveAccessibleName(label.textContent)
     })
 
-    it('uses the referenced name for the trigger and dialog', async () => {
+    it.each(['ariaLabelledby', 'aria-labelledby'])('触发器和面板共用 %s 关联的名称', async attribute => {
         const labelId = 'delivery-date-label'
         const label = document.createElement('span')
         label.id = labelId
@@ -302,7 +305,7 @@ describe.each(PICKERS)('$name external accessible name', ({ component }) => {
         try {
             const root = mountPicker(component, {
                 ariaLabel: 'Fallback date label',
-                ariaLabelledby: labelId,
+                [attribute]: labelId,
             })
             const { trigger } = getControls(root)
             await expect.element(trigger).toHaveAccessibleName('Delivery date')

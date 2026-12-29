@@ -8,7 +8,7 @@ import {
     datePickerCalendarColumnClasses,
     datePickerCalendarPanelVariants,
 } from './date-picker-variants'
-import { type DatePickerRangeShortcut, type DateRange } from './types'
+import { type DatePickerPanelAttributes, type DatePickerRangeShortcut, type DateRange } from './types'
 import { isDateWithinBounds, resolveRangeShortcutValue } from './date-picker-utils'
 import DatePickerShortcutList from './DatePickerShortcutList.vue'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
@@ -17,7 +17,7 @@ import { CalendarComponent } from './calendar-component'
 import { type CalendarRange, useCalendarRangePreview } from './calendar-range-preview'
 import './panel-styles.css'
 
-interface DatePickerRangePanelProps {
+interface DatePickerRangePanelProps extends /* @vue-ignore */ DatePickerPanelAttributes {
     modelValue?: DateRange | null
     minDate?: Date
     maxDate?: Date

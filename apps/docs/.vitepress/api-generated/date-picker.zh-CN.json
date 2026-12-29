@@ -25,7 +25,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 35
+            "line": 40
           },
           "origin": "declared",
           "required": false,
@@ -57,7 +57,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 36
+            "line": 41
           },
           "origin": "declared",
           "required": false,
@@ -96,7 +96,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 37
+            "line": 42
           },
           "origin": "declared",
           "required": false,
@@ -131,7 +131,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 27
+            "line": 32
           },
           "origin": "declared",
           "required": false,
@@ -164,7 +164,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 6
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -196,7 +196,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 7
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -228,7 +228,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 8
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -263,7 +263,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 9
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -298,7 +298,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 10
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -333,7 +333,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 11
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -369,7 +369,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 12
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -405,7 +405,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 13
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -437,7 +437,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 14
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -469,7 +469,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 15
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -501,7 +501,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 16
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -534,7 +534,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 17
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -566,7 +566,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 18
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -582,6 +582,52 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDatePicker-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DatePicker.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDatePicker-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用提供根元素无障碍名称的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DatePicker.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },
@@ -912,6 +958,52 @@
           }
         },
         {
+          "id": "api-component_3Adate_2Dpicker_2FDatePickerPanel-props-role",
+          "name": "role",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "独立面板使用 dialog，嵌入弹层时使用 presentation，由外层对话框提供名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DatePickerPanel.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDatePickerPanel-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DatePickerPanel.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Adate_2Dpicker_2FDatePickerPanel-events-update_3AmodelValue",
           "name": "update:modelValue",
           "kind": "events",
@@ -1140,7 +1232,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 57
+            "line": 62
           },
           "origin": "declared",
           "required": false,
@@ -1172,7 +1264,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 58
+            "line": 63
           },
           "origin": "declared",
           "required": false,
@@ -1205,7 +1297,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 59
+            "line": 64
           },
           "origin": "declared",
           "required": false,
@@ -1238,7 +1330,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 60
+            "line": 65
           },
           "origin": "declared",
           "required": false,
@@ -1277,7 +1369,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 61
+            "line": 66
           },
           "origin": "declared",
           "required": false,
@@ -1309,7 +1401,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 6
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -1341,7 +1433,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 7
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -1373,7 +1465,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 8
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -1408,7 +1500,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 9
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -1443,7 +1535,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 10
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -1478,7 +1570,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 11
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -1514,7 +1606,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 12
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -1550,7 +1642,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 13
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -1582,7 +1674,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 14
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -1614,7 +1706,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 15
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -1646,7 +1738,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 16
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -1679,7 +1771,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 17
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -1711,7 +1803,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 18
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -1727,6 +1819,52 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDatePickerRange-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DatePickerRange.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDatePickerRange-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用提供根元素无障碍名称的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DatePickerRange.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },
@@ -2034,6 +2172,52 @@
           }
         },
         {
+          "id": "api-component_3Adate_2Dpicker_2FDatePickerRangePanel-props-role",
+          "name": "role",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "独立面板使用 dialog，嵌入弹层时使用 presentation，由外层对话框提供名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DatePickerRangePanel.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDatePickerRangePanel-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DatePickerRangePanel.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Adate_2Dpicker_2FDatePickerRangePanel-events-update_3AmodelValue",
           "name": "update:modelValue",
           "kind": "events",
@@ -2124,7 +2308,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 74
+            "line": 79
           },
           "origin": "declared",
           "required": false,
@@ -2159,7 +2343,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 75
+            "line": 80
           },
           "origin": "declared",
           "required": false,
@@ -2191,7 +2375,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 76
+            "line": 81
           },
           "origin": "declared",
           "required": false,
@@ -2224,7 +2408,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 77
+            "line": 82
           },
           "origin": "declared",
           "required": false,
@@ -2263,7 +2447,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 78
+            "line": 83
           },
           "origin": "declared",
           "required": false,
@@ -2298,7 +2482,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 27
+            "line": 32
           },
           "origin": "declared",
           "required": false,
@@ -2331,7 +2515,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 6
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -2364,7 +2548,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 7
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -2396,7 +2580,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 8
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -2431,7 +2615,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 9
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -2466,7 +2650,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 10
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -2501,7 +2685,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 11
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -2537,7 +2721,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 12
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -2573,7 +2757,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 13
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -2605,7 +2789,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 14
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -2637,7 +2821,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 15
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -2669,7 +2853,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 16
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -2702,7 +2886,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 17
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -2734,7 +2918,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 18
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -2750,6 +2934,52 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DateTimePicker.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用提供根元素无障碍名称的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DateTimePicker.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },
@@ -3148,6 +3378,52 @@
           }
         },
         {
+          "id": "api-component_3Adate_2Dpicker_2FDateTimePickerPanel-props-role",
+          "name": "role",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "独立面板使用 dialog，嵌入弹层时使用 presentation，由外层对话框提供名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDateTimePickerPanel-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Adate_2Dpicker_2FDateTimePickerPanel-events-update_3AmodelValue",
           "name": "update:modelValue",
           "kind": "events",
@@ -3226,7 +3502,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 107
+            "line": 112
           },
           "origin": "declared",
           "required": false,
@@ -3258,7 +3534,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 108
+            "line": 113
           },
           "origin": "declared",
           "required": false,
@@ -3294,7 +3570,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 27
+            "line": 32
           },
           "origin": "declared",
           "required": false,
@@ -3327,7 +3603,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 6
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -3359,7 +3635,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 7
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -3391,7 +3667,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 8
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -3426,7 +3702,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 9
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -3461,7 +3737,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 10
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -3496,7 +3772,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 11
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -3532,7 +3808,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 12
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -3568,7 +3844,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 13
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -3600,7 +3876,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 14
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -3632,7 +3908,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 15
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -3664,7 +3940,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 16
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -3697,7 +3973,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 17
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -3729,7 +4005,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 18
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -3745,6 +4021,52 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FMonthPicker-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/MonthPicker.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FMonthPicker-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用提供根元素无障碍名称的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/MonthPicker.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },
@@ -3885,7 +4207,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/MonthPickerPanel.vue",
-            "line": 14
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -3917,7 +4239,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/MonthPickerPanel.vue",
-            "line": 15
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -3949,7 +4271,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/MonthPickerPanel.vue",
-            "line": 16
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -3984,7 +4306,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/MonthPickerPanel.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -4016,7 +4338,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/MonthPickerPanel.vue",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -4034,6 +4356,52 @@
               "text": "undefined"
             },
             "fallback": "为 undefined 或 null 时读取 datePicker.monthPlaceholder，简体中文文案为“选择月份”。"
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FMonthPickerPanel-props-role",
+          "name": "role",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "独立面板使用 dialog，嵌入弹层时使用 presentation，由外层对话框提供名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/MonthPickerPanel.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FMonthPickerPanel-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/MonthPickerPanel.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
           }
         },
         {
@@ -4115,7 +4483,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/TimePicker.vue",
-            "line": 14
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -4150,7 +4518,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/TimePicker.vue",
-            "line": 15
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -4182,7 +4550,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/TimePicker.vue",
-            "line": 16
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -4218,7 +4586,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/TimePicker.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -4253,7 +4621,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/TimePicker.vue",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -4285,7 +4653,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/TimePicker.vue",
-            "line": 19
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -4303,6 +4671,29 @@
               "text": "undefined"
             },
             "fallback": "为 undefined 或 null 时读取 datePicker.timePlaceholder，简体中文文案为“选择时间”。"
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FTimePicker-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/TimePicker.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
           }
         },
         {
@@ -4348,7 +4739,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 91
+            "line": 96
           },
           "origin": "declared",
           "required": false,
@@ -4383,7 +4774,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 92
+            "line": 97
           },
           "origin": "declared",
           "required": false,
@@ -4415,7 +4806,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 93
+            "line": 98
           },
           "origin": "declared",
           "required": false,
@@ -4454,7 +4845,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 94
+            "line": 99
           },
           "origin": "declared",
           "required": false,
@@ -4489,7 +4880,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 27
+            "line": 32
           },
           "origin": "declared",
           "required": false,
@@ -4522,7 +4913,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 6
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -4554,7 +4945,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 7
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -4586,7 +4977,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 8
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -4621,7 +5012,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 9
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -4656,7 +5047,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 10
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -4691,7 +5082,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 11
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -4727,7 +5118,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 12
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -4763,7 +5154,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 13
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -4795,7 +5186,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 14
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -4827,7 +5218,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 15
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -4859,7 +5250,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 16
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -4892,7 +5283,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 17
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -4924,7 +5315,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 18
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -4940,6 +5331,52 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FWeekPicker-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/WeekPicker.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FWeekPicker-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用提供根元素无障碍名称的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/WeekPicker.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },
@@ -5305,6 +5742,52 @@
           }
         },
         {
+          "id": "api-component_3Adate_2Dpicker_2FWeekPickerPanel-props-role",
+          "name": "role",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "独立面板使用 dialog，嵌入弹层时使用 presentation，由外层对话框提供名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FWeekPickerPanel-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Adate_2Dpicker_2FWeekPickerPanel-events-update_3AmodelValue",
           "name": "update:modelValue",
           "kind": "events",
@@ -5383,7 +5866,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 121
+            "line": 126
           },
           "origin": "declared",
           "required": false,
@@ -5415,7 +5898,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 122
+            "line": 127
           },
           "origin": "declared",
           "required": false,
@@ -5451,7 +5934,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 27
+            "line": 32
           },
           "origin": "declared",
           "required": false,
@@ -5484,7 +5967,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 6
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -5516,7 +5999,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 7
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -5548,7 +6031,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 8
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -5583,7 +6066,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 9
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -5618,7 +6101,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 10
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -5653,7 +6136,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 11
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -5689,7 +6172,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 12
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -5725,7 +6208,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 13
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -5757,7 +6240,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 14
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -5789,7 +6272,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 15
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -5821,7 +6304,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 16
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -5854,7 +6337,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 17
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -5886,7 +6369,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 18
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -5902,6 +6385,52 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FYearPicker-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/YearPicker.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FYearPicker-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用提供根元素无障碍名称的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/YearPicker.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },
@@ -6042,7 +6571,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -6074,7 +6603,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -6106,7 +6635,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue",
-            "line": 19
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -6141,7 +6670,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -6173,7 +6702,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -6206,7 +6735,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -6224,6 +6753,52 @@
               "text": "undefined"
             },
             "fallback": "为 undefined 或 null 时读取 datePicker.yearPlaceholder，简体中文文案为“选择年”。"
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FYearPickerPanel-props-role",
+          "name": "role",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "独立面板使用 dialog，嵌入弹层时使用 presentation，由外层对话框提供名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FYearPickerPanel-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
           }
         },
         {

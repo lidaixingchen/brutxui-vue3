@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { FieldNameAttributes } from '@/lib/field-attributes'
 import { isValidDate } from '@/lib/date-value'
 import { computed, inject, useId } from 'vue'
 import { SelectRoot, SelectValue } from 'reka-ui'
@@ -10,7 +11,7 @@ import { useLocale } from '@/composables/useLocale'
 import { type TimePart, timeOptionAvailabilityKey, withLocalTime } from './date-picker-utils'
 import { timePickerPanelVariants, timePickerTriggerVariants } from './date-picker-variants'
 
-interface TimePickerProps {
+interface TimePickerProps extends /* @vue-ignore */ Pick<FieldNameAttributes, 'aria-label'> {
     modelValue?: Date | null
     showSeconds?: boolean
     timeStep?: { hour?: number; minute?: number; second?: number }

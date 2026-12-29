@@ -2,6 +2,7 @@
 import { computed, ref, useId } from 'vue'
 import { Button } from 'brutx-ui-vue'
 import {
+    type DateRange,
     DatePicker,
     DatePickerRange,
     DateTimePicker,
@@ -17,7 +18,7 @@ const id = useId()
 const DAYS_PER_WEEK = 7
 
 const date = ref<Date | null>(null)
-const dateRange = ref<[Date, Date] | null>(null)
+const dateRange = ref<DateRange | null>(null)
 const dateTime = ref<Date | null>(null)
 const time = ref<Date | null>(null)
 const week = ref<Date | null>(null)

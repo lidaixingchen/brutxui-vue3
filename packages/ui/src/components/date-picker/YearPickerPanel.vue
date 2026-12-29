@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { DatePickerPanelAttributes } from './types'
 import { computed } from 'vue'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { cn } from '@/lib/utils'
@@ -13,7 +14,7 @@ import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
 const DEFAULT_YEAR_RANGE = 12
 const YEARS_PER_DECADE = 10
 
-interface YearPickerPanelProps {
+interface YearPickerPanelProps extends /* @vue-ignore */ DatePickerPanelAttributes {
     modelValue?: Date | null
     minDate?: Date
     maxDate?: Date

@@ -163,11 +163,11 @@ async function choose(value: number) {
             class="vc-title inline-flex items-center"
             :disabled="disabled"
             :aria-label="title"
-            :data-compact-title="compactTitle"
+            v-bind="{ 'data-compact-title': compactTitle }"
         >
             <span ref="caption" class="font-black text-xs sm:text-sm tracking-tight uppercase text-brutal-fg">{{ title }}</span>
         </PopoverTrigger>
-        <PopoverContent class="w-64 p-0" data-slot="calendar-navigation" @open-auto-focus="focusCalendarGrid">
+        <PopoverContent class="w-64 p-0" v-bind="{ 'data-slot': 'calendar-navigation' }" @open-auto-focus="focusCalendarGrid">
             <div ref="nav">
                 <div class="flex items-center justify-between gap-1 border-b-3 border-brutal bg-brutal-bg p-2">
                     <Button

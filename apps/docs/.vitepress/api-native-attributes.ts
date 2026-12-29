@@ -208,10 +208,14 @@ export const textElementAttributes = {
     'aria-hidden': ariaAttributes['aria-hidden'],
 }
 
-export const elementLabelAttributes = {
-    id: htmlAttributes.id,
+export const fieldNameAttributes = {
     'aria-label': ariaAttributes['aria-label'],
     'aria-labelledby': ariaAttributes['aria-labelledby'],
+}
+
+export const elementLabelAttributes = {
+    id: htmlAttributes.id,
+    ...fieldNameAttributes,
     'aria-describedby': ariaAttributes['aria-describedby'],
 }
 
