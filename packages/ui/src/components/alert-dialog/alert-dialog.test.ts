@@ -272,6 +272,7 @@ describe('AlertDialogAction', () => {
 describe('AlertDialogCancel', () => {
     it('在 Reka 面板中保留取消按钮的样式、插槽和原生属性', () => {
         const wrapper = mount(AlertDialogRoot, {
+            attachTo: document.body,
             props: { defaultOpen: true },
             slots: { default: () => h(RekaAlertDialogContent, null, () => [
                 h(AlertDialogTitle, null, () => '清理草稿？'),
@@ -279,10 +280,19 @@ describe('AlertDialogCancel', () => {
                 h(AlertDialogCancel, { class: 'custom-cancel', name: 'cancel' }, () => '保留草稿'),
             ]) },
         })
-        const cancel = wrapper.get('button')
-        expect(cancel.text()).toBe('保留草稿')
-        expect(cancel.classes()).toEqual(expect.arrayContaining(['custom-cancel', 'bg-transparent']))
-        expect(cancel.attributes()).toMatchObject({ type: 'button', name: 'cancel' })
-        wrapper.unmount()
+        try {
+            const panel = wrapper.get('[role="alertdialog"]')
+            const title = panel.get('h2').element
+            const description = panel.get('p').element
+            expect(panel.attributes()).toMatchObject({ 'aria-labelledby': title.id, 'aria-describedby': description.id })
+            expect(document.getElementById(title.id)).toBe(title)
+            expect(document.getElementById(description.id)).toBe(description)
+            const cancel = panel.get('button')
+            expect(cancel.text()).toBe('保留草稿')
+            expect(cancel.classes()).toEqual(expect.arrayContaining(['custom-cancel', 'bg-transparent']))
+            expect(cancel.attributes()).toMatchObject({ type: 'button', name: 'cancel' })
+        } finally {
+            wrapper.unmount()
+        }
     })
 })
