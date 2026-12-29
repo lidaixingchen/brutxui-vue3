@@ -15,6 +15,7 @@ import DropdownMenuContent from '@/components/dropdown-menu/DropdownMenuContent.
 import DropdownMenuItem from '@/components/dropdown-menu/DropdownMenuItem.vue'
 import DropdownMenuSubContent from '@/components/dropdown-menu/DropdownMenuSubContent.vue'
 import TooltipContent from '@/components/tooltip/TooltipContent.vue'
+import { testIdAttrs } from './fixture-attributes'
 
 const scopes = [
     { id: 'default', className: '' },
@@ -37,16 +38,16 @@ const submenuOpen = ref(false)
             :key="scope.id"
             :class="scope.className"
             :style="scopeLayout"
-            :data-testid="`${scope.id}-scope`"
+            v-bind="testIdAttrs(`${scope.id}-scope`)"
         >
             <TooltipRoot :default-open="true">
                 <TooltipTrigger as-child>
-                    <Button :data-testid="`${scope.id}-tooltip-trigger`">{{ scope.id }} tooltip</Button>
+                    <Button v-bind="testIdAttrs(`${scope.id}-tooltip-trigger`)">{{ scope.id }} tooltip</Button>
                 </TooltipTrigger>
                 <TooltipContent
                     :class="scope.id === 'mono' ? 'text-brutal-primary-foreground' : undefined"
                     :style="scope.id === 'mono' ? { backgroundColor: panelBackgroundOverride } : undefined"
-                    :data-testid="`${scope.id}-tooltip-content`"
+                    v-bind="testIdAttrs(`${scope.id}-tooltip-content`)"
                 >
                     {{ scope.id }} tooltip panel
                 </TooltipContent>
@@ -54,19 +55,19 @@ const submenuOpen = ref(false)
 
             <DropdownMenuRoot :modal="false">
                 <DropdownMenuTrigger as-child>
-                    <Button :data-testid="`${scope.id}-dropdown-trigger`">{{ scope.id }} menu</Button>
+                    <Button v-bind="testIdAttrs(`${scope.id}-dropdown-trigger`)">{{ scope.id }} menu</Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                     :class="scope.id === 'mono' ? 'text-brutal-primary-foreground' : undefined"
                     :style="scope.id === 'mono' ? { '--brutal-bg': panelBackgroundOverride } : undefined"
-                    :data-testid="`${scope.id}-dropdown-content`"
+                    v-bind="testIdAttrs(`${scope.id}-dropdown-content`)"
                 >
                     <DropdownMenuItem>Menu item</DropdownMenuItem>
                     <DropdownMenuSub>
-                        <DropdownMenuSubTrigger :data-testid="`${scope.id}-submenu-trigger`">
+                        <DropdownMenuSubTrigger v-bind="testIdAttrs(`${scope.id}-submenu-trigger`)">
                             More
                         </DropdownMenuSubTrigger>
-                        <DropdownMenuSubContent :data-testid="`${scope.id}-submenu-content`">
+                        <DropdownMenuSubContent v-bind="testIdAttrs(`${scope.id}-submenu-content`)">
                             <DropdownMenuItem>Nested item</DropdownMenuItem>
                         </DropdownMenuSubContent>
                     </DropdownMenuSub>
@@ -74,27 +75,27 @@ const submenuOpen = ref(false)
             </DropdownMenuRoot>
         </div>
 
-        <div class="theme-pastel dark" :style="scopeLayout" data-testid="interactive-scope">
+        <div class="theme-pastel dark" :style="scopeLayout" v-bind="testIdAttrs('interactive-scope')">
             <TooltipRoot v-model:open="tooltipOpen">
                 <TooltipTrigger as-child>
-                    <Button data-testid="interactive-tooltip-trigger">Interactive tooltip</Button>
+                    <Button v-bind="testIdAttrs('interactive-tooltip-trigger')">Interactive tooltip</Button>
                 </TooltipTrigger>
-                <TooltipContent data-testid="interactive-tooltip-content">
+                <TooltipContent v-bind="testIdAttrs('interactive-tooltip-content')">
                     Interactive tooltip panel
                 </TooltipContent>
             </TooltipRoot>
 
             <DropdownMenuRoot v-model:open="dropdownOpen" :modal="false">
                 <DropdownMenuTrigger as-child>
-                    <Button data-testid="interactive-dropdown-trigger">Interactive menu</Button>
+                    <Button v-bind="testIdAttrs('interactive-dropdown-trigger')">Interactive menu</Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent data-testid="interactive-dropdown-content">
+                <DropdownMenuContent v-bind="testIdAttrs('interactive-dropdown-content')">
                     <DropdownMenuSub v-model:open="submenuOpen">
-                        <DropdownMenuSubTrigger data-testid="interactive-submenu-trigger">
+                        <DropdownMenuSubTrigger v-bind="testIdAttrs('interactive-submenu-trigger')">
                             More
                         </DropdownMenuSubTrigger>
                         <DropdownMenuPortal>
-                            <DropdownMenuSubContent data-testid="interactive-submenu-content">
+                            <DropdownMenuSubContent v-bind="testIdAttrs('interactive-submenu-content')">
                                 <DropdownMenuItem>Nested item</DropdownMenuItem>
                             </DropdownMenuSubContent>
                         </DropdownMenuPortal>

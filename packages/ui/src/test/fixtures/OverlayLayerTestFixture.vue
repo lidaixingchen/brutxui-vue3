@@ -31,6 +31,7 @@ import SheetContent from '@/components/sheet/SheetContent.vue'
 import SheetDescription from '@/components/sheet/SheetDescription.vue'
 import SheetTitle from '@/components/sheet/SheetTitle.vue'
 import TooltipContent from '@/components/tooltip/TooltipContent.vue'
+import { testIdAttrs } from './fixture-attributes'
 
 const LONG_MENU_ITEM_COUNT = 32
 
@@ -71,14 +72,14 @@ defineExpose({
             <DialogTrigger as-child>
                 <button id="overlay-dialog-trigger">Open dialog</button>
             </DialogTrigger>
-            <DialogContent data-testid="dialog-modal-content" :show-close-button="false">
+            <DialogContent v-bind="testIdAttrs('dialog-modal-content')" :show-close-button="false">
                 <DialogTitle>Overlay layer fixture</DialogTitle>
                 <DialogDescription class="sr-only">Dialog content for overlay layer tests</DialogDescription>
                 <PopoverRoot v-model:open="popoverOpen">
                     <PopoverTrigger as-child>
                         <button>Open popover</button>
                     </PopoverTrigger>
-                    <PopoverContent data-testid="nested-popover-content">
+                    <PopoverContent v-bind="testIdAttrs('nested-popover-content')">
                         Popover content
                     </PopoverContent>
                 </PopoverRoot>
@@ -87,7 +88,7 @@ defineExpose({
                     <DropdownMenuTrigger as-child>
                         <button>Open menu</button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent data-testid="nested-dropdown-content">
+                    <DropdownMenuContent v-bind="testIdAttrs('nested-dropdown-content')">
                         <DropdownMenuItem>Menu item</DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenuRoot>
@@ -97,7 +98,7 @@ defineExpose({
                         <TooltipTrigger as-child>
                             <button>Open tooltip</button>
                         </TooltipTrigger>
-                        <TooltipContent data-testid="nested-tooltip-content">
+                        <TooltipContent v-bind="testIdAttrs('nested-tooltip-content')">
                             Tooltip content
                         </TooltipContent>
                     </TooltipRoot>
@@ -107,7 +108,7 @@ defineExpose({
                     <SelectTrigger as-child>
                         <button><SelectValue placeholder="Open select" /></button>
                     </SelectTrigger>
-                    <SelectContent data-testid="nested-select-content" :position="selectPosition">
+                    <SelectContent v-bind="testIdAttrs('nested-select-content')" :position="selectPosition">
                         <SelectItem value="one">One</SelectItem>
                     </SelectContent>
                 </SelectRoot>
@@ -118,14 +119,14 @@ defineExpose({
             <DialogTrigger as-child>
                 <button>Open sheet</button>
             </DialogTrigger>
-            <SheetContent data-testid="sheet-modal-content">
+            <SheetContent v-bind="testIdAttrs('sheet-modal-content')">
                 <SheetTitle>Sheet layer fixture</SheetTitle>
                 <SheetDescription class="sr-only">Sheet content for overlay layer tests</SheetDescription>
                 <PopoverRoot v-model:open="sheetPopoverOpen">
                     <PopoverTrigger as-child>
                         <button>Open sheet popover</button>
                     </PopoverTrigger>
-                    <PopoverContent data-testid="sheet-popover-content">
+                    <PopoverContent v-bind="testIdAttrs('sheet-popover-content')">
                         Sheet popover content
                     </PopoverContent>
                 </PopoverRoot>
@@ -136,14 +137,14 @@ defineExpose({
             <AlertDialogTrigger as-child>
                 <button>Open alert dialog</button>
             </AlertDialogTrigger>
-            <AlertDialogContent data-testid="alert-modal-content">
+            <AlertDialogContent v-bind="testIdAttrs('alert-modal-content')">
                 <AlertDialogTitle>Overlay layer fixture</AlertDialogTitle>
                 <AlertDialogDescription>Alert dialog content for overlay layer tests</AlertDialogDescription>
                 <PopoverRoot v-model:open="alertPopoverOpen">
                     <PopoverTrigger as-child>
                         <button>Open alert popover</button>
                     </PopoverTrigger>
-                    <PopoverContent data-testid="alert-popover-content">
+                    <PopoverContent v-bind="testIdAttrs('alert-popover-content')">
                         Alert popover content
                     </PopoverContent>
                 </PopoverRoot>
@@ -155,7 +156,7 @@ defineExpose({
                 <button id="long-menu-trigger">Open long menu</button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
-                data-testid="long-dropdown-content"
+                v-bind="testIdAttrs('long-dropdown-content')"
                 side="bottom"
                 align="start"
             >

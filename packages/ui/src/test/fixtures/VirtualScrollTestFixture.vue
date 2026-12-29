@@ -32,7 +32,7 @@ defineExpose({
             class="border-2 border-black"
         >
             <template #default="{ item, index }">
-                <div :data-index="index" class="h-10 p-2 border-b flex items-center">
+                <div v-bind="{ 'data-index': index }" class="h-10 p-2 border-b flex items-center">
                     {{ item.title }}
                 </div>
             </template>

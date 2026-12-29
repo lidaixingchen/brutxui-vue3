@@ -11,6 +11,7 @@ import DialogHeader from '@/components/dialog/DialogHeader.vue'
 import DialogTitle from '@/components/dialog/DialogTitle.vue'
 import DialogDescription from '@/components/dialog/DialogDescription.vue'
 import PopoverContent from '@/components/popover/PopoverContent.vue'
+import { testIdAttrs } from './fixture-attributes'
 
 const outerOpen = ref(false)
 const innerOpen = ref(false)
@@ -31,7 +32,7 @@ defineExpose({
             <PopoverTrigger as-child>
                 <button id="root-popover-trigger">Open Root Popover</button>
             </PopoverTrigger>
-            <PopoverContent data-testid="root-popover-content">
+            <PopoverContent v-bind="testIdAttrs('root-popover-content')">
                 Root popover
             </PopoverContent>
         </PopoverRoot>
@@ -57,7 +58,7 @@ defineExpose({
                                     <PopoverTrigger as-child>
                                         <button id="inner-popover-trigger">Open Inner Popover</button>
                                     </PopoverTrigger>
-                                    <PopoverContent data-testid="inner-dialog-popover">
+                                    <PopoverContent v-bind="testIdAttrs('inner-dialog-popover')">
                                         Inner popover
                                     </PopoverContent>
                                 </PopoverRoot>
