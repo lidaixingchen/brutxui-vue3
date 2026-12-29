@@ -7,8 +7,9 @@ import { useLocale } from '@/composables/useLocale';
 import { iconSizeVariants } from '@/lib/icon-size-variants';
 import { treeItemVariants } from './tree-view-variants';
 import { getCheckStateMap, isTreeViewLeaf, TREE_CHECK_STATES_KEY, TREE_FILTER_VISIBLE_IDS_KEY, TREE_TAB_STOP_ID_KEY } from './tree-view-utils';
-import { getTreeNavigationKey, useTreeNodeRtl } from '@/lib/tree-focus';
-import { BASE_INDENT_TREE_VIEW, treeChevronBaseClass, treeChevronRtlClass, treeChevronExpandedClass, treeIndentStyle, treeLabelBaseClass, treeDecorationClasses } from '@/lib/tree-variants';
+import { collectionItemAttrs } from '@/lib/collection-item-attributes';
+import { getTreeNavigationKey, treeItemAttrs, useTreeNodeRtl } from '@/lib/tree-focus';
+import { BASE_INDENT_TREE_VIEW, treeChevronBaseClass, treeChevronRtlClass, treeChevronExpandedClass, treeIndentStyle, treeLabelBaseClass, treeDecorationClasses, treeLabelAttrs } from '@/lib/tree-variants';
 import Button from '../button/Button.vue';
 import Checkbox from '../checkbox/Checkbox.vue';
 import type { CheckState, SelectionMode, TreeNode, TreeViewContext } from './types';
@@ -297,9 +298,7 @@ defineExpose({ focus, nodeId: props.node.id });
         v-show="!isHidden"
         ref="treeItemRef"
         class="focus:outline-hidden"
-        role="treeitem"
-        :data-tree-node-id="node.id"
-        :data-hidden="isHidden ? 'true' : undefined"
+        v-bind="treeItemAttrs(node.id, isHidden)"
         :tabindex="tabIndex"
         :aria-expanded="!isLeaf ? isExpanded : undefined"
         :aria-controls="!isLeaf && isExpanded ? contentId : undefined"
@@ -316,9 +315,7 @@ defineExpose({ focus, nodeId: props.node.id });
         <div
             :class="itemClass"
             :style="indentStyle"
-            :data-highlighted="isHighlighted && !disabled && !isDragOver ? '' : undefined"
-            :data-focus-visible="isFocusVisible ? '' : undefined"
-            :data-disabled="disabled ? '' : undefined"
+            v-bind="collectionItemAttrs({ highlighted: isHighlighted && !isDragOver, focusVisible: isFocusVisible, disabled })"
             :draggable="draggable"
             @click="handleClick"
             @pointerenter="emit('pointer-enter', node.id)"
@@ -356,7 +353,7 @@ defineExpose({ focus, nodeId: props.node.id });
                 <File v-else :class="treeDecorationClasses" aria-hidden="true" />
             </template>
 
-            <span :class="labelClasses" data-tree-label>{{ node.label }}</span>
+            <span :class="labelClasses" v-bind="treeLabelAttrs">{{ node.label }}</span>
 
             <span
                 v-if="!isCheckboxMode"

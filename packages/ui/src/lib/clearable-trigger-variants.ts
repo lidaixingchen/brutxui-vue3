@@ -1,3 +1,4 @@
+import type { NativeElementAttributes } from './native-element-attributes'
 import { FOCUS_RING_CLASSES } from './utils'
 
 // 清除按钮与内容一起换行，预留区域的几何尺寸需在同一帧就位。
@@ -5,7 +6,11 @@ export const clearableTriggerTransition = 'transition-[translate,box-shadow,back
 
 // 为选中值、清除动作与展开图标留出空间，窄栏优先压缩两侧内边距。
 export const selectionTriggerInsets = 'px-[clamp(--spacing(1),50%_-_--spacing(12),var(--selection-padding,--spacing(4)))]'
-export const selectionClearSlotClasses = 'ms-auto size-6 shrink-0'
+export const selectionClearSlotAttrs = {
+    'data-clear-slot': '',
+    class: 'ms-auto size-6 shrink-0',
+    'aria-hidden': true,
+} satisfies NativeElementAttributes
 
 // 带前置图标的触发器跨整行，清除按钮作为同级控件独占一列。
 const controlBaseClasses = 'relative grid w-full min-w-0 items-center gap-x-1'

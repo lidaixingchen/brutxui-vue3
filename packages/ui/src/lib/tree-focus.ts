@@ -1,10 +1,19 @@
 import { computed, inject, nextTick, provide, readonly, ref, watch, type InjectionKey, type Ref } from 'vue'
+import type { NativeElementAttributes } from './native-element-attributes'
 import { useElementRtl } from './element-direction'
 import { canHandleSelectionKey } from './selection-keyboard'
 import { isStationaryPointer, observePointerPosition } from './pointer-position'
 
 const TREE_SELECTOR = '[role="tree"]'
 const ITEM_SELECTOR = '[role="treeitem"]'
+
+export function treeItemAttrs(id: string, hidden?: boolean) {
+    return {
+        role: 'treeitem',
+        'data-tree-node-id': id,
+        'data-hidden': hidden ? 'true' : undefined,
+    } satisfies NativeElementAttributes
+}
 
 export const treeRtlKey: InjectionKey<Readonly<Ref<boolean>>> = Symbol('treeDirection')
 

@@ -103,6 +103,31 @@ describe('Transfer', () => {
         wrapper.unmount()
     })
 
+    it('scopes highlights to each panel and drops rows that disappear or become disabled', async () => {
+        const wrapper = mount(Transfer, {
+            props: { data: mockData, modelValue: [4, 5], filterable: true },
+        })
+        function row(label: string) {
+            return wrapper.findAll('[data-slot="transfer-item"]').find(item => item.text() === label)!
+        }
+        await row('Item 1').trigger('mouseenter')
+        await row('Item 4').trigger('mouseenter')
+        expect(row('Item 1').attributes('data-highlighted')).toBe('')
+        expect(row('Item 4').attributes('data-highlighted')).toBe('')
+
+        const search = wrapper.get('input[type="text"]')
+        await search.setValue('3')
+        await search.setValue('')
+        expect(row('Item 1').attributes('data-highlighted')).toBeUndefined()
+        expect(row('Item 4').attributes('data-highlighted')).toBe('')
+
+        await wrapper.setProps({ data: mockData.map(item => item.key === 4 ? { ...item, disabled: true } : item) })
+        expect(row('Item 4').attributes('data-disabled')).toBe('')
+        expect(row('Item 4').attributes('data-highlighted')).toBeUndefined()
+        await wrapper.setProps({ data: mockData })
+        expect(row('Item 4').attributes('data-highlighted')).toBeUndefined()
+    })
+
     it('moves items from left to right', async () => {
         const wrapper = mount(Transfer, {
             props: {

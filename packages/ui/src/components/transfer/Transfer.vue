@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, watch, type ComputedRef } from 'vue'
+import { computed, nextTick, ref, useId, watch, watchEffect, type ComputedRef } from 'vue'
+import { collectionItemAttrs } from '@/lib/collection-item-attributes'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { cn } from '@/lib/utils'
 import { useElementRtl } from '@/lib/element-direction'
 import Card from '../card/Card.vue'
@@ -158,10 +160,8 @@ const rightCheckedSet: ComputedRef<ReadonlySet<TransferDataItem['key']>> = compu
     (): ReadonlySet<TransferDataItem['key']> => new Set<TransferDataItem['key']>(rightChecked.value),
 )
 
-const leftHighlightedKey = ref<TransferDataItem['key']>()
-const rightHighlightedKey = ref<TransferDataItem['key']>()
-const leftFocusVisibleKey = ref<TransferDataItem['key']>()
-const rightFocusVisibleKey = ref<TransferDataItem['key']>()
+const leftItemAttrs = useTransferItemAttrs(filteredSourceData)
+const rightItemAttrs = useTransferItemAttrs(filteredTargetData)
 const itemClasses = computed(() => cn(transferItemVariants()))
 
 const leftMovableKeys = computed(() => {
@@ -184,21 +184,6 @@ watch(
     },
     { deep: true }
 )
-
-watch([filteredSourceData, filteredTargetData], ([sourceItems, targetItems]) => {
-    if (leftHighlightedKey.value !== undefined && !sourceItems.some(item => item.key === leftHighlightedKey.value)) {
-        leftHighlightedKey.value = undefined
-    }
-    if (rightHighlightedKey.value !== undefined && !targetItems.some(item => item.key === rightHighlightedKey.value)) {
-        rightHighlightedKey.value = undefined
-    }
-    if (leftFocusVisibleKey.value !== undefined && !sourceItems.some(item => item.key === leftFocusVisibleKey.value)) {
-        leftFocusVisibleKey.value = undefined
-    }
-    if (rightFocusVisibleKey.value !== undefined && !targetItems.some(item => item.key === rightFocusVisibleKey.value)) {
-        rightFocusVisibleKey.value = undefined
-    }
-})
 
 // 按钮禁用状态
 const leftToRightDisabled = computed(() => leftMovableKeys.value.length === 0)
@@ -299,62 +284,43 @@ async function moveItems(direction: 'left' | 'right', event: MouseEvent) {
     }
 }
 
-function handleLeftMouseEnter(item: TransferDataItem) {
-    leftHighlightedKey.value = item.disabled ? undefined : item.key
-}
+function useTransferItemAttrs(items: ComputedRef<readonly TransferDataItem[]>) {
+    const hovered = ref<TransferDataItem['key']>()
+    const focused = ref<TransferDataItem['key']>()
 
-function handleRightMouseEnter(item: TransferDataItem) {
-    rightHighlightedKey.value = item.disabled ? undefined : item.key
-}
+    watchEffect(() => {
+        for (const state of [hovered, focused]) {
+            const key = state.value
+            if (key !== undefined && !items.value.some(item => item.key === key && !item.disabled)) {
+                state.value = undefined
+            }
+        }
+    })
 
-function handleLeftMouseLeave(item: TransferDataItem) {
-    if (leftHighlightedKey.value === item.key) leftHighlightedKey.value = undefined
-}
-
-function handleRightMouseLeave(item: TransferDataItem) {
-    if (rightHighlightedKey.value === item.key) rightHighlightedKey.value = undefined
-}
-
-function isLeftHighlighted(item: TransferDataItem): boolean {
-    return !item.disabled
-        && (leftHighlightedKey.value === item.key
-            || (leftHighlightedKey.value === undefined && leftFocusVisibleKey.value === item.key))
-}
-
-function isRightHighlighted(item: TransferDataItem): boolean {
-    return !item.disabled
-        && (rightHighlightedKey.value === item.key
-            || (rightHighlightedKey.value === undefined && rightFocusVisibleKey.value === item.key))
-}
-
-function handleLeftFocusIn(item: TransferDataItem, event: FocusEvent) {
-    const target = event.target
-    if (!item.disabled && target instanceof HTMLElement && target.matches(':focus-visible')) {
-        leftFocusVisibleKey.value = item.key
-    }
-}
-
-function handleRightFocusIn(item: TransferDataItem, event: FocusEvent) {
-    const target = event.target
-    if (!item.disabled && target instanceof HTMLElement && target.matches(':focus-visible')) {
-        rightFocusVisibleKey.value = item.key
-    }
-}
-
-function handleLeftFocusOut(item: TransferDataItem, event: FocusEvent) {
-    if (leftFocusVisibleKey.value !== item.key) return
-    const row = event.currentTarget as HTMLElement
-    const nextTarget = event.relatedTarget
-    if (nextTarget instanceof Node && row.contains(nextTarget)) return
-    leftFocusVisibleKey.value = undefined
-}
-
-function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
-    if (rightFocusVisibleKey.value !== item.key) return
-    const row = event.currentTarget as HTMLElement
-    const nextTarget = event.relatedTarget
-    if (nextTarget instanceof Node && row.contains(nextTarget)) return
-    rightFocusVisibleKey.value = undefined
+    return (item: TransferDataItem) => ({
+        'data-slot': 'transfer-item',
+        ...collectionItemAttrs({
+            highlighted: (hovered.value ?? focused.value) === item.key,
+            focusVisible: focused.value === item.key,
+            disabled: item.disabled,
+        }),
+        onMouseenter() {
+            hovered.value = item.disabled ? undefined : item.key
+        },
+        onMouseleave() {
+            if (hovered.value === item.key) hovered.value = undefined
+        },
+        onFocusin({ target }) {
+            if (!item.disabled && target instanceof HTMLElement && target.matches(':focus-visible')) {
+                focused.value = item.key
+            }
+        },
+        onFocusout({ currentTarget, relatedTarget }) {
+            if (focused.value !== item.key) return
+            if (relatedTarget instanceof Node && currentTarget instanceof HTMLElement && currentTarget.contains(relatedTarget)) return
+            focused.value = undefined
+        },
+    } satisfies NativeElementAttributes)
 }
 </script>
 
@@ -415,14 +381,7 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
                             v-for="(item, index) in filteredSourceData"
                             :key="item.key"
                             :class="itemClasses"
-                            data-slot="transfer-item"
-                            :data-highlighted="isLeftHighlighted(item) ? '' : undefined"
-                            :data-focus-visible="leftFocusVisibleKey === item.key ? '' : undefined"
-                            :data-disabled="item.disabled ? '' : undefined"
-                            @mouseenter="handleLeftMouseEnter(item)"
-                            @mouseleave="handleLeftMouseLeave(item)"
-                            @focusin="handleLeftFocusIn(item, $event)"
-                            @focusout="handleLeftFocusOut(item, $event)"
+                            v-bind="leftItemAttrs(item)"
                             @click="toggleLeftChecked(item)"
                         >
                             <Checkbox
@@ -521,14 +480,7 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
                             v-for="(item, index) in filteredTargetData"
                             :key="item.key"
                             :class="itemClasses"
-                            data-slot="transfer-item"
-                            :data-highlighted="isRightHighlighted(item) ? '' : undefined"
-                            :data-focus-visible="rightFocusVisibleKey === item.key ? '' : undefined"
-                            :data-disabled="item.disabled ? '' : undefined"
-                            @mouseenter="handleRightMouseEnter(item)"
-                            @mouseleave="handleRightMouseLeave(item)"
-                            @focusin="handleRightFocusIn(item, $event)"
-                            @focusout="handleRightFocusOut(item, $event)"
+                            v-bind="rightItemAttrs(item)"
                             @click="toggleRightChecked(item)"
                         >
                             <Checkbox

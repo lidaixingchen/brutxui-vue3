@@ -2,6 +2,7 @@
 import SelectionClearButton from './SelectionClearButton.vue'
 
 defineProps<{
+    open?: boolean
     showClear: boolean
     clearLabel: string
 }>()
@@ -11,7 +12,7 @@ const emit = defineEmits<{ clear: [event: MouseEvent] }>()
 
 <template>
     <div
-        v-bind="{ 'data-selection-control': '' }"
+        v-bind="{ 'data-selection-control': '', 'data-open': open ? '' : undefined }"
         class="relative flex w-full min-w-0 items-center gap-x-1"
     >
         <slot />

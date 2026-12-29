@@ -4,10 +4,11 @@ import { getDocument } from '@/lib/env'
 import { Check, ChevronRight, Folder, FolderOpen } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { canHandleSelectionKey } from '@/lib/selection-keyboard'
-import { getOwnedTreeItem, getTreeNavigationKey, getVisibleTreeItems, isEnabledTreeItem, useTreeNodeRtl } from '@/lib/tree-focus'
+import { collectionItemAttrs } from '@/lib/collection-item-attributes'
+import { getOwnedTreeItem, getTreeNavigationKey, getVisibleTreeItems, isEnabledTreeItem, treeItemAttrs, useTreeNodeRtl } from '@/lib/tree-focus'
 import { treeSelectNodeVariants } from './tree-select-variants'
 import { canNavigateTreeSelectNode, treeSelectVisibleChildrenKey } from './tree-select-search'
-import { BASE_INDENT_TREE_SELECT, treeChevronBaseClass, treeChevronRtlClass, treeChevronExpandedClass, treeIndentStyle, treeLabelBaseClass, treeDecorationClasses } from '@/lib/tree-variants'
+import { BASE_INDENT_TREE_SELECT, treeChevronBaseClass, treeChevronRtlClass, treeChevronExpandedClass, treeIndentStyle, treeLabelBaseClass, treeDecorationClasses, treeLabelAttrs } from '@/lib/tree-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import type { TreeNode } from './tree-select-types'
 
@@ -216,8 +217,7 @@ function handleBlur() {
 <template>
     <div
         ref="treeItemRef"
-        role="treeitem"
-        :data-tree-node-id="node.id"
+        v-bind="treeItemAttrs(node.id)"
         class="focus:outline-hidden"
         :tabindex="enabled && focusedId === node.id ? 0 : -1"
         :aria-expanded="!isLeaf ? isExpanded : undefined"
@@ -232,9 +232,7 @@ function handleBlur() {
         <div
             :class="itemClass"
             :style="indentStyle"
-            :data-highlighted="highlightedId === node.id && enabled ? '' : undefined"
-            :data-focus-visible="isFocusVisible ? '' : undefined"
-            :data-disabled="enabled ? undefined : ''"
+            v-bind="collectionItemAttrs({ highlighted: highlightedId === node.id, focusVisible: isFocusVisible, disabled: !enabled })"
             @click="handleClick"
             @pointerenter="emit('pointer-enter', node.id)"
             @pointerleave="emit('pointer-leave', node.id)"
@@ -251,7 +249,7 @@ function handleBlur() {
             <Folder v-else-if="hasVisibleChildren" :class="treeDecorationClasses" aria-hidden="true" />
             <span v-else :class="treeDecorationClasses" />
 
-            <span :class="labelClasses" data-tree-label>{{ node.label }}</span>
+            <span :class="labelClasses" v-bind="treeLabelAttrs">{{ node.label }}</span>
             <span :class="checkSlotClasses" aria-hidden="true">
                 <Check v-if="isSelected" :class="checkClasses" />
             </span>

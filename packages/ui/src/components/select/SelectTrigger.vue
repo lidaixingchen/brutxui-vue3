@@ -7,7 +7,7 @@ import { type VariantProps } from 'class-variance-authority'
 import { injectSelectRootContext, SelectTrigger as SelectTriggerPrimitive, SelectIcon as SelectIconPrimitive } from 'reka-ui'
 import { ChevronDown } from '@lucide/vue'
 import SelectionControl from '../button/SelectionControl.vue'
-import { selectionClearSlotClasses, selectionTriggerInsets } from '@/lib/clearable-trigger-variants'
+import { selectionClearSlotAttrs, selectionTriggerInsets } from '@/lib/clearable-trigger-variants'
 import { cn } from '@/lib/utils'
 import { canHandleSelectionKey } from '@/lib/selection-keyboard'
 import { createSelectionKeyTarget } from '@/lib/selection-key-target'
@@ -139,7 +139,7 @@ const triggerAttrs = computed(() => ({
                 :disabled="disabled"
             >
                 <slot />
-                <span v-if="showClear" v-bind="{ 'data-clear-slot': '' }" :class="selectionClearSlotClasses" aria-hidden="true" />
+                <span v-if="showClear" v-bind="selectionClearSlotAttrs" />
                 <SelectIconPrimitive as-child>
                     <ChevronDown :class="iconClasses" aria-hidden="true" />
                 </SelectIconPrimitive>

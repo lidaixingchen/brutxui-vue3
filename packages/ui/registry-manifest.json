@@ -316,11 +316,13 @@
     "lib": [
       "brutal-interaction-variants.ts",
       "clearable-trigger-variants.ts",
+      "collection-item-attributes.ts",
       "collection-item-variants.ts",
       "element-direction.ts",
       "env.ts",
       "floating-animation-classes.ts",
       "floating-content-variants.ts",
+      "native-element-attributes.ts",
       "option-viewport.ts",
       "pointer-position.ts",
       "selection-keyboard.ts",
@@ -1592,8 +1594,10 @@
     ],
     "directives": [],
     "lib": [
+      "collection-item-attributes.ts",
       "collection-item-variants.ts",
-      "element-direction.ts"
+      "element-direction.ts",
+      "native-element-attributes.ts"
     ]
   },
   "tree-select": {
@@ -1615,6 +1619,7 @@
     "lib": [
       "brutal-interaction-variants.ts",
       "clearable-trigger-variants.ts",
+      "collection-item-attributes.ts",
       "collection-item-variants.ts",
       "element-direction.ts",
       "env.ts",
@@ -1640,6 +1645,7 @@
     ],
     "directives": [],
     "lib": [
+      "collection-item-attributes.ts",
       "collection-item-variants.ts",
       "container-classes.ts",
       "element-direction.ts",

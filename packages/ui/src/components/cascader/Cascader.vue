@@ -6,8 +6,10 @@ import { PopoverRoot } from 'reka-ui'
 import PopoverTrigger from '../popover/PopoverTrigger.vue'
 import PopoverContent from '../popover/PopoverContent.vue'
 import Checkbox from '../checkbox/Checkbox.vue'
+import { collectionItemAttrs } from '@/lib/collection-item-attributes'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { cn } from '@/lib/utils'
-import { selectionClearSlotClasses, clearableTextClasses } from '@/lib/clearable-trigger-variants'
+import { selectionClearSlotAttrs, clearableTextClasses } from '@/lib/clearable-trigger-variants'
 import { floatingContentSideOffsets, selectionMessageClasses } from '@/lib/floating-content-variants'
 import { enabledOptionSelector, firstVisibleIndex, isOptionOutsideViewport, pageSelectionMessage, scrollOptionPage } from '@/lib/option-viewport'
 import { canHandleSelectionKey } from '@/lib/selection-keyboard'
@@ -447,6 +449,24 @@ function isOnSelectedTrail(option: CascaderOption, colIdx: number): boolean {
     return Boolean(findIndexedPath(selectedPaths.value, optionPath)?.children.size)
 }
 
+function pathAttrs(option: CascaderOption, colIdx: number) {
+    return {
+        'data-active-path': isActivePath(option, colIdx) ? '' : undefined,
+        'data-selected-trail': isOnSelectedTrail(option, colIdx) ? '' : undefined,
+    } satisfies NativeElementAttributes
+}
+
+function optionAttrs(option: CascaderOption, colIdx: number, itemIdx: number) {
+    return {
+        ...collectionItemAttrs({
+            highlighted: isCurrentOption(option, colIdx, itemIdx),
+            focusVisible: isOptionFocusVisible(option, colIdx, itemIdx),
+            disabled: option.disabled,
+        }),
+        ...pathAttrs(option, colIdx),
+    }
+}
+
 // Checkbox selection state for an option node
 function getOptionCheckState(option: CascaderOption, colIdx: number): 'checked' | 'unchecked' | 'indeterminate' {
     const optionPath = getOptionPath(option, colIdx)
@@ -818,7 +838,7 @@ function handleKeyDown(e: KeyboardEvent) {
     <PopoverRoot v-model:open="open">
         <SelectionControl
             :class="controlClasses"
-            :data-open="open ? '' : undefined"
+            :open="open"
             :show-clear="showClear"
             :clear-label="t('cascader.clear')"
             @clear="handleClear"
@@ -843,7 +863,7 @@ function handleKeyDown(e: KeyboardEvent) {
                     @keydown="handleTriggerKeyDown"
                 >
                     <span :class="clearableTextClasses">{{ displayText }}</span>
-                    <span v-if="showClear" data-clear-slot :class="selectionClearSlotClasses" aria-hidden="true" />
+                    <span v-if="showClear" v-bind="selectionClearSlotAttrs" />
                     <ChevronsUpDown class="size-4 shrink-0 opacity-50 stroke-3" aria-hidden="true" />
                 </button>
             </PopoverTrigger>
@@ -874,11 +894,7 @@ function handleKeyDown(e: KeyboardEvent) {
                             role="option"
                             :aria-selected="isPathSelected(getOptionPath(option, colIdx))"
                             :aria-disabled="option.disabled ? 'true' : undefined"
-                            :data-highlighted="isCurrentOption(option, colIdx, optIdx) ? '' : undefined"
-                            :data-focus-visible="isOptionFocusVisible(option, colIdx, optIdx) ? '' : undefined"
-                            :data-disabled="option.disabled ? '' : undefined"
-                            :data-active-path="isActivePath(option, colIdx) ? '' : undefined"
-                            :data-selected-trail="isOnSelectedTrail(option, colIdx) ? '' : undefined"
+                            v-bind="optionAttrs(option, colIdx, optIdx)"
                             :class="itemClasses"
                             @pointermove="handlePointerMove($event, option, colIdx, optIdx)"
                             @click="handlePointerItemClick(option, colIdx)"
@@ -896,7 +912,7 @@ function handleKeyDown(e: KeyboardEvent) {
                             />
                             <span
                                 :id="multiple ? getOptionLabelId(colIdx, optIdx) : undefined"
-                                data-slot="cascader-option-label"
+                                v-bind="{ 'data-slot': 'cascader-option-label' }"
                                 class="min-w-0 flex-1 text-start whitespace-normal wrap-anywhere"
                             >
                                 {{ option.label }}
@@ -910,15 +926,14 @@ function handleKeyDown(e: KeyboardEvent) {
                             </span>
                             <span
                                 v-if="option.children?.length"
-                                data-slot="cascader-expand"
+                                v-bind="{ 'data-slot': 'cascader-expand' }"
                                 class="-mx-1 -my-2 inline-flex min-h-6 w-6 shrink-0 items-center justify-center self-stretch rounded-brutal hover:outline-2 hover:-outline-offset-2 active:bg-brutal-fg active:text-brutal-bg"
                                 aria-hidden="true"
                                 @click.stop="handlePointerItemClick(option, colIdx, 'expand')"
                             >
                                 <ChevronRight
                                     :class="pathIndicatorClasses"
-                                    :data-active-path="isActivePath(option, colIdx) ? '' : undefined"
-                                    :data-selected-trail="isOnSelectedTrail(option, colIdx) ? '' : undefined"
+                                    v-bind="pathAttrs(option, colIdx)"
                                     aria-hidden="true"
                                 />
                             </span>

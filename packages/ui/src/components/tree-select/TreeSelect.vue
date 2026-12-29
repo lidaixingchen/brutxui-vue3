@@ -3,7 +3,7 @@ import { computed, nextTick, provide, ref, shallowRef, useId, watch } from 'vue'
 import { ChevronsUpDown } from '@lucide/vue'
 import SelectionControl from '../button/SelectionControl.vue'
 import { cn } from '@/lib/utils'
-import { selectionClearSlotClasses, clearableTextClasses } from '@/lib/clearable-trigger-variants'
+import { selectionClearSlotAttrs, clearableTextClasses } from '@/lib/clearable-trigger-variants'
 import { getVisibleTreeItems, isEnabledTreeItem, treeRtlKey, useTreeFocusContinuity, useTreePointerHighlight } from '@/lib/tree-focus'
 import { useElementRtl } from '@/lib/element-direction'
 import { PopoverRoot } from 'reka-ui'
@@ -452,7 +452,7 @@ const emptyClasses = computed(() => cn(
                     @keydown="handleTriggerKeydown"
                 >
                     <span :class="clearableTextClasses">{{ displayText }}</span>
-                    <span v-if="showClear" data-clear-slot :class="selectionClearSlotClasses" aria-hidden="true" />
+                    <span v-if="showClear" v-bind="selectionClearSlotAttrs" />
                     <ChevronsUpDown :class="triggerIconClasses" aria-hidden="true" />
                 </button>
             </PopoverTrigger>

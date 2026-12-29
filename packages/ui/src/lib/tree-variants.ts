@@ -1,3 +1,5 @@
+import type { NativeElementAttributes } from './native-element-attributes'
+
 const INDENT_PER_DEPTH = 20
 const INDENT_STEP_PERCENT = 4
 const MAX_INDENT_SHARE = '25%'
@@ -27,3 +29,5 @@ export const treeChevronRtlClass = 'rotate-180'
 export const treeDecorationClasses = 'size-4 shrink-0 @max-3xs/tree:hidden'
 
 export const treeLabelBaseClass = 'min-w-0 whitespace-normal wrap-anywhere'
+
+export const treeLabelAttrs = { 'data-tree-label': '' } satisfies NativeElementAttributes
