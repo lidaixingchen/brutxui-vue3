@@ -48,7 +48,7 @@ const classes = computed(() => cn(kanbanCardVariants({
 <template>
     <div class="relative min-w-0">
         <div
-            :data-card-id="card.id"
+            v-bind="{ 'data-card-id': card.id }"
             :class="classes"
             :tabindex="actionable || movable ? 0 : -1"
             :role="actionable || movable ? 'button' : 'group'"
@@ -67,7 +67,7 @@ const classes = computed(() => cn(kanbanCardVariants({
                 <p class="min-w-0 flex-1 wrap-anywhere font-bold text-sm">
                     <span
                         v-if="card.color"
-                        data-slot="kanban-card-color"
+                        v-bind="{ 'data-slot': 'kanban-card-color' }"
                         aria-hidden="true"
                         class="me-1 inline-block size-3 rounded-brutal border-3 border-brutal"
                         :style="{ background: card.color }"
@@ -92,7 +92,7 @@ const classes = computed(() => cn(kanbanCardVariants({
         </div>
         <Button
             v-if="actionable && movable"
-            data-slot="kanban-card-actions"
+            v-bind="{ 'data-slot': 'kanban-card-actions' }"
             size="icon"
             :variant="expanded ? 'accent' : 'ghost'"
             class="absolute end-1 top-1 size-8"

@@ -2,6 +2,9 @@ import { nextTick, shallowRef, useId, watch, type Ref } from 'vue'
 import { revealHorizontalItem } from '@/lib/horizontal-visibility'
 import type { KanbanColumn } from './types'
 
+export const KANBAN_COLUMN_SLOT = 'kanban-column'
+export const KANBAN_MOVES_SLOT = 'kanban-moves'
+
 interface MovePanel {
     columnId: string
     cardId?: string
@@ -34,14 +37,14 @@ export function useKanbanMovePanel(boardRef: Ref<HTMLElement | null>, columns: R
 
     function revealColumn(target: HTMLElement) {
         const board = boardRef.value
-        const column = target.closest<HTMLElement>('[data-slot="kanban-column"]')
+        const column = target.closest<HTMLElement>(`[data-slot="${KANBAN_COLUMN_SLOT}"]`)
         if (board && column?.parentElement === board) revealHorizontalItem(board, column)
     }
 
     function revealFocusedColumn(event: FocusEvent) {
         const target = event.target
         if (!(target instanceof HTMLElement)) return
-        if (target.matches(':focus-visible') || target.closest('[data-slot="kanban-moves"]')) revealColumn(target)
+        if (target.matches(':focus-visible') || target.closest(`[data-slot="${KANBAN_MOVES_SLOT}"]`)) revealColumn(target)
     }
 
     function restoreBoardFocus(columnId: string, cardId?: string, trigger?: HTMLElement) {

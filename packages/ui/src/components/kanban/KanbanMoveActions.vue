@@ -5,9 +5,12 @@ import { useLocale } from '@/composables/useLocale'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { cn } from '@/lib/utils'
 import Button from '../button/Button.vue'
+import { KANBAN_MOVES_SLOT } from './useKanbanMovePanel'
 import type { KanbanColumn } from './types'
 
 const props = defineProps<{
+    id: string
+    label: string
     columns: KanbanColumn[]
     columnIndex: number
     cardIndex?: number
@@ -68,7 +71,14 @@ onMounted(() => {
 </script>
 
 <template>
-    <div ref="panel" data-slot="kanban-moves" role="group" class="flex min-w-0 flex-col gap-2">
+    <div
+        :id="id"
+        ref="panel"
+        v-bind="{ 'data-slot': KANBAN_MOVES_SLOT }"
+        role="group"
+        :aria-label="label"
+        class="flex min-w-0 flex-col gap-2"
+    >
         <Button
             v-for="action in actions"
             :key="`${action.mode}-${action.step}`"

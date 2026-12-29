@@ -70,6 +70,7 @@ it('卡片回车显示可用方向，取消后回到卡片，确认后聚焦实�
     task.focus()
     await userEvent.keyboard('{Enter}')
     expect(task.getAttribute('aria-controls')).toBe(board.panel()?.id)
+    expect(board.panel()).toHaveAccessibleName('Move Task')
     expect(task).toHaveAttribute('aria-expanded', 'true')
     expect(document.activeElement).toHaveAccessibleName('Move down')
     await userEvent.keyboard('{Escape}')
@@ -95,6 +96,8 @@ it('列排序确认后回到列按钮，父级拒绝排序时保留原位与播�
     const trigger = board.heading('todo')!.querySelector('button')!
     trigger.focus()
     await userEvent.keyboard('{Enter}')
+    expect(trigger.getAttribute('aria-controls')).toBe(board.panel()?.id)
+    expect(board.panel()).toHaveAccessibleName('Move column To Do (2)')
     expect(document.activeElement).toHaveAccessibleName('Move after Doing')
     await userEvent.keyboard('[Space]')
     expect(board.columns.value.map(col => col.id)).toEqual(['doing', 'todo', 'done'])

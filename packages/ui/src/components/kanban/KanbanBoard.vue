@@ -2,7 +2,7 @@
 import { ref, computed, nextTick, useId, watch } from 'vue'
 import { ArrowLeftRight, Plus } from '@lucide/vue'
 import { getComputedStyle, getDocument } from '@/lib/env'
-import { useKanbanMovePanel } from './useKanbanMovePanel'
+import { KANBAN_COLUMN_SLOT, useKanbanMovePanel } from './useKanbanMovePanel'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import { useActionHandler } from '@/lib/action-handler'
@@ -468,7 +468,7 @@ defineExpose({
             v-for="(col, columnIndex) in displayedColumns"
             :key="col.id"
             :class="columnClassesMap.get(col.id)"
-            data-slot="kanban-column"
+            v-bind="{ 'data-slot': KANBAN_COLUMN_SLOT }"
             role="group"
             :aria-label="col.title"
             @dragover="onDragOver($event, col.id)"
@@ -476,8 +476,7 @@ defineExpose({
             @drop="onDrop($event, col.id)"
         >
             <div
-                data-slot="kanban-column-header"
-                :data-column-id="col.id"
+                v-bind="{ 'data-slot': 'kanban-column-header', 'data-column-id': col.id }"
                 tabindex="-1"
                 :class="columnHeaderClassesMap.get(col.id)"
                 :draggable="!keyboardDrag && columns.length > 1"
@@ -490,7 +489,7 @@ defineExpose({
                 <div class="flex min-w-0 items-center gap-2">
                     <span
                         v-if="col.color"
-                        data-slot="kanban-column-color"
+                        v-bind="{ 'data-slot': 'kanban-column-color' }"
                         aria-hidden="true"
                         class="inline-block size-3 shrink-0 rounded-brutal border-3 border-brutal"
                         :style="{ background: col.color }"
@@ -501,7 +500,7 @@ defineExpose({
                 </div>
                 <Button
                     v-if="columns.length > 1"
-                    data-slot="kanban-column-actions"
+                    v-bind="{ 'data-slot': 'kanban-column-actions' }"
                     size="sm"
                     :variant="panelIsOpen(col.id) ? 'accent' : 'outline'"
                     class="shrink-0 gap-1 px-1.5 py-0.5 text-xs font-bold shadow-brutal"
@@ -521,7 +520,7 @@ defineExpose({
             <KanbanMoveActions
                 v-if="panelIsOpen(col.id)"
                 :id="movePanelId"
-                :aria-label="t('kanban.moveColumn', { column: col.title, count: col.cards.length })"
+                :label="t('kanban.moveColumn', { column: col.title, count: col.cards.length })"
                 :columns="columns"
                 :column-index="columnIndex"
                 @move="moveFromPanel"
@@ -548,7 +547,7 @@ defineExpose({
                     <KanbanMoveActions
                         v-if="panelIsOpen(col.id, card.id)"
                         :id="movePanelId"
-                        :aria-label="t('kanban.moveCard', { card: card.title })"
+                        :label="t('kanban.moveCard', { card: card.title })"
                         :columns="columns"
                         :column-index="columnIndex"
                         :card-index="cardIndex"
