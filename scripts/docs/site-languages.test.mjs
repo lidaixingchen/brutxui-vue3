@@ -222,11 +222,19 @@ test('表格预览在窄栏合并状态，宽栏恢复独立列', async t => {
         await page.goto(url(component(locale, 'table')).href)
         const table = page.locator('[data-brutx-preview] table').first()
         await table.waitFor()
-        await page.evaluate(() => document.documentElement.style.setProperty('font-size', '150%', 'important'))
         const row = table.getByRole('row').filter({ hasText: 'INV002' })
-        assert.equal(await table.getByRole('columnheader').count(), 2)
-        assert.ok(await row.getByRole('rowheader').getByText(status).isVisible())
-        assert.equal(await table.evaluate(node => node.parentElement.scrollWidth - node.parentElement.clientWidth), 0)
+        for (const size of ['150%', '200%']) {
+            await page.evaluate(value => document.documentElement.style.setProperty('font-size', value, 'important'), size)
+            const overflow = await table.evaluate(async node => {
+                const preview = node.closest('[data-brutx-preview]')
+                await document.fonts.ready
+                await Promise.all(preview.getAnimations().map(animation => animation.finished))
+                return [...preview.querySelectorAll('table')].map(({ parentElement }) => parentElement.scrollWidth - parentElement.clientWidth)
+            })
+            assert.equal(await table.getByRole('columnheader').count(), 2)
+            assert.ok(await row.getByRole('rowheader').getByText(status).isVisible())
+            for (const excess of overflow) assert.equal(excess, 0, `${status} · ${size} · 表格横向溢出 ${excess}px`)
+        }
 
         await page.evaluate(() => document.documentElement.style.removeProperty('font-size'))
         await page.setViewportSize(desktop)

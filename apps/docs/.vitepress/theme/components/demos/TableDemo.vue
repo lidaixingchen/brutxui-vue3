@@ -17,41 +17,41 @@ const samples = computed(() => [
 </script>
 
 <template>
-    <div class="@container grid w-full min-w-0 grid-cols-1 gap-6">
-        <Table>
+    <div class="@container grid w-full min-w-0 grid-cols-1 gap-6 wrap-anywhere">
+        <Table class="@max-3xs:text-xs">
             <TableCaption>{{ text('近期发票', 'Recent invoices') }}</TableCaption>
             <TableHeader>
                 <TableRow>
-                    <TableHead class="px-1.5 @sm:px-4">{{ text('发票', 'Invoice') }}</TableHead>
+                    <TableHead class="px-1 @sm:px-4">{{ text('发票', 'Invoice') }}</TableHead>
                     <TableHead class="hidden @xs:table-cell">{{ text('状态', 'Status') }}</TableHead>
-                    <TableHead class="px-1.5 text-end @sm:px-4">{{ text('金额', 'Amount') }}</TableHead>
+                    <TableHead class="px-1 text-end @sm:px-4">{{ text('金额', 'Amount') }}</TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
                 <TableRow v-for="row in invoices" :key="row.id">
-                    <TableHead scope="row" class="px-1.5 py-2 @sm:px-4">
+                    <TableHead scope="row" class="px-1 py-2 @sm:px-4">
                         {{ row.id }}
                         <span class="block text-xs font-medium @xs:hidden">{{ row.status }}</span>
                     </TableHead>
                     <TableCell class="hidden @xs:table-cell">{{ row.status }}</TableCell>
-                    <TableCell class="px-1.5 text-end tabular-nums @sm:px-4">{{ row.amount }}</TableCell>
+                    <TableCell class="px-1 text-end whitespace-nowrap tabular-nums @sm:px-4">{{ row.amount }}</TableCell>
                 </TableRow>
             </TableBody>
         </Table>
 
         <div class="grid grid-cols-1 gap-3">
             <p class="text-sm font-black">{{ text('无障碍名称', 'Accessible name') }}</p>
-            <Table :aria-label="text('发票金额', 'Invoice amounts')">
+            <Table class="@max-3xs:text-xs" :aria-label="text('发票金额', 'Invoice amounts')">
                 <TableHeader variant="primary">
                     <TableRow>
-                        <TableHead class="px-1.5 @sm:px-4">{{ text('编号', 'ID') }}</TableHead>
-                        <TableHead class="px-1.5 text-end @sm:px-4">{{ text('金额', 'Amount') }}</TableHead>
+                        <TableHead class="px-1 @sm:px-4">{{ text('编号', 'ID') }}</TableHead>
+                        <TableHead class="px-1 text-end @sm:px-4">{{ text('金额', 'Amount') }}</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
                     <TableRow v-for="row in invoices" :key="row.id">
-                        <TableCell class="px-1.5 @sm:px-4">{{ row.id }}</TableCell>
-                        <TableCell class="px-1.5 text-end tabular-nums @sm:px-4">{{ row.amount }}</TableCell>
+                        <TableCell class="px-1 @sm:px-4">{{ row.id }}</TableCell>
+                        <TableCell class="px-1 text-end whitespace-nowrap tabular-nums @sm:px-4">{{ row.amount }}</TableCell>
                     </TableRow>
                 </TableBody>
             </Table>
@@ -71,7 +71,7 @@ const samples = computed(() => [
                     <TableBody>
                         <TableRow>
                             <TableCell class="px-2">{{ sample.code }}</TableCell>
-                            <TableCell class="px-2 text-end tabular-nums">{{ sample.price }}</TableCell>
+                            <TableCell class="px-2 text-end whitespace-nowrap tabular-nums">{{ sample.price }}</TableCell>
                         </TableRow>
                     </TableBody>
                 </Table>
