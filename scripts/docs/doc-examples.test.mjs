@@ -153,7 +153,10 @@ test('技能与文档的完整 BrutxUI 示例使用当前包声明进行严格�
   symlinkSync(path.join(ui, 'node_modules'), path.join(dir, 'node_modules'), 'junction')
   const paths = Object.fromEntries(catalog.api.entries.filter(entry => entry.output.types)
     .map(entry => [entry.subpath.replace(/^\./, 'brutx-ui-vue'), [path.resolve(ui, entry.output.types)]]))
-  paths['@/components/ui/*.vue'] = [path.join(ui, 'dist/components/*.vue.d.ts')]
+  const { aliases, sharedBase } = JSON.parse(read(configFile))
+  paths[`${aliases.components}/ui/*.vue`] = [path.join(ui, 'dist/components/*.vue.d.ts')]
+  paths[`${aliases.components}/ui/*`] = [path.join(ui, 'dist/components/*/index.d.ts')]
+  paths[`${sharedBase}/hooks/*`] = [path.join(ui, 'dist/composables/*.d.ts')]
   write('tsconfig.json', JSON.stringify({
     compilerOptions: {
       target: 'ES2022', module: 'ESNext', moduleResolution: 'bundler', strict: true, skipLibCheck: true,
@@ -165,7 +168,9 @@ test('技能与文档的完整 BrutxUI 示例使用当前包声明进行严格�
   const shared = new Set()
   let skillCount = 0
   let guideCount = 0
-  for (const file of listExampleDocuments(root)) {
+  let componentCount = 0
+  let blockCount = 0
+  for (const file of listExampleDocuments(root, { includeReferencePages: true })) {
     const { blocks, includes } = extractExamples(read(file))
     for (const include of includes) {
       if (/\.vue(?:\.txt)?$/.test(include.file)) shared.add(include.file)
@@ -175,6 +180,8 @@ test('技能与文档的完整 BrutxUI 示例使用当前包声明进行严格�
       if (!(skill ? isCompleteVueExample(block) : isBrutxComponentExample(block))) continue
       write(`${file.replaceAll('/', '-')}-L${block.line}.vue`, block.source)
       if (skill) skillCount++
+      else if (file.includes('/components/')) componentCount++
+      else if (file.includes('/blocks/')) blockCount++
       else guideCount++
     }
   }
@@ -184,8 +191,8 @@ test('技能与文档的完整 BrutxUI 示例使用当前包声明进行严格�
     write(file.replaceAll('/', '-') + '.vue', source)
     guideCount++
   }
-  assert.ok(skillCount > 0 && guideCount > 0)
-  t.diagnostic(`提取技能示例 ${skillCount} 个，指南与 README 示例 ${guideCount} 个`)
+  assert.ok(skillCount > 0 && guideCount > 0 && componentCount > 0 && blockCount > 0)
+  t.diagnostic(`提取技能示例 ${skillCount} 个，组件页 ${componentCount} 个，区块页 ${blockCount} 个，指南、README 与共享示例 ${guideCount} 个`)
   execFileSync(process.execPath, [path.join(ui, 'node_modules/vue-tsc/bin/vue-tsc.js'), '-p', dir], {
     cwd: dir, encoding: 'utf8', stdio: 'inherit',
   })

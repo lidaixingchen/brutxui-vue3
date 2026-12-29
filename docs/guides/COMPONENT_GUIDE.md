@@ -7,6 +7,8 @@
 ### 1. 语法与原语规范 (Syntax & Primitives)
 
 - **Props 声明**：统一采用 `<script setup lang="ts">` 配合 `defineProps<T>()` + `withDefaults()`。
+- **严格模板检查**采用 `vueCompilerOptions.strictTemplates`。透传给原生元素的属性应按目标元素声明。组件通过 `$attrs` 转交的属性可在 Props 接口中用 `extends /* @vue-ignore */` 继承对应类型，保留调用方类型检查和运行时透传。原语上的 `data-*` 属性与带修饰符的原生监听器可用 [NativeElementAttributes](../../packages/ui/src/lib/native-element-attributes.ts) 校验后通过 `v-bind` 传入。
+- **示例绑定**按组件公开的模型类型声明。单选、多选和范围共用同一模型时，可通过 `ComponentProps<typeof 组件>['modelValue']` 取得值类型，再按实际值区分展示逻辑。源码与文档站分别运行 `pnpm --filter brutx-ui-vue typecheck:source` 和 `pnpm --filter docs typecheck:source`。构建产物后运行 `pnpm --filter brutx-ui-vue test:types` 和 `pnpm test:docs:site`，覆盖包声明、双语示例和站点交互。
 - **无障碍原语**：始终使用 `reka-ui` 实现无障碍无头原语。
 - **原生字段属性**：包含输入控件的包装组件将 `id`、`name`、`required` 及原生和 ARIA 属性绑定到实际交互控件；外壳样式由组件的 `class` 管理。通过 `FormData`、原生必填校验及实际计算名称验证属性传递。
 - **原生表单重置**由 Switch、Toggle、ToggleGroup、Checkbox 和 NumberInput 共用的 [表单重置模块](../../packages/ui/src/lib/native-form-reset.ts) 处理。非受控字段恢复挂载时的默认值，受控字段使用父组件给定的值。重置被取消时保留当前编辑值。可在 `form.reset()` 返回时读取 `FormData` 和 `checkValidity()`，再等待 Vue 更新，核对可见状态。

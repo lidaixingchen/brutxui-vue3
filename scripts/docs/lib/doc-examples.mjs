@@ -14,9 +14,15 @@ const componentDirectory = DEFAULT_ALIASES.components + '/ui/'
 export const guides = 'apps/docs/guide'
 export const englishGuides = 'apps/docs/en/guide'
 
-export function listExampleDocuments(root) {
+export function listExampleDocuments(root, { includeReferencePages = false } = {}) {
   const docs = ['README.md', 'docs/README-en.md', 'CONTRIBUTING.md', 'docs/guides/API_MIGRATION.md']
-  for (const dir of [SKILL_ROOT, guides, englishGuides]) {
+  const directories = [SKILL_ROOT, guides, englishGuides]
+  if (includeReferencePages) {
+    for (const site of ['apps/docs', 'apps/docs/en']) {
+      directories.push(`${site}/components`, `${site}/blocks`)
+    }
+  }
+  for (const dir of directories) {
     for (const file of readdirSync(path.join(root, dir), { recursive: true, encoding: 'utf8' })) {
       if (file.endsWith('.md') && file !== 'changelog.md') docs.push(toPosixPath(path.join(dir, file)))
     }
