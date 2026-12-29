@@ -590,17 +590,22 @@ describe('DialogEnhanced Browser Integration (Chromium)', () => {
         await nextTick()
         const buttonBox = save.getBoundingClientRect()
         const bounds = area.getBoundingClientRect()
+        // 原生滚动条可能占据一侧空间，焦点环只能使用滚动视口内的留白。
+        const viewportLeft = bounds.left + area.clientLeft
+        const viewportRight = viewportLeft + area.clientWidth
+        const viewportBottom = bounds.top + area.clientTop + area.clientHeight
         const focusSpace = Number.parseFloat(getComputedStyle(area).scrollPaddingBottom)
         expect(focusSpace).toBeGreaterThan(0)
-        expect(buttonBox.left - bounds.left).toBeGreaterThanOrEqual(focusSpace)
-        expect(bounds.right - buttonBox.right).toBeGreaterThanOrEqual(focusSpace)
-        expect(bounds.bottom - buttonBox.bottom).toBeGreaterThanOrEqual(focusSpace)
+        expect(buttonBox.left - viewportLeft).toBeGreaterThanOrEqual(focusSpace)
+        expect(viewportRight - buttonBox.right).toBeGreaterThanOrEqual(focusSpace)
+        expect(viewportBottom - buttonBox.bottom).toBeGreaterThanOrEqual(focusSpace)
         if (showCloseButton) {
             expect(body.getBoundingClientRect().right).toBeLessThan(close!.getBoundingClientRect().left)
         } else {
             expect(close).toBeNull()
             const box = panel.getBoundingClientRect()
-            expect(buttonBox.left - box.left).toBeCloseTo(box.right - buttonBox.right)
+            expect(bounds.left - box.left).toBeCloseTo(box.right - bounds.right)
+            expect(buttonBox.left - viewportLeft).toBeCloseTo(viewportRight - buttonBox.right)
         }
     })
 
