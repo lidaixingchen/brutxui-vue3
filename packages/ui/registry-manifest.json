@@ -12,7 +12,8 @@
     "directives": [],
     "lib": [
       "focus-visibility.ts",
-      "icon-size-variants.ts"
+      "icon-size-variants.ts",
+      "native-element-attributes.ts"
     ]
   },
   "alert": {
@@ -758,6 +759,7 @@
     "directives": [],
     "lib": [
       "env.ts",
+      "native-element-attributes.ts",
       "native-form-reset.ts",
       "semantic-text-variants.ts",
       "step-index.ts"
@@ -921,6 +923,7 @@
     "composables": [],
     "directives": [],
     "lib": [
+      "native-element-attributes.ts",
       "semantic-text-variants.ts"
     ]
   },
@@ -1177,7 +1180,8 @@
     "composables": [],
     "directives": [],
     "lib": [
-      "focus-visibility.ts"
+      "focus-visibility.ts",
+      "native-element-attributes.ts"
     ]
   },
   "select": {

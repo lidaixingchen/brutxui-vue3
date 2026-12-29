@@ -6,6 +6,7 @@ import {
     ScrollAreaCorner as ScrollAreaCornerPrimitive,
 } from 'reka-ui'
 import { type VariantProps } from 'class-variance-authority'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { cn } from '@/lib/utils'
 import { revealKeyboardFocus } from '@/lib/focus-visibility'
 import { scrollAreaRootVariants, scrollAreaScrollbarVariants } from './scroll-area-variants'
@@ -41,16 +42,17 @@ const viewportClasses = computed(() =>
         props.viewportClass,
     )
 )
+
+const viewportAttrs = computed(() => ({
+    role: props.viewportLabel ? 'region' : undefined,
+    'aria-label': props.viewportLabel,
+    onFocus: revealKeyboardFocus,
+} satisfies NativeElementAttributes))
 </script>
 
 <template>
     <ScrollAreaRootPrimitive :class="classes">
-        <ScrollAreaViewportPrimitive
-            :class="viewportClasses"
-            :role="viewportLabel ? 'region' : undefined"
-            :aria-label="viewportLabel"
-            @focus="revealKeyboardFocus"
-        >
+        <ScrollAreaViewportPrimitive v-bind="viewportAttrs" :class="viewportClasses">
             <slot />
         </ScrollAreaViewportPrimitive>
         <ScrollBar :variant="variant" :size="size" />

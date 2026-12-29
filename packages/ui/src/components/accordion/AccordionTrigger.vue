@@ -2,6 +2,7 @@
 import { AccordionHeader, AccordionTrigger, type AccordionTriggerProps, useForwardProps } from 'reka-ui'
 import { Comment, computed, inject, useSlots } from 'vue'
 import { ChevronDown } from '@lucide/vue'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { cn } from '@/lib/utils'
 import { revealKeyboardFocus } from '@/lib/focus-visibility'
 import { accordionTriggerVariants, accordionTriggerIconClasses } from './accordion-variants'
@@ -22,6 +23,10 @@ const delegatedProps = computed(() => {
 })
 
 const forwarded = useForwardProps(delegatedProps)
+const triggerAttrs = computed(() => ({
+    ...forwarded.value,
+    onFocus: revealKeyboardFocus,
+} satisfies NativeElementAttributes))
 
 const classes = computed(() =>
     cn(
@@ -49,9 +54,9 @@ const defaultIconClasses = computed(() => iconSizeVariants({ size: props.iconSiz
 
 <template>
     <AccordionHeader class="flex !m-0">
-        <AccordionTrigger v-bind="forwarded" :class="classes" @focus="revealKeyboardFocus">
+        <AccordionTrigger v-bind="triggerAttrs" :class="classes">
             <slot />
-            <span v-if="hasIconContent" data-accordion-icon :class="iconClasses">
+            <span v-if="hasIconContent" v-bind="{ 'data-accordion-icon': '' }" :class="iconClasses">
                 <slot name="icon">
                     <ChevronDown :class="defaultIconClasses" aria-hidden="true" />
                 </slot>

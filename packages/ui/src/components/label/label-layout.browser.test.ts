@@ -15,17 +15,19 @@ afterEach(() => wrapper?.unmount())
 describe('标签换行', () => {
     it.each(['ltr', 'rtl'])('在 %s 的窄行内换行并保留复选框点击关联', async (dir) => {
         const id = 'billing-contact'
+        const labelId = `${id}-label`
         wrapper = mount({
             render: () => h('div', {
                 dir,
                 style: { display: 'flex', gap: '1rem', width: ROW_WIDTH },
             }, [
                 h(Checkbox, { id }),
-                h(Label, { for: id, required: true }, () => FIELD_TITLE),
+                h(Label, { id: labelId, for: id, required: true }, () => FIELD_TITLE),
             ]),
         })
 
         const label = page.getByText(FIELD_TITLE)
+        await expect.element(label).toHaveAttribute('id', labelId)
         const row = label.element().parentElement!
         expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth)
         const style = getComputedStyle(label.element())

@@ -2,6 +2,7 @@
 import { computed, useId } from 'vue'
 import { Asterisk } from '@lucide/vue'
 import { type VariantProps } from 'class-variance-authority'
+import type { NativeElementAttributes, TextElementAttributes } from '@/lib/native-element-attributes'
 import { cn } from '@/lib/utils'
 import { brutalDestructiveTextClasses } from '@/lib/semantic-text-variants'
 import { Label as LabelRoot } from 'reka-ui'
@@ -9,7 +10,7 @@ import { labelVariants } from './label-variants'
 
 type LabelVariantProps = VariantProps<typeof labelVariants>
 
-interface LabelProps {
+interface LabelProps extends /* @vue-ignore */ TextElementAttributes {
     variant?: NonNullable<LabelVariantProps['variant']>
     size?: NonNullable<LabelVariantProps['size']>
     required?: boolean
@@ -40,19 +41,19 @@ const classes = computed(() =>
 const requiredIndicatorClasses = computed(() =>
     cn(brutalDestructiveTextClasses, 'ms-0.5 inline-block size-[1em] shrink-0 align-text-top stroke-3')
 )
+
+const labelAttrs = computed(() => ({
+    id: props.for ? labelId : undefined,
+    'aria-disabled': props.disabled ? 'true' : undefined,
+} satisfies NativeElementAttributes))
 </script>
 
 <template>
-    <LabelRoot
-        :id="props.for ? labelId : undefined"
-        :class="classes"
-        :for="props.for"
-        :aria-disabled="props.disabled ? 'true' : undefined"
-    >
+    <LabelRoot v-bind="labelAttrs" :class="classes" :for="props.for">
         <slot />
         <Asterisk
             v-if="required"
-            data-slot="label-required"
+            v-bind="{ 'data-slot': 'label-required' }"
             :class="requiredIndicatorClasses"
             aria-hidden="true"
         />

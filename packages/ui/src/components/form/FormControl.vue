@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { inject, ref, computed, onBeforeUnmount } from 'vue'
 import { Primitive } from 'reka-ui'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { cn } from '@/lib/utils'
 import { formContextKey, formControlTargetKey, formFeedbackKey, formFieldKey, formItemKey } from './form-context'
 import { formControlVariants, type FormLayoutPosition, type FormLayoutSize } from './form-variants'
@@ -45,25 +46,25 @@ const describedBy = computed(() => {
     const message = feedback ? feedback.message.value?.id : itemContext.formMessageId
     return [description, fieldContext.error.value?.trim() && message].filter(Boolean).join(' ') || undefined
 })
+
+const controlAttrs = computed(() => ({
+    id: itemContext.formItemId || undefined,
+    'aria-describedby': describedBy.value,
+    'aria-invalid': !!fieldContext.error.value || undefined,
+    'data-form-size': formSize.value,
+    'data-form-field': fieldContext.name.value || undefined,
+} satisfies NativeElementAttributes))
 </script>
 
 <template>
     <!-- 注意：as-child 模式下默认插槽必须有且仅有一个根节点，否则属性合并失效 -->
-    <Primitive
-        :id="itemContext.formItemId || undefined"
-        as-child
-        :class="rootClasses"
-        :aria-describedby="describedBy"
-        :aria-invalid="!!fieldContext.error.value || undefined"
-        :data-form-size="formSize"
-        :data-form-field="fieldContext.name.value || undefined"
-    >
+    <Primitive as-child v-bind="controlAttrs" :class="rootClasses">
         <slot
-            :id="itemContext.formItemId || undefined"
+            :id="controlAttrs.id"
             :class="rootClasses"
             v-bind="{
-                ariaDescribedby: describedBy,
-                ariaInvalid: !!fieldContext.error.value || undefined,
+                ariaDescribedby: controlAttrs['aria-describedby'],
+                ariaInvalid: controlAttrs['aria-invalid'],
                 size: formSize,
             }"
         />
