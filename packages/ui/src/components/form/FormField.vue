@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, provide, toRef, unref } from 'vue'
+import { computed, inject, onBeforeUnmount, provide, toRef, unref } from 'vue'
 import { useField } from 'vee-validate'
 import { formFieldKey, formSchemaValidationKey } from './form-context'
 
@@ -23,7 +23,12 @@ function setValue(value: unknown, shouldValidate = true) {
     }
 }
 
+// 浏览器在移除聚焦控件时也会派发 focusout，此时字段已从表单注销。
+let fieldActive = true
+onBeforeUnmount(() => { fieldActive = false })
+
 const handleFocusout: (event: FocusEvent) => void = (event) => {
+    if (!fieldActive) return
     if (schemaForm) {
         const name = unref(field.name)
         schemaForm.setFieldTouched(name, true)

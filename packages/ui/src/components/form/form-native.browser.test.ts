@@ -62,6 +62,34 @@ describe('Form 的原生表单交互', () => {
         }
     })
 
+    it('正常失焦时校验，移除聚焦字段时结束校验监听', async () => {
+        const visible = ref(true)
+        const validateQuantity = vi.fn(() => true)
+        const validationSchema = { quantity: validateQuantity }
+        const initialValues = { quantity: 1 }
+        const fixture = mount({
+            render: () => h(Form, { initialValues, validationSchema }, () => [
+                visible.value && field('quantity', NumberInput),
+            ]),
+        })
+        try {
+            const input = page.getByRole('spinbutton').element() as HTMLInputElement
+            input.focus()
+            validateQuantity.mockClear()
+            input.blur()
+            await expect.poll(() => validateQuantity.mock.calls.length).toBeGreaterThan(0)
+            input.focus()
+            expect(document.activeElement).toBe(input)
+            validateQuantity.mockClear()
+            visible.value = false
+            await nextTick()
+            expect(input.isConnected).toBe(false)
+            expect(validateQuantity).not.toHaveBeenCalled()
+        } finally {
+            fixture.unmount()
+        }
+    })
+
     it('已编辑表单的原生重置立即使用父组件提供的新初值', async () => {
         const initialValues = ref<Record<string, unknown>>({ quantity: 1, removed: '旧字段' })
         const submitted = vi.fn()
