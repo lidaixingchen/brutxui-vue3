@@ -414,10 +414,10 @@ function runU1NegativeImports(tempConsumerDir) {
     );
 }
 
-export function writeU1Consumer(tempConsumerDir) {
-    const srcDir = path.join(tempConsumerDir, 'src');
-    fs.mkdirSync(srcDir, { recursive: true });
+const SELECTION_MODELS = `const selectedOption = ref<string | undefined>('one');
+const selectedRadio = ref<DropdownMenuRadioGroupProps['modelValue']>('one');`;
 
+function writeVueConsumerConfig(tempConsumerDir, paths) {
     writeJson(path.join(tempConsumerDir, 'tsconfig.json'), {
         compilerOptions: {
             target: 'ES2022',
@@ -427,9 +427,18 @@ export function writeU1Consumer(tempConsumerDir) {
             skipLibCheck: false,
             noEmit: true,
             types: ['vite/client', 'web-bluetooth'],
+            paths,
         },
+        vueCompilerOptions: { strictTemplates: true },
         include: ['src/**/*.ts', 'src/**/*.mts', 'src/**/*.vue'],
     });
+}
+
+export function writeU1Consumer(tempConsumerDir) {
+    const srcDir = path.join(tempConsumerDir, 'src');
+    fs.mkdirSync(srcDir, { recursive: true });
+
+    writeVueConsumerConfig(tempConsumerDir);
 
     writeText(
         path.join(tempConsumerDir, 'vite.config.ts'),
@@ -615,12 +624,12 @@ import {
     DropdownMenuRoot,
     DropdownMenuTrigger,
     DropdownMenuRadioGroup,
+    type DropdownMenuRadioGroupProps,
     DropdownMenuSub,
 } from 'reka-ui';
 
 const isLoading = false;
-const selectedOption = ref('one');
-const selectedRadio = ref('one');
+${SELECTION_MODELS}
 const options = [{ value: 'one', label: 'One' }];
 const treeNodes = [{ id: 'root', label: 'Root' }];
 const transferData = [{ key: 'one', label: 'One' }];
@@ -911,23 +920,7 @@ export default defineConfig({
 export function writeC1Source(tempConsumerDir) {
     const srcDir = path.join(tempConsumerDir, 'src');
     fs.mkdirSync(srcDir, { recursive: true });
-    writeJson(path.join(tempConsumerDir, 'tsconfig.json'), {
-        compilerOptions: {
-            target: 'ES2022',
-            module: 'ESNext',
-            moduleResolution: 'bundler',
-            strict: true,
-            skipLibCheck: false,
-            noEmit: true,
-            types: ['vite/client', 'web-bluetooth'],
-            baseUrl: '.',
-            ignoreDeprecations: '6.0',
-            paths: {
-                '@/*': ['src/*'],
-            },
-        },
-        include: ['src/**/*.ts', 'src/**/*.vue'],
-    });
+    writeVueConsumerConfig(tempConsumerDir, { '@/*': ['./src/*'] });
     writeText(path.join(srcDir, 'style.css'), '@import "tailwindcss";\n');
     writeText(path.join(srcDir, 'env.d.ts'), '/// <reference types="vite/client" />\n');
     writeText(
@@ -965,11 +958,11 @@ import {
     DropdownMenuRoot,
     DropdownMenuTrigger,
     DropdownMenuRadioGroup,
+    type DropdownMenuRadioGroupProps,
     DropdownMenuSub,
 } from 'reka-ui';
 
-const selectedOption = ref('one');
-const selectedRadio = ref('one');
+${SELECTION_MODELS}
 const comboboxOptions = [{ value: 'one', label: 'One' }];
 const cascaderOptions = [{ value: 'root', label: 'Root', children: [{ value: 'child', label: 'Child' }] }];
 const treeNodes = [{ id: 'root', label: 'Root' }];

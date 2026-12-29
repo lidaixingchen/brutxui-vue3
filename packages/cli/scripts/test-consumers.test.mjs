@@ -90,6 +90,13 @@ test('U1 and C1 fixtures render collection components and CodeBlock', () => {
         writeU1Consumer(u1Dir);
         writeC1Source(c1Dir);
 
+        for (const dir of [u1Dir, c1Dir]) {
+            const config = JSON.parse(fs.readFileSync(path.join(dir, 'tsconfig.json'), 'utf-8'));
+            assert.equal(config.vueCompilerOptions?.strictTemplates, true);
+            assert.equal(config.compilerOptions.strict, true);
+            assert.equal(config.compilerOptions.skipLibCheck, false);
+            assert.ok(config.include.includes('src/**/*.vue'));
+        }
         const u1Source = fs.readFileSync(path.join(u1Dir, 'src/App.vue'), 'utf-8');
         const c1Source = fs.readFileSync(path.join(c1Dir, 'src/App.vue'), 'utf-8');
         for (const [name, tag] of collectionFixtureTags) {
