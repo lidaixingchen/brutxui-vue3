@@ -3,13 +3,14 @@ import { computed, ref } from 'vue'
 import { AlertCircle, Check, Copy } from '@lucide/vue'
 import { Button } from 'brutx-ui-vue'
 import { getApiMemberDisplayName } from '../../api-member-search'
-import type { ApiDefault, ApiLocale, ApiMember, ApiSource } from '../../api-types'
+import type { ApiDefault, ApiMember, ApiSource } from '../../api-types'
 import ComponentApiDescription from './ComponentApiDescription.vue'
 import {
     getApiDefaultMainValue,
     getApiSourceFileName,
     getApiSourceUrl,
     getApiTypeReferenceAnchorId,
+    type ComponentApiColumns,
     type ComponentApiMemberLabels,
 } from './component-api-view'
 
@@ -17,7 +18,7 @@ type CopyState = 'idle' | 'copied' | 'failed'
 
 interface Props {
     member: ApiMember
-    locale: ApiLocale
+    columns: ComponentApiColumns
     anchorId: string
     typeId: string
     nameCopyState: CopyState
@@ -93,7 +94,7 @@ function getDefaultRows(defaultValue: ApiDefault | undefined, labels: ComponentA
 
 <template>
     <tr :id="anchorId" tabindex="-1" class="component-api-member-summary align-top">
-        <td class="component-api-cell component-api-name-cell p-3 align-top" :data-label="locale === 'en' ? 'Name' : '名称'">
+        <td class="component-api-cell component-api-name-cell p-3 align-top" v-bind="{ 'data-label': columns.name }">
             <div class="component-api-name-line flex min-w-0 flex-wrap items-center gap-2">
                 <code class="component-api-member-name min-w-0 font-mono font-bold text-brutal-fg" :title="displayName">{{ displayName }}</code>
                 <Button
@@ -123,10 +124,10 @@ function getDefaultRows(defaultValue: ApiDefault | undefined, labels: ComponentA
                 </span>
             </div>
         </td>
-        <td class="component-api-cell component-api-type-cell p-3 align-top" :data-label="locale === 'en' ? 'Type' : '类型'">
+        <td class="component-api-cell component-api-type-cell p-3 align-top" v-bind="{ 'data-label': columns.type }">
             <code tabindex="0" class="component-api-display-type min-w-0 font-mono text-sm text-brutal-fg">{{ displayType }}</code>
         </td>
-        <td v-if="member.kind === 'props'" class="component-api-cell component-api-default-cell p-3 align-top" :data-label="locale === 'en' ? 'Default' : '默认值'">
+        <td v-if="member.kind === 'props'" class="component-api-cell component-api-default-cell p-3 align-top" v-bind="{ 'data-label': columns.defaultValue }">
             <div class="min-w-0">
                 <code class="component-api-default-value font-mono text-sm text-brutal-fg" :title="!member.default || member.default.declaration.kind === 'absent' ? labels.notDeclared : undefined">{{ defaultMainValue }}</code>
                 <p v-if="member.default?.declaration.kind === 'factory' && member.default.resolution?.kind === 'resolved'" class="component-api-factory-note text-xs text-brutal-muted-foreground">{{ labels.factoryInstance }}</p>
@@ -136,7 +137,7 @@ function getDefaultRows(defaultValue: ApiDefault | undefined, labels: ComponentA
                 </p>
             </div>
         </td>
-        <td class="component-api-cell component-api-description-cell p-3 align-top text-brutal-muted-foreground" :data-label="locale === 'en' ? 'Description' : '说明'">
+        <td class="component-api-cell component-api-description-cell p-3 align-top text-brutal-muted-foreground" v-bind="{ 'data-label': columns.description }">
             <div class="component-api-description-content min-w-0">
                 <ComponentApiDescription :text="member.description" />
                 <ul v-if="member.notes.length" class="mt-1 list-inside list-disc space-y-1 text-sm">

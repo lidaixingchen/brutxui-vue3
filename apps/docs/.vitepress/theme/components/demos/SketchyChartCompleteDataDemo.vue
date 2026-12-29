@@ -17,7 +17,7 @@ const data: ComputedRef<ChartDemoItem[]> = computed((): ChartDemoItem[] =>
 </script>
 
 <template>
-    <div class="w-full space-y-4" data-chart-demo="complete">
+    <div class="w-full space-y-4" v-bind="{ 'data-chart-demo': 'complete' }">
         <DemoField v-slot="{ id }" inline :label="text('静态图形', 'Static chart')">
             <Switch :id="id" v-model="isStatic" />
         </DemoField>

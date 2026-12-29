@@ -1,3 +1,4 @@
+import { elementLabelAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -37,6 +38,7 @@ const content = {
         },
         TabsList: {
             props: {
+                ...elementLabelAttributes,
                 size: { zh: '标签列表容器的尺寸变体。', en: 'The size variant of the tab list container.' },
                 orientation: {
                     zh: '覆盖标签列表的排列样式。方向键行为、aria-orientation 和 data-orientation 由根 Tabs 决定。', en: 'Overrides the visual arrangement of the list. The root Tabs sets arrow-key behavior, aria-orientation, and data-orientation.',

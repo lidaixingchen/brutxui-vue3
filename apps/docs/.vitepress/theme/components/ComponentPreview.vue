@@ -37,7 +37,7 @@ const innerClass = computed(() =>
 <template>
     <div
         :class="containerClass"
-        data-brutx-preview
+        v-bind="{ 'data-brutx-preview': '' }"
     >
         <!-- PREVIEW badge -->
         <span

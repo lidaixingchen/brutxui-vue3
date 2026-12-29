@@ -26,7 +26,7 @@ const options = computed(() => [
 </script>
 
 <template>
-    <div class="w-full min-w-0 space-y-4" data-chart-demo="formatting">
+    <div class="w-full min-w-0 space-y-4" v-bind="{ 'data-chart-demo': 'formatting' }">
         <DemoChoices v-model="type" :label="text('报表', 'Report')" :options="options" />
         <SketchyChart
             :title="type === 'bar' ? text('月度净收入', 'Monthly net income') : text('捐款用途', 'Donation allocation')"

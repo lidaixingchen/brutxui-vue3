@@ -2,6 +2,7 @@
 import { computed, inject, ref } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { injectTabsRootContext, TabsList as TabsListPrimitive } from 'reka-ui'
+import type { ElementLabelAttributes } from '@/lib/field-attributes'
 import { cn } from '@/lib/utils'
 import { useActiveItemVisibility } from '@/lib/active-item-visibility'
 import { tabsListVariants } from './tabs-variants'
@@ -9,7 +10,7 @@ import { TABS_ORIENTATION_KEY } from './types'
 
 type TabsListVariantProps = VariantProps<typeof tabsListVariants>
 
-interface TabsListProps {
+interface TabsListProps extends /* @vue-ignore */ ElementLabelAttributes {
     size?: NonNullable<TabsListVariantProps['size']>
     orientation?: NonNullable<TabsListVariantProps['orientation']>
     class?: string

@@ -55,6 +55,7 @@ describe.each(viewports)('安装方式页签：$name', viewport => {
             .flatMap(element => [...element.classList])
         stylesheet.textContent = compiler.build(candidates)
         const tablist = host.querySelector<HTMLElement>('[role="tablist"]')!
+        expect(tablist.getAttribute('aria-label')).toBe('安装方式')
         const [cli, manual] = [...tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
 
         await expect.poll(() => getPaintBounds(cli).right).toBeLessThanOrEqual(manual.getBoundingClientRect().left)

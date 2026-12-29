@@ -1416,7 +1416,8 @@
     "lib": [
       "active-item-visibility.ts",
       "brutal-interaction-variants.ts",
-      "element-direction.ts"
+      "element-direction.ts",
+      "field-attributes.ts"
     ]
   },
   "tags-input": {

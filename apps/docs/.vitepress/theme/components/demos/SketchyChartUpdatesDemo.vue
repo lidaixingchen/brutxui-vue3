@@ -62,7 +62,7 @@ onBeforeUnmount(cancelUpdate)
 </script>
 
 <template>
-    <div class="w-full space-y-4" data-chart-demo="updates">
+    <div class="w-full space-y-4" v-bind="{ 'data-chart-demo': 'updates' }">
         <div class="flex flex-wrap gap-2">
             <Button
                 v-for="(label, action) in actions" :key="action" type="button"

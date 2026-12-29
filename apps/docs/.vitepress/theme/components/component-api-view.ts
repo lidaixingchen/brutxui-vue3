@@ -6,6 +6,13 @@ export { getApiComponentAnchorId, getApiKindAnchorId, getApiTypeReferenceAnchorI
 
 const SOURCE_BRANCH_REFERENCE = 'HEAD'
 
+export interface ComponentApiColumns {
+    name: string
+    type: string
+    defaultValue: string
+    description: string
+}
+
 export interface ComponentApiMemberLabels {
     required: string
     nullable: string

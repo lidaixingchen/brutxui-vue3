@@ -38,7 +38,7 @@ function formatScientific(value: number): string { return scientific.value.forma
 </script>
 
 <template>
-    <div class="w-full space-y-4" data-chart-demo="states">
+    <div class="w-full space-y-4" v-bind="{ 'data-chart-demo': 'states' }">
         <DemoChoices v-model="state" :label="text('输入数据', 'Data')" :options="options" />
         <SketchyChart
             :title="text('类别占比', 'Category share')"

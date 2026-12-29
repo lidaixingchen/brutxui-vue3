@@ -3,6 +3,7 @@ import { page, userEvent } from 'vitest/browser'
 import { nextTick } from 'vue'
 import ComponentApi from '../../../../apps/docs/.vitepress/theme/components/ComponentApi.vue'
 import buttonData from '../../../../apps/docs/.vitepress/api-generated/button.zh-CN.json'
+import countdownEnglish from '../../../../apps/docs/.vitepress/api-generated/countdown.en.json'
 import countdownData from '../../../../apps/docs/.vitepress/api-generated/countdown.zh-CN.json'
 import selectData from '../../../../apps/docs/.vitepress/api-generated/select.zh-CN.json'
 import type { ApiGroup } from '../../../../apps/docs/.vitepress/api-types'
@@ -74,6 +75,19 @@ function resolveCssColor(color: string): string {
     const [red, green, blue] = context.getImageData(0, 0, COLOR_PROBE_SIZE, COLOR_PROBE_SIZE).data
     return `rgb(${red}, ${green}, ${blue})`
 }
+
+it.each([countdownData, countdownEnglish])('窄栏中 $locale 的属性、事件与插槽沿用各自的表头', async data => {
+    await mountApi({ width: NARROW_PANEL_WIDTH, height: window.innerHeight }, data as ApiGroup)
+    const tables = [...host.querySelectorAll('table')]
+    expect(tables.some(table => table.querySelector('.component-api-default-cell'))).toBe(true)
+    expect(tables.some(table => !table.querySelector('.component-api-default-cell'))).toBe(true)
+    for (const table of tables) {
+        const headers = [...table.querySelectorAll('th')].map(cell => cell.textContent)
+        for (const row of table.querySelectorAll('.component-api-member-summary')) {
+            expect([...row.querySelectorAll('td')].map(cell => cell.dataset.label)).toEqual(headers)
+        }
+    }
+})
 
 it('窄栏放大字号时搜索和筛选都能完整显示，清除后可继续输入', async () => {
     const root = document.documentElement

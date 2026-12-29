@@ -12,6 +12,6 @@ export function compileDocsStyles(docsStyles: string) {
         docsStyles,
         '@layer utilities { @tailwind utilities; }',
     ]
-        .map(css => css.replace(/^@import\s+[^;]+;/gmu, '')).join('\n')
+        .map(css => css.replace(/^@(?:import|reference)\s+[^;]+;/gmu, '')).join('\n')
     return compile(source)
 }

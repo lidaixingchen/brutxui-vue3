@@ -14,6 +14,7 @@ import {
     getApiKindAnchorId,
     matchesApiMember,
     matchesApiName,
+    type ComponentApiColumns,
     type ComponentApiMemberLabels,
 } from './component-api-view'
 
@@ -154,6 +155,12 @@ const componentSections = computed(() => scopedComponents.value.map(component =>
             kind,
             sectionId,
             tableId: getApiKindTableAnchorId(sectionId),
+            columns: {
+                name: labels.value.nameColumn,
+                type: kind === 'props' ? labels.value.typeColumn : labels.value.signatureColumn,
+                defaultValue: labels.value.defaultColumn,
+                description: labels.value.descriptionColumn,
+            } satisfies ComponentApiColumns,
             members,
             groups,
         }
@@ -564,10 +571,10 @@ const HASH_TARGET_SCROLL_THRESHOLD_PX = 4
                                     <caption class="sr-only">{{ section.component.name }} — {{ group.native ? labels.nativeGroups[group.native] : labels.kinds[kindSection.kind] }}</caption>
                                     <thead class="bg-brutal-muted text-sm font-bold">
                                         <tr>
-                                            <th scope="col">{{ labels.nameColumn }}</th>
-                                            <th scope="col">{{ kindSection.kind === 'props' ? labels.typeColumn : labels.signatureColumn }}</th>
-                                            <th v-if="kindSection.kind === 'props'" scope="col">{{ labels.defaultColumn }}</th>
-                                            <th scope="col">{{ labels.descriptionColumn }}</th>
+                                            <th scope="col">{{ kindSection.columns.name }}</th>
+                                            <th scope="col">{{ kindSection.columns.type }}</th>
+                                            <th v-if="kindSection.kind === 'props'" scope="col">{{ kindSection.columns.defaultValue }}</th>
+                                            <th scope="col">{{ kindSection.columns.description }}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -575,7 +582,7 @@ const HASH_TARGET_SCROLL_THRESHOLD_PX = 4
                                             v-for="item in group.members"
                                             :key="item.anchorId"
                                             :member="item.member"
-                                            :locale="props.data.locale"
+                                            :columns="kindSection.columns"
                                             :anchor-id="item.anchorId"
                                             :type-id="getApiMemberTypeAnchorId(item.anchorId)"
                                             :name-copy-state="copyStates[item.anchorId + '-name'] || 'idle'"

@@ -42,7 +42,7 @@ const chart = computed(() => ({
 </script>
 
 <template>
-    <div class="w-full min-w-0 space-y-4" data-chart-demo="types">
+    <div class="w-full min-w-0 space-y-4" v-bind="{ 'data-chart-demo': 'types' }">
         <DemoChoices v-model="type" :label="text('图表类型', 'Chart type')" :options="options" />
         <SketchyChart v-bind="chart" :type="type" />
     </div>
