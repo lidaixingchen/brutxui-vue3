@@ -1,4 +1,4 @@
-import { fieldNameAttributes } from '../api-native-attributes'
+import { fieldNameAttributes, pickerPanelAttributes } from '../api-native-attributes'
 import type { ApiContent, ApiSemantic } from '../api-types'
 
 const dateLabelFallback = {
@@ -28,14 +28,6 @@ const monthLabelFallback = {
 const yearLabelFallback = {
     'zh-CN': '为 undefined 或 null 时读取 datePicker.yearPlaceholder，简体中文文案为“选择年”。',
     en: 'When undefined or null, uses datePicker.yearPlaceholder, whose English text is “Select year”.',
-}
-
-const panelAttributes = {
-    'aria-label': fieldNameAttributes['aria-label'],
-    role: {
-        zh: '独立面板使用 dialog，嵌入弹层时使用 presentation，由外层对话框提供名称。',
-        en: 'Standalone panels use dialog. Embedded panels use presentation, leaving the accessible name to the outer dialog.',
-    },
 }
 
 const triggerProps = {
@@ -247,7 +239,7 @@ const content = {
         },
         DatePickerPanel: {
             props: {
-                ...panelAttributes,
+                ...pickerPanelAttributes,
                 ...dateBounds,
                 modelValue: { zh: '独立日期面板中的当前选中日期，通过 v-model 与调用方同步。', en: 'The currently selected date in the standalone panel, synchronized with the caller through v-model.' },
                 shortcuts: { zh: '面板侧栏中的带标签日期快捷项，可提供 Date 或返回 Date 的函数；范围外的固定值会禁用，函数在激活时重新求值，结果越界时提示可选范围。', en: 'Labeled date shortcuts in the panel sidebar, supplied as Dates or functions returning Dates. Out-of-range fixed values are disabled. Functions are evaluated on activation and show the allowed date range if their result is out of bounds.' },
@@ -296,7 +288,7 @@ const content = {
         },
         DatePickerRangePanel: {
             props: {
-                ...panelAttributes,
+                ...pickerPanelAttributes,
                 ...rangeBounds,
                 modelValue: { zh: '独立范围面板中的起止日期只读元组，通过 v-model 同步；null 表示空范围。', en: 'The readonly start/end tuple in the standalone range panel, synchronized with v-model. null represents an empty range.' },
                 shortcuts: { zh: '侧栏中的范围快捷项。函数值会用于解析显示状态，并在选择时重新求值，选中高亮与该次更新的范围保持一致。', en: 'Range shortcuts in the sidebar. Function values are resolved for display and evaluated again on selection, keeping the active highlight aligned with the emitted range.' },
@@ -328,7 +320,7 @@ const content = {
         },
         DateTimePickerPanel: {
             props: {
-                ...panelAttributes,
+                ...pickerPanelAttributes,
                 ...dateTimeBounds,
                 modelValue: { zh: '独立日期时间面板的当前值，同时驱动日历和时间选择器，通过 v-model 同步。', en: 'The current standalone datetime-panel value, driving both calendar and time selectors and synchronized with v-model.' },
                 shortcuts: { zh: '带标签的日期快捷项。范围外的固定快捷项会禁用，函数在激活时重新求值，结果越界时提示可选范围。可用项保留已有值的时间，空值时使用快捷值的时间，并按日期时间边界收敛。', en: 'Labeled date shortcuts. Fixed shortcuts outside the allowed calendar dates are disabled. Functions are evaluated on activation and show the allowed date range if their result is out of bounds. Allowed shortcuts keep the existing time or use the shortcut time when empty, subject to the datetime bounds.' },
@@ -356,7 +348,7 @@ const content = {
         },
         MonthPickerPanel: {
             props: {
-                ...panelAttributes,
+                ...pickerPanelAttributes,
                 ...monthBounds,
                 modelValue: { zh: '面板当前月份对应的 Date，并用其年份初始化显示视图；空值初始显示当前年份。', en: 'The Date representing the selected month, whose year initializes the view. An initially empty value displays the current year.' },
                 clearable: panelClearable,
@@ -398,7 +390,7 @@ const content = {
         },
         WeekPickerPanel: {
             props: {
-                ...panelAttributes,
+                ...pickerPanelAttributes,
                 ...weekBounds,
                 modelValue: { zh: '面板当前周对应的日期，按其所在周绘制整周高亮；选择更新时返回周起始日。', en: 'The date identifying the selected week. Its whole week is highlighted, and selection updates return the week start.' },
                 weekStartsOn,
@@ -425,7 +417,7 @@ const content = {
         },
         YearPickerPanel: {
             props: {
-                ...panelAttributes,
+                ...pickerPanelAttributes,
                 ...yearBounds,
                 modelValue: { zh: '面板当前年份对应的 Date。选中年份出现在视图中时保留当前页，清空后显示包含当前年份的页面。', en: 'The Date representing the selected year. The current page is retained when it contains the selected year. Clearing loads a page containing the current year.' },
                 clearable: panelClearable,

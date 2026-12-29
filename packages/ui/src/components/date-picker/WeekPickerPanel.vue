@@ -2,6 +2,7 @@
 import { computed, defineAsyncComponent, useTemplateRef } from 'vue'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { defineAsyncCalendar } from './calendar-component'
+import { pickerPanelAttrs, type PickerPanelAttributes } from '@/lib/selection-panel-name'
 import { cn } from '@/lib/utils'
 import { calendarDayProps } from '@/lib/calendar-day-variants'
 import { useLocale } from '@/composables/useLocale'
@@ -13,7 +14,7 @@ import {
     datePickerCalendarColumnClasses,
     datePickerCalendarPanelVariants,
 } from './date-picker-variants'
-import { type DatePickerPanelAttributes, type DatePickerShortcut } from './types'
+import { type DatePickerShortcut } from './types'
 import DatePickerShortcuts from './DatePickerShortcuts.vue'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
 import { useCalendarDayEvents } from './calendar-day-events'
@@ -25,7 +26,7 @@ const DatePicker = defineAsyncCalendar(async () => {
     return calendar.DatePicker
 })
 
-interface WeekPickerPanelProps extends /* @vue-ignore */ DatePickerPanelAttributes {
+interface WeekPickerPanelProps extends /* @vue-ignore */ PickerPanelAttributes {
     modelValue?: Date | null
     weekStartsOn?: 0 | 1
     minDate?: Date
@@ -112,7 +113,7 @@ function handleClear() {
 </script>
 
 <template>
-    <div :class="panelClasses" role="dialog" :aria-label="$attrs.role === 'presentation' ? undefined : resolvedAriaLabel">
+    <div :class="panelClasses" v-bind="pickerPanelAttrs($attrs, resolvedAriaLabel)">
         <DatePickerShortcuts
             v-if="shortcuts.length"
             :shortcuts="shortcuts"

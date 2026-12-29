@@ -2,11 +2,12 @@
 import { computed, useId } from 'vue'
 import { X } from '@lucide/vue'
 import { isValidColor, normalizeColor } from '@/lib/color'
+import type { FieldNameAttributes } from '@/lib/field-attributes'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import ColorPickerSwatch from './ColorPickerSwatch.vue'
 
-interface ColorPickerHistoryProps {
+interface ColorPickerHistoryProps extends /* @vue-ignore */ Pick<FieldNameAttributes, 'aria-label'> {
     history: readonly string[]
     modelValue?: string | null
     size?: 'sm' | 'default' | 'lg'

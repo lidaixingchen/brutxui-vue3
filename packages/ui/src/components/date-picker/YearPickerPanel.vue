@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { DatePickerPanelAttributes } from './types'
 import { computed } from 'vue'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
+import { pickerPanelAttrs, type PickerPanelAttributes } from '@/lib/selection-panel-name'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import { useYearPage } from './calendar-page'
@@ -14,7 +14,7 @@ import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
 const DEFAULT_YEAR_RANGE = 12
 const YEARS_PER_DECADE = 10
 
-interface YearPickerPanelProps extends /* @vue-ignore */ DatePickerPanelAttributes {
+interface YearPickerPanelProps extends /* @vue-ignore */ PickerPanelAttributes {
     modelValue?: Date | null
     minDate?: Date
     maxDate?: Date
@@ -149,7 +149,7 @@ const yearOptions = computed(() => years.value.map(value => {
 </script>
 
 <template>
-    <div :class="panelClasses" role="dialog" :aria-label="$attrs.role === 'presentation' ? undefined : resolvedAriaLabel">
+    <div :class="panelClasses" v-bind="pickerPanelAttrs($attrs, resolvedAriaLabel)">
         <div class="flex flex-col">
             <div class="flex items-center justify-between p-2 border-b-3 border-brutal bg-brutal-bg">
                 <Button

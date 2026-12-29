@@ -1,3 +1,4 @@
+import { elementLabelAttributes, fieldNameAttributes, pickerPanelAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,6 +6,7 @@ const content = {
     members: {
         ColorPicker: {
             props: {
+                ...fieldNameAttributes,
                 open: { zh: '颜色面板的受控开关状态；与 `v-model:open` 配合控制面板。', en: 'The controlled open state of the color panel, used with `v-model:open`.' },
                 size: { zh: '触发按钮及颜色控件的尺寸。', en: 'The size of the trigger and color controls.' },
                 modelValue: { zh: '当前颜色字符串；`null` 表示尚未选择颜色，可通过 `v-model` 双向绑定。', en: 'The current color string; `null` means no color is selected. Supports two-way binding with `v-model`.' },
@@ -39,6 +41,7 @@ const content = {
         },
         ColorPickerHistory: {
             props: {
+                'aria-label': fieldNameAttributes['aria-label'],
                 history: { zh: '要展示的历史颜色字符串列表；非法颜色会被过滤。', en: 'The list of historical color strings to display; invalid colors are filtered out.' },
                 modelValue: { zh: '当前颜色，用于高亮与历史颜色归一化后相同的色块。', en: 'The current color, used to highlight a swatch with the same normalized color value.' },
                 size: { zh: '历史色块的尺寸。', en: 'The size of the history swatches.' },
@@ -52,6 +55,7 @@ const content = {
         },
         ColorPickerInput: {
             props: {
+                ...elementLabelAttributes,
                 modelValue: { zh: '当前颜色；有效颜色会按 `format` 归一化显示，`null` 时输入框为空。', en: 'The current color. Valid values are displayed in the requested `format`; `null` leaves the input empty.' },
                 format: { zh: '输入框颜色值归一化及输出时使用的格式。', en: 'The format used to normalize and emit the input value.' },
                 showAlpha: { zh: '格式化颜色值时是否保留透明度通道。', en: 'Whether formatted color values include the alpha channel.' },
@@ -72,6 +76,7 @@ const content = {
         },
         ColorPickerPanel: {
             props: {
+                ...pickerPanelAttributes,
                 modelValue: { zh: '面板当前颜色；`null` 表示没有已选颜色。', en: 'The panel current color; `null` means no color is selected.' },
                 format: { zh: '面板产生和格式化颜色值时使用的颜色格式。', en: 'The color format used when the panel creates and formats color values.' },
                 showAlpha: { zh: '显示透明度控件并在颜色值中包含 alpha 通道。', en: 'Shows the opacity control and includes the alpha channel in color values.' },
@@ -93,6 +98,7 @@ const content = {
         },
         ColorPickerSwatch: {
             props: {
+                'aria-label': fieldNameAttributes['aria-label'],
                 value: { zh: '色块表示的颜色字符串；无效颜色禁用该按钮。', en: 'The color string represented by the swatch; invalid colors disable the button.' },
                 label: { zh: '色块提示文本，并作为无障碍名称的回退值。', en: 'The swatch tooltip and fallback accessible name.' },
                 selected: { zh: '是否将色块标记为选中，并反映到 `aria-pressed`。', en: 'Whether the swatch is selected, also reflected by `aria-pressed`.' },

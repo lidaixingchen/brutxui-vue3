@@ -1,10 +1,13 @@
-import { computed, shallowRef, watch, type Ref } from 'vue'
+import { computed, shallowRef, watch, type HTMLAttributes, type Ref } from 'vue'
 import { getMutationObserverCtor } from './env'
-import { resolveFieldName, type FieldNameSource } from './field-attributes'
+import { resolveFieldName, type FieldNameAttributes, type FieldNameSource } from './field-attributes'
 
-interface PanelName {
-    'aria-label'?: string
-    'aria-labelledby'?: string
+export type PickerPanelAttributes = Pick<HTMLAttributes, 'role' | 'aria-label'>
+
+/** 嵌入弹层时由外层对话框提供名称，独立面板自行命名。 */
+export function pickerPanelAttrs(attrs: HTMLAttributes, label: string): PickerPanelAttributes {
+    const role = attrs.role ?? 'dialog'
+    return { role, 'aria-label': role === 'presentation' ? undefined : label }
 }
 
 // title 作为最后一级回退，保留关联原生标签对控件的命名。
@@ -21,7 +24,7 @@ export function selectionTriggerAttrs(source: FieldNameSource & { id?: string },
 }
 
 // 外部标签需关联到名称来源，避免二次引用时读到选中值。
-function readName(trigger: HTMLElement, labels: HTMLLabelElement[]): PanelName | undefined {
+function readName(trigger: HTMLElement, labels: HTMLLabelElement[]): FieldNameAttributes | undefined {
     const labelledby = trigger.getAttribute('aria-labelledby')?.trim()
     if (labelledby) return { 'aria-labelledby': labelledby }
     const explicit = trigger.getAttribute('aria-label')?.trim()
@@ -39,7 +42,7 @@ export function useSelectionPanelName(
     open: Readonly<Ref<boolean>>,
     fallback: () => string,
 ) {
-    const name = shallowRef<PanelName>()
+    const name = shallowRef<FieldNameAttributes>()
     watch(() => open.value ? trigger.value : null, (element, _, onCleanup) => {
         name.value = undefined
         if (!element) return
@@ -64,5 +67,5 @@ export function useSelectionPanelName(
         sync()
         onCleanup(() => observer?.disconnect())
     }, { immediate: true, flush: 'post' })
-    return computed<PanelName>(() => name.value ?? { 'aria-label': fallback() })
+    return computed<FieldNameAttributes>(() => name.value ?? { 'aria-label': fallback() })
 }

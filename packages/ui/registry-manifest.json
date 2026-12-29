@@ -416,6 +416,7 @@
       "defaults.ts",
       "element-direction.ts",
       "env.ts",
+      "field-attributes.ts",
       "focus-visibility.ts",
       "selection-keyboard.ts",
       "selection-panel-name.ts"

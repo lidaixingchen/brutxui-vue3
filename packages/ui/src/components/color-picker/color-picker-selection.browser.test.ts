@@ -122,7 +122,7 @@ describe('ColorPicker final selection', () => {
             h('span', { id: 'brand' }, '品牌色'),
             h(ColorPicker, {
                 id, modelValue: PREVIEW_COLOR,
-                ariaLabelledby: source.value === 'reference' ? 'brand' : undefined,
+                'aria-labelledby': source.value === 'reference' ? 'brand' : undefined,
                 ariaLabel: source.value === 'native' ? undefined : '页面配色',
             }),
         ]) })
@@ -148,6 +148,9 @@ describe('ColorPicker final selection', () => {
         const dialog = page.getByRole('dialog', { name })
         await expect.element(dialog).toBeVisible()
         expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1)
+        const panel = input.element().closest('[role="presentation"]')
+        expect(panel).not.toBeNull()
+        expect(panel?.hasAttribute('aria-label')).toBe(false)
         const id = trigger.element().getAttribute('aria-controls')
         expect(id).toBeTruthy()
         expect(document.getElementById(id!)).toBe(dialog.element())

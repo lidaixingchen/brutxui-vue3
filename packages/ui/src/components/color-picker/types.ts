@@ -1,10 +1,11 @@
+import type { FieldNameAttributes } from '@/lib/field-attributes'
 import type { ColorPreset } from '@/lib/default-presets'
 import type { ClassValue } from 'clsx'
 
 export type ColorPickerSize = 'sm' | 'default' | 'lg'
 export type ColorPickerFormat = 'hex' | 'rgb' | 'hsl'
 
-export interface ColorPickerProps {
+export interface ColorPickerProps extends /* @vue-ignore */ FieldNameAttributes {
     modelValue?: string | null
     format?: ColorPickerFormat
     showAlpha?: boolean

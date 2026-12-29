@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue'
+import { pickerPanelAttrs, type PickerPanelAttributes } from '@/lib/selection-panel-name'
 import { cn } from '@/lib/utils'
 import { calendarDayProps } from '@/lib/calendar-day-variants'
 import { useLocale } from '@/composables/useLocale'
@@ -8,7 +9,7 @@ import {
     datePickerCalendarColumnClasses,
     datePickerCalendarPanelVariants,
 } from './date-picker-variants'
-import { type DatePickerPanelAttributes, type DatePickerRangeShortcut, type DateRange } from './types'
+import { type DatePickerRangeShortcut, type DateRange } from './types'
 import { isDateWithinBounds, resolveRangeShortcutValue } from './date-picker-utils'
 import DatePickerShortcutList from './DatePickerShortcutList.vue'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
@@ -17,7 +18,7 @@ import { CalendarComponent } from './calendar-component'
 import { type CalendarRange, useCalendarRangePreview } from './calendar-range-preview'
 import './panel-styles.css'
 
-interface DatePickerRangePanelProps extends /* @vue-ignore */ DatePickerPanelAttributes {
+interface DatePickerRangePanelProps extends /* @vue-ignore */ PickerPanelAttributes {
     modelValue?: DateRange | null
     minDate?: Date
     maxDate?: Date
@@ -214,7 +215,7 @@ const dragAttribute = computed(() => ({
 </script>
 
 <template>
-    <div :class="panelClasses" role="dialog" :aria-label="$attrs.role === 'presentation' ? undefined : resolvedAriaLabel">
+    <div :class="panelClasses" v-bind="pickerPanelAttrs($attrs, resolvedAriaLabel)">
         <DatePickerShortcutList
             v-if="shortcuts.length"
             :items="shortcutItems"

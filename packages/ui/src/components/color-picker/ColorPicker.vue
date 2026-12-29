@@ -218,8 +218,7 @@ const presetsForPanel = computed<string[] | readonly ColorPreset[] | undefined>(
         >
             <div :id="contentId">
                 <ColorPickerPanel
-                    :role="undefined"
-                    :aria-label="undefined"
+                    role="presentation"
                     :model-value="displayValue"
                     :format="format"
                     :show-alpha="showAlpha"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { pickerPanelAttrs, type PickerPanelAttributes } from '@/lib/selection-panel-name'
 import { cn } from '@/lib/utils'
 import { calendarDayProps } from '@/lib/calendar-day-variants'
 import { useLocale } from '@/composables/useLocale'
@@ -8,14 +9,14 @@ import {
     datePickerCalendarColumnClasses,
     datePickerCalendarPanelVariants,
 } from './date-picker-variants'
-import { type DatePickerPanelAttributes, type DatePickerShortcut } from './types'
+import { type DatePickerShortcut } from './types'
 import DatePickerShortcuts from './DatePickerShortcuts.vue'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
 import { useCalendarDayEvents } from './calendar-day-events'
 import { CalendarComponent } from './calendar-component'
 import './panel-styles.css'
 
-interface DatePickerPanelProps extends /* @vue-ignore */ DatePickerPanelAttributes {
+interface DatePickerPanelProps extends /* @vue-ignore */ PickerPanelAttributes {
     modelValue?: Date | null
     minDate?: Date
     maxDate?: Date
@@ -79,7 +80,7 @@ const selectAttribute = computed(() => ({
 </script>
 
 <template>
-    <div :class="panelClasses" role="dialog" :aria-label="$attrs.role === 'presentation' ? undefined : resolvedAriaLabel">
+    <div :class="panelClasses" v-bind="pickerPanelAttrs($attrs, resolvedAriaLabel)">
         <DatePickerShortcuts
             v-if="shortcuts.length"
             :shortcuts="shortcuts"

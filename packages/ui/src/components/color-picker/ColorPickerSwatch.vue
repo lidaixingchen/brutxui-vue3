@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
+import type { FieldNameAttributes } from '@/lib/field-attributes'
 import { cn } from '@/lib/utils'
 import { isValidColor } from '@/lib/color'
 import { colorPickerSwatchVariants } from './color-picker-variants'
 
 type SwatchVariantProps = VariantProps<typeof colorPickerSwatchVariants>
 
-interface ColorPickerSwatchProps {
+interface ColorPickerSwatchProps extends /* @vue-ignore */ Pick<FieldNameAttributes, 'aria-label'> {
     value: string
     label?: string
     selected?: boolean

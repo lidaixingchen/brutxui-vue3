@@ -2,11 +2,12 @@
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { canHandleSelectionKey } from '@/lib/selection-keyboard'
 import { useLocale } from '@/composables/useLocale'
+import type { ElementLabelAttributes } from '@/lib/field-attributes'
 import { cn } from '@/lib/utils'
 import { colorPickerInputVariants } from './color-picker-variants'
 import { formatColor, isValidColor, parseColor } from '@/lib/color'
 
-interface ColorPickerInputProps {
+interface ColorPickerInputProps extends /* @vue-ignore */ ElementLabelAttributes {
     modelValue?: string | null
     format?: 'hex' | 'rgb' | 'hsl'
     showAlpha?: boolean

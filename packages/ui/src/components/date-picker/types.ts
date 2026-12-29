@@ -1,7 +1,4 @@
-import type { HTMLAttributes } from 'vue'
 import type { FieldNameAttributes } from '@/lib/field-attributes'
-
-export type DatePickerPanelAttributes = Pick<HTMLAttributes, 'role' | 'aria-label'>
 
 export type DatePickerSize = 'sm' | 'default' | 'lg'
 export type DatePickerVariant = 'default' | 'error' | 'success'

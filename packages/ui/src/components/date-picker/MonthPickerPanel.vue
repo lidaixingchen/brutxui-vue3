@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { DatePickerPanelAttributes } from './types'
 import { computed } from 'vue'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
+import { pickerPanelAttrs, type PickerPanelAttributes } from '@/lib/selection-panel-name'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import { useYearPage } from './calendar-page'
@@ -11,7 +11,7 @@ import Button from '../button/Button.vue'
 import CalendarGrid from '../calendar/CalendarGrid.vue'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
 
-interface MonthPickerPanelProps extends /* @vue-ignore */ DatePickerPanelAttributes {
+interface MonthPickerPanelProps extends /* @vue-ignore */ PickerPanelAttributes {
     modelValue?: Date | null
     minDate?: Date
     maxDate?: Date
@@ -103,7 +103,7 @@ const monthOptions = computed(() => months.value.map((label, value) => {
 </script>
 
 <template>
-    <div :class="panelClasses" role="dialog" :aria-label="$attrs.role === 'presentation' ? undefined : resolvedAriaLabel">
+    <div :class="panelClasses" v-bind="pickerPanelAttrs($attrs, resolvedAriaLabel)">
         <div class="flex flex-col">
             <div class="flex items-center justify-between p-2 border-b-3 border-brutal bg-brutal-bg">
                 <Button

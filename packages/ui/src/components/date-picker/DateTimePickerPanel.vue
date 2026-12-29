@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isSameCalendarDay } from '@/lib/date-value'
 import { computed, provide } from 'vue'
+import { pickerPanelAttrs, type PickerPanelAttributes } from '@/lib/selection-panel-name'
 import { cn } from '@/lib/utils'
 import { calendarDayProps } from '@/lib/calendar-day-variants'
 import { useLocale } from '@/composables/useLocale'
@@ -10,7 +11,7 @@ import {
     datePickerCalendarPanelVariants,
     datePickerFooterVariants,
 } from './date-picker-variants'
-import { type DatePickerPanelAttributes, type DatePickerShortcut } from './types'
+import { type DatePickerShortcut } from './types'
 import DatePickerShortcuts from './DatePickerShortcuts.vue'
 import { isDateWithinBounds, timeOptionAvailabilityKey, withLocalTime } from './date-picker-utils'
 import TimePicker from './TimePicker.vue'
@@ -19,7 +20,7 @@ import { useCalendarDayEvents } from './calendar-day-events'
 import { CalendarComponent } from './calendar-component'
 import './panel-styles.css'
 
-interface DateTimePickerPanelProps extends /* @vue-ignore */ DatePickerPanelAttributes {
+interface DateTimePickerPanelProps extends /* @vue-ignore */ PickerPanelAttributes {
     modelValue?: Date | null
     minDate?: Date
     maxDate?: Date
@@ -136,7 +137,7 @@ const footerClasses = datePickerFooterVariants()
 </script>
 
 <template>
-    <div :class="panelClasses" role="dialog" :aria-label="$attrs.role === 'presentation' ? undefined : resolvedAriaLabel">
+    <div :class="panelClasses" v-bind="pickerPanelAttrs($attrs, resolvedAriaLabel)">
         <DatePickerShortcuts
             v-if="shortcuts.length"
             :shortcuts="shortcuts"

@@ -213,6 +213,14 @@ export const fieldNameAttributes = {
     'aria-labelledby': ariaAttributes['aria-labelledby'],
 }
 
+export const pickerPanelAttributes = {
+    'aria-label': fieldNameAttributes['aria-label'],
+    role: {
+        zh: '独立面板使用 dialog，嵌入弹层时使用 presentation，由外层对话框提供名称。',
+        en: 'Standalone panels use dialog. Embedded panels use presentation, leaving the accessible name to the outer dialog.',
+    },
+}
+
 export const elementLabelAttributes = {
     id: htmlAttributes.id,
     ...fieldNameAttributes,

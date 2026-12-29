@@ -3,6 +3,7 @@ import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { canHandleSelectionKey } from '@/lib/selection-keyboard'
 import { cn } from '@/lib/utils'
 import { scrollIntoView } from '@/lib/env'
+import { pickerPanelAttrs, type PickerPanelAttributes } from '@/lib/selection-panel-name'
 import { revealPanelFocus } from '@/lib/focus-visibility'
 import { type ColorPreset, DEFAULT_COLOR_PRESETS } from '@/lib/default-presets'
 import { HSV_PERCENT_PRECISION, HUE_DEGREES, HSV_COMPONENT_MAX, ALPHA_PRECISION } from '@/lib/defaults'
@@ -22,7 +23,7 @@ import ColorPickerHistory from './ColorPickerHistory.vue'
 import Button from '../button/Button.vue'
 import { type ColorPickerSize, normalizePresets } from './types'
 
-interface ColorPickerPanelProps {
+interface ColorPickerPanelProps extends /* @vue-ignore */ PickerPanelAttributes {
     modelValue?: string | null
     format?: ColorFormat
     showAlpha?: boolean
@@ -354,7 +355,7 @@ function handleSliderKeydown(target: DragSession['target'], event: KeyboardEvent
 </script>
 
 <template>
-    <div :class="panelClasses" role="dialog" :aria-label="t('colorPicker.placeholder')" @focusin="revealPanelFocus">
+    <div :class="panelClasses" v-bind="pickerPanelAttrs($attrs, t('colorPicker.placeholder'))" @focusin="revealPanelFocus">
         <div :class="bodyClasses">
             <div class="min-w-0">
                 <div

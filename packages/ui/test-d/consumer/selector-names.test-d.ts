@@ -16,6 +16,8 @@ expectTypeOf<SelectProps['ariaLabel']>().toEqualTypeOf<string | undefined>()
 expectTypeOf<ComboboxProps['id']>().toEqualTypeOf<string | undefined>()
 expectTypeOf<ComboboxProps['ariaLabelledby']>().toEqualTypeOf<string | undefined>()
 expectTypeOf<ComboboxProps['ariaLabel']>().toEqualTypeOf<string | undefined>()
+expectTypeOf<ComboboxProps['aria-label']>().toEqualTypeOf<string | undefined>()
+expectTypeOf<ComboboxProps['aria-labelledby']>().toEqualTypeOf<string | undefined>()
 
 expectTypeOf<CascaderProps['id']>().toEqualTypeOf<string | undefined>()
 expectTypeOf<CascaderProps['ariaLabelledby']>().toEqualTypeOf<string | undefined>()
@@ -37,3 +39,5 @@ type PickerProps = InstanceType<
 
 expectTypeOf<PickerProps['ariaLabelledby']>().toEqualTypeOf<string | undefined>()
 expectTypeOf<PickerProps['ariaLabel']>().toEqualTypeOf<string | undefined>()
+expectTypeOf<PickerProps['aria-label']>().toEqualTypeOf<string | undefined>()
+expectTypeOf<PickerProps['aria-labelledby']>().toEqualTypeOf<string | undefined>()
