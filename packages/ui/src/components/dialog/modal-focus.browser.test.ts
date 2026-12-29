@@ -139,23 +139,45 @@ describe('长内容的键盘焦点', () => {
         expectInView(action.element(), panel.element())
     })
 
-    it.each(['抽屉', '警告框'])('%s 对同一个焦点和键盘事件只通知调用方一次', async variant => {
+    it.each(['抽屉', '警告框', '对话框', '增强对话框', '消息框'])('%s 对同一个焦点和键盘事件只通知调用方一次', async variant => {
         const onFocusin = vi.fn()
         const onKeydown = vi.fn()
         const onKeydownCapture = vi.fn()
         const listeners = { onFocusin, onKeydown, onKeydownCapture }
         const alert = variant === '警告框'
-        mounted = mount(defineComponent(() => () => alert
-            ? h(AlertDialogRoot, { defaultOpen: true }, () => h(AlertDialogContent, listeners, () => [
-                  h(AlertDialogTitle, null, () => title),
-                  h(AlertDialogDescription, null, () => explanation),
-                  h(AlertDialogCancel, null, () => cancel),
-              ]))
-            : h(DialogRoot, { defaultOpen: true }, () => h(SheetContent, listeners, () => [
-                  h(SheetTitle, null, () => title),
-                  h(SheetDescription, null, () => explanation),
-                  h(Button, null, () => cancel),
-              ]))))
+        const content = () => [
+            h(DialogTitle, null, () => title),
+            h(DialogDescription, null, () => explanation),
+            h(Button, null, () => cancel),
+        ]
+        mounted = mount(defineComponent(() => () => {
+            if (variant === '消息框') {
+                return h(MessageBox, {
+                    ...listeners,
+                    open: true,
+                    title,
+                    message: explanation,
+                    showCloseButton: false,
+                    cancelButtonText: cancel,
+                })
+            }
+            if (alert) {
+                return h(AlertDialogRoot, { defaultOpen: true }, () => h(AlertDialogContent, listeners, () => [
+                    h(AlertDialogTitle, null, () => title),
+                    h(AlertDialogDescription, null, () => explanation),
+                    h(AlertDialogCancel, null, () => cancel),
+                ]))
+            }
+            return h(DialogRoot, { defaultOpen: true }, () => {
+                if (variant === '对话框') return h(DialogContent, listeners, content)
+                if (variant === '增强对话框') return h(DialogEnhanced, listeners, content)
+                return h(SheetContent, listeners, () => [
+                    h(SheetTitle, null, () => title),
+                    h(SheetDescription, null, () => explanation),
+                    h(Button, null, () => cancel),
+                ])
+            })
+        }))
         const action = page.getByRole('button', { name: cancel })
         await expect.element(action).toHaveFocus()
         const panel = page.getByRole(alert ? 'alertdialog' : 'dialog')

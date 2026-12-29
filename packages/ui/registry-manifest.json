@@ -682,6 +682,7 @@
       "modal-backdrop.ts",
       "modal-layer-stack.ts",
       "modal-variants.ts",
+      "native-element-attributes.ts",
       "overlay-layer.ts",
       "render-imperative.ts"
     ]
@@ -998,6 +999,7 @@
       "icon-size-variants.ts",
       "modal-backdrop.ts",
       "modal-variants.ts",
+      "native-element-attributes.ts",
       "overlay-layer.ts",
       "portal-theme.ts",
       "render-imperative.ts"

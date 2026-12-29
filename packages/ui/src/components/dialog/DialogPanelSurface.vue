@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, getCurrentInstance, nextTick, onBeforeUnmount, shallowRef, watch, type ComponentPublicInstance } from 'vue'
+import { computed, getCurrentInstance, mergeProps, nextTick, onBeforeUnmount, shallowRef, watch, type ComponentPublicInstance, type HTMLAttributes } from 'vue'
 import { DialogContent as DialogContentPrimitive, Primitive, injectDialogRootContext, type DialogContentEmits, type PrimitiveProps } from 'reka-ui'
 import { getDocument, getMutationObserverCtor } from '@/lib/env'
-import { revealModalFocus, revealModalTab } from '@/lib/focus-visibility'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
+import { modalFocusListeners } from '@/lib/focus-visibility'
 import { allowsDocumentInteraction, linkDialogInteraction } from '@/lib/interaction-isolation'
 import { captureDialogAria } from './dialog-aria-lease'
 import { useDialogModalOwner } from './dialog-modal-owner'
@@ -178,17 +179,38 @@ watch(scope, (container, _, onCleanup) => {
 watch(panel, (element) => {
     props.onPanelChange?.(element)
 }, { flush: 'post' })
+
+const scopeAttrs = {
+    id: undefined,
+    role: 'presentation',
+    'aria-labelledby': undefined,
+    'aria-describedby': undefined,
+} satisfies NativeElementAttributes
+
+function panelAttrs(attrs: HTMLAttributes & { 'data-state'?: string }) {
+    return mergeProps({
+        ...attrs,
+        id: attrs.id ?? context?.contentId,
+        'data-dialog-surface': '',
+        'data-brutx-portal': 'dialog',
+        role: attrs.role ?? 'dialog',
+        tabindex: attrs.tabindex ?? -1,
+        'data-state': attrs['data-state'] ?? (props.open ? 'open' : 'closed'),
+        'aria-labelledby': attrs['aria-labelledby'] ?? context?.titleId,
+        'aria-describedby': attrs['aria-describedby'] ?? context?.descriptionId,
+        'aria-modal': attrs['aria-modal'] ?? (ownsModal.value && context?.modal.value ? true : undefined),
+        hidden: !props.active || attrs.hidden,
+        inert: (!!context && !ownsModal.value) || attrs.inert,
+    } satisfies NativeElementAttributes, modalFocusListeners)
+}
 </script>
 
 <template>
     <DialogContentPrimitive
         v-if="ownsModal && context"
-        :id="undefined"
+        v-bind="scopeAttrs"
         as-child
         force-mount
-        role="presentation"
-        :aria-labelledby="undefined"
-        :aria-describedby="undefined"
         @open-auto-focus="openAutoFocus"
         @close-auto-focus="closeAutoFocus"
         @escape-key-down="escapeKeyDown"
@@ -201,23 +223,10 @@ watch(panel, (element) => {
     <!-- 面板始终属于同一个 Teleport，焦点域卸载时原有节点回到 Portal。 -->
     <Teleport :to="scope" :disabled="!scope">
         <Primitive
-            v-bind="$attrs"
-            :id="$attrs.id ?? context?.contentId"
+            v-bind="panelAttrs($attrs)"
             :ref="setPanel"
             :as="as"
             :as-child="asChild"
-            data-dialog-surface
-            data-brutx-portal="dialog"
-            :role="$attrs.role ?? 'dialog'"
-            :tabindex="$attrs.tabindex ?? -1"
-            :data-state="$attrs['data-state'] ?? (open ? 'open' : 'closed')"
-            :aria-labelledby="$attrs['aria-labelledby'] ?? context?.titleId"
-            :aria-describedby="$attrs['aria-describedby'] ?? context?.descriptionId"
-            :aria-modal="$attrs['aria-modal'] ?? (ownsModal && context?.modal.value ? true : undefined)"
-            :hidden="!active || $attrs.hidden"
-            :inert="(!!context && !ownsModal) || $attrs.inert"
-            @focusin="revealModalFocus"
-            @keydown.capture.tab="revealModalTab"
         >
             <slot />
         </Primitive>

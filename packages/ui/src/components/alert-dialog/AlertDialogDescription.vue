@@ -17,7 +17,7 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <AlertDialogDescriptionPrimitive data-dialog-description :class="classes">
+    <AlertDialogDescriptionPrimitive v-bind="{ 'data-dialog-description': '' }" :class="classes">
         <slot />
     </AlertDialogDescriptionPrimitive>
 </template>

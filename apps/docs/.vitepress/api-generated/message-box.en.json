@@ -26,7 +26,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/message-box/MessageBox.vue",
-            "line": 39
+            "line": 40
           },
           "origin": "declared",
           "required": false,
@@ -58,7 +58,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/message-box/MessageBox.vue",
-            "line": 40
+            "line": 41
           },
           "origin": "declared",
           "required": false,
@@ -90,7 +90,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/message-box/MessageBox.vue",
-            "line": 41
+            "line": 42
           },
           "origin": "declared",
           "required": false,
@@ -133,7 +133,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/message-box/MessageBox.vue",
-            "line": 42
+            "line": 43
           },
           "origin": "declared",
           "required": false,
@@ -168,7 +168,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/message-box/MessageBox.vue",
-            "line": 43
+            "line": 44
           },
           "origin": "declared",
           "required": false,
@@ -203,7 +203,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/message-box/MessageBox.vue",
-            "line": 44
+            "line": 45
           },
           "origin": "declared",
           "required": false,
@@ -235,7 +235,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/message-box/MessageBox.vue",
-            "line": 45
+            "line": 46
           },
           "origin": "declared",
           "required": false,
@@ -267,7 +267,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/message-box/MessageBox.vue",
-            "line": 46
+            "line": 47
           },
           "origin": "declared",
           "required": false,
@@ -299,7 +299,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/message-box/MessageBox.vue",
-            "line": 47
+            "line": 48
           },
           "origin": "declared",
           "required": false,
@@ -331,7 +331,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/message-box/MessageBox.vue",
-            "line": 48
+            "line": 49
           },
           "origin": "declared",
           "required": false,
@@ -366,7 +366,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/message-box/MessageBox.vue",
-            "line": 49
+            "line": 50
           },
           "origin": "declared",
           "required": false,
@@ -398,7 +398,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/message-box/MessageBox.vue",
-            "line": 50
+            "line": 51
           },
           "origin": "declared",
           "required": false,
@@ -430,7 +430,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/message-box/MessageBox.vue",
-            "line": 51
+            "line": 52
           },
           "origin": "declared",
           "required": false,
@@ -462,7 +462,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/message-box/MessageBox.vue",
-            "line": 52
+            "line": 53
           },
           "origin": "declared",
           "required": false,
@@ -494,7 +494,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/message-box/MessageBox.vue",
-            "line": 53
+            "line": 54
           },
           "origin": "declared",
           "required": false,
@@ -526,7 +526,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/message-box/MessageBox.vue",
-            "line": 54
+            "line": 55
           },
           "origin": "declared",
           "required": false,
@@ -558,7 +558,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/message-box/MessageBox.vue",
-            "line": 55
+            "line": 56
           },
           "origin": "declared",
           "required": false,

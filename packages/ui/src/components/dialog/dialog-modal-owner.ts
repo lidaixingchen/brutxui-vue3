@@ -1,4 +1,5 @@
 import { computed, nextTick, onBeforeUnmount, onUnmounted, shallowReactive, shallowRef, watch, type Ref } from 'vue'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { getMutationObserverCtor } from '@/lib/env'
 import { getHighestModalLayer } from '@/lib/modal-layer-stack'
 
@@ -60,7 +61,15 @@ function restorePointerEvents(document: Document) {
     })
 }
 
-export function releaseDialogBackdrop(event: Event) {
+export function dialogBackdropAttrs(inert?: boolean) {
+    return {
+        'data-dialog-backdrop': '',
+        onAfterLeave: releaseDialogBackdrop,
+        inert,
+    } satisfies NativeElementAttributes & { onAfterLeave: (event: Event) => void }
+}
+
+function releaseDialogBackdrop(event: Event) {
     const backdrop = event.target as Element | null
     if (backdrop) void nextTick(() => restorePointerEvents(backdrop.ownerDocument))
 }

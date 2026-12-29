@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, toRef, watch, watchPostEffect, onMounted, onBeforeUnmount } from 'vue'
+import { type ButtonHTMLAttributes, computed, nextTick, ref, toRef, watch, watchPostEffect, onMounted, onBeforeUnmount } from 'vue'
 import {
     DialogPortal as DialogPortalPrimitive,
     Primitive,
@@ -7,11 +7,12 @@ import {
 } from 'reka-ui'
 import { X } from '@lucide/vue'
 import { getComputedStyle, getMutationObserverCtor } from '@/lib/env'
-import { revealModalFocus, revealModalTab } from '@/lib/focus-visibility'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
+import { modalFocusListeners } from '@/lib/focus-visibility'
 import { cn } from '@/lib/utils'
 import { DIALOG_MIN_WIDTH_PX, DIALOG_MIN_HEIGHT_PX, DEFAULT_DIALOG_TRANSITION_MS } from '@/lib/defaults'
 import DialogOverlay from './DialogOverlay.vue'
-import { releaseDialogBackdrop } from './dialog-modal-owner'
+import { dialogBackdropAttrs } from './dialog-modal-owner'
 import DialogContentSurface from './DialogContentSurface.vue'
 import { dialogContentVariants, dialogCloseVariants, dialogResizeHandles, dialogViewportClasses } from './dialog-variants'
 import { modalCloseTextFlow } from '@/lib/modal-variants'
@@ -287,16 +288,19 @@ onBeforeUnmount(() => {
     pendingClose = undefined
     clearDestroySlotTimer()
 })
+
+const closeButtonAttrs = {
+    type: 'button',
+    onClick: handleClose,
+} satisfies NativeElementAttributes<ButtonHTMLAttributes>
 </script>
 
 <template>
     <DialogPortalPrimitive ref="themePortal">
         <div ref="themeHost" class="contents">
             <DialogOverlay
-                data-dialog-backdrop
+                v-bind="dialogBackdropAttrs(modalLayer.deferred.value || dialogContext?.open.value === false)"
                 :style="explicitLayerStyle"
-                :inert="modalLayer.deferred.value || dialogContext?.open.value === false"
-                @after-leave="releaseDialogBackdrop"
             />
             <DialogContentSurface
                 v-bind="$attrs"
@@ -312,11 +316,7 @@ onBeforeUnmount(() => {
                 @open-auto-focus="modalLayer.openAutoFocus"
                 @close-auto-focus="modalLayer.restoreFocus"
             >
-                <div
-                    :class="bodyClasses"
-                    @focusin="revealModalFocus"
-                    @keydown.capture.tab="revealModalTab"
-                >
+                <div v-bind="modalFocusListeners" :class="bodyClasses">
                     <slot v-if="forceMount || !destroyOnClose || isSlotPresent" />
                 </div>
                 <template v-if="resizeEnabled">
@@ -331,9 +331,8 @@ onBeforeUnmount(() => {
                 <Primitive
                     v-if="showCloseButton"
                     as="button"
-                    type="button"
+                    v-bind="closeButtonAttrs"
                     :class="closeClasses"
-                    @click="handleClose"
                 >
                     <X :class="closeIconClasses" aria-hidden="true" />
                     <span class="sr-only">{{ t('dialog.close') }}</span>

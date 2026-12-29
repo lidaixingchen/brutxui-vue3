@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, toRef, useTemplateRef, watch } from 'vue'
+import { computed, mergeProps, nextTick, ref, toRef, useTemplateRef, watch } from 'vue'
 import {
     DialogRoot,
     DialogPortal,
@@ -18,9 +18,10 @@ import {
 } from '@lucide/vue'
 import Button from '../button/Button.vue'
 import Input from '../input/Input.vue'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import type { DialogPanelAttributes } from '@/lib/dialog-portal'
 import { ModalBackdropTarget } from '@/lib/modal-backdrop'
-import { beginModalFocus, revealModalFocus, revealModalTab } from '@/lib/focus-visibility'
+import { beginModalFocus, modalFocusListeners } from '@/lib/focus-visibility'
 import { modalCloseButtonVariants } from '@/lib/modal-variants'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
@@ -90,6 +91,10 @@ const modalLayer = useModalOverlayLayer({
 })
 const invokingElement = modalLayer.invokingElement
 usePortalThemeInheritance(computed(() => invokingElement?.isConnected ? invokingElement : themeAnchor.value), themeHost, element => element)
+const overlayAttrs = computed(() => ({
+    inert: modalLayer.deferred.value || !props.open,
+} satisfies NativeElementAttributes))
+
 const deferredContentAttrs = computed(() => modalLayer.deferred.value
     ? { inert: true, role: 'dialog', 'data-state': 'open' }
     : {})
@@ -210,20 +215,18 @@ function handleOpenChange(open: boolean): void {
                 <DialogOverlay
                     class="fixed inset-0 z-dialog bg-brutal-overlay backdrop-blur-xs transition-opacity data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:pointer-events-none"
                     :style="[modalLayer.overlayStyle.value, explicitLayerStyle]"
-                    :inert="modalLayer.deferred.value || !props.open"
+                    v-bind="overlayAttrs"
                 >
                     <ModalBackdropTarget />
                 </DialogOverlay>
                 <component
                     :is="modalLayer.deferred.value ? 'div' : DialogContent"
                     v-if="!modalLayer.deferred.value || props.open"
-                    v-bind="{ ...$attrs, ...deferredContentAttrs }"
+                    v-bind="mergeProps({ ...$attrs, ...deferredContentAttrs }, modalFocusListeners)"
                     :ref="modalLayer.ref"
                     data-brutx-portal="message-box"
                     :class="cardClasses"
                     :style="[modalLayer.style.value, explicitLayerStyle]"
-                    @focusin="revealModalFocus"
-                    @keydown.capture.tab="revealModalTab"
                     @open-auto-focus="handleOpenAutoFocus"
                     @close-auto-focus="modalLayer.restoreFocus"
                 >

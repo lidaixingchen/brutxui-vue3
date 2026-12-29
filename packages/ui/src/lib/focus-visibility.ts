@@ -1,3 +1,4 @@
+import type { NativeElementAttributes } from './native-element-attributes'
 import { requestAnimationFrame, scrollIntoView } from './env'
 
 /** 浏览器可能将只露出一部分的焦点项视为可见。仅在可视区能容纳整项时补足纵向滚动。 */
@@ -58,14 +59,15 @@ function revealModalItem(viewport: HTMLElement, focused: HTMLElement) {
 }
 
 /** 等待打开回调完成，业务方可以接管初始焦点及滚动位置。 */
-export function revealModalFocus(event: FocusEvent) {
+function revealModalFocus(event: FocusEvent) {
     const viewport = event.currentTarget as HTMLElement
     const focused = event.target as HTMLElement
     queueMicrotask(() => revealModalItem(viewport, focused))
 }
 
 /** 在捕获阶段记录 Tab，避免与焦点域的冒泡监听合并。唯一控件循环时不会再派发 focusin。 */
-export function revealModalTab(event: KeyboardEvent) {
+function revealModalTab(event: KeyboardEvent) {
+    if (event.key !== 'Tab') return
     const viewport = event.currentTarget as HTMLElement
     const focused = event.target as HTMLElement
     if (focused === viewport || viewport.scrollHeight <= viewport.clientHeight) return
@@ -73,3 +75,8 @@ export function revealModalTab(event: KeyboardEvent) {
         if (event.defaultPrevented) revealModalItem(viewport, focused)
     })
 }
+
+export const modalFocusListeners = {
+    onFocusin: revealModalFocus,
+    onKeydownCapture: revealModalTab,
+} satisfies NativeElementAttributes

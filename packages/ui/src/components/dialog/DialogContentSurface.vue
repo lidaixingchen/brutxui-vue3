@@ -1,17 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Presence, injectDialogRootContext, useId, type PrimitiveProps } from 'reka-ui'
+import type { DialogPanelAttributes } from '@/lib/dialog-portal'
 import DialogPanelSurface from './DialogPanelSurface.vue'
 
 defineOptions({ inheritAttrs: false })
 
-defineProps<{
+interface DialogContentSurfaceProps extends /* @vue-ignore */ DialogPanelAttributes {
     forceMount?: boolean
     deferred?: boolean
     as?: PrimitiveProps['as']
     asChild?: boolean
+    invokingElement?: HTMLElement | null
     onPanelChange?: (panel: HTMLElement | null) => void
-}>()
+}
+
+defineProps<DialogContentSurfaceProps>()
 
 const context = injectDialogRootContext(null)
 const open = computed(() => context?.open.value ?? true)
@@ -32,6 +36,7 @@ if (context) {
             :deferred="deferred"
             :as="as"
             :as-child="asChild"
+            :invoking-element="invokingElement"
             :on-panel-change="onPanelChange"
         >
             <slot />

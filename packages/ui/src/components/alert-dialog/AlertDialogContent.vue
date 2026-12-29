@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, provide } from 'vue'
+import { computed, mergeProps, provide } from 'vue'
 import type { ClassValue } from 'clsx'
 import {
     injectDialogRootContext,
@@ -12,11 +12,10 @@ import { cn } from '@/lib/utils'
 import { overlayVariants } from '@/lib/modal-variants'
 import { alertDialogPanelKey } from './alert-dialog-context'
 import { alertDialogContentVariants } from './alert-dialog-variants'
-import { revealModalFocus, revealModalTab } from '@/lib/focus-visibility'
+import { modalFocusListeners } from '@/lib/focus-visibility'
 import { useDialogPortal, type DialogPanelAttributes } from '@/lib/dialog-portal'
 
-// 根节点为 Portal（Teleport），Vue 无法将 attrs 自动落到弹层根元素上，
-// 故关闭隐式继承，改由模板显式 v-bind="$attrs" 到 Content primitive，确保 aria-*/data-*/style 等透传可预期。
+// 根节点为 Portal，外部属性与焦点监听器合并到内容原语。
 defineOptions({ inheritAttrs: false })
 
 interface AlertDialogContentProps extends /* @vue-ignore */ DialogPanelAttributes {
@@ -51,18 +50,16 @@ const contentClasses = computed(() =>
 
 <template>
     <AlertDialogPortalPrimitive ref="themePortal">
-        <div ref="themeHost" class="contents" data-brutx-portal="alert-dialog">
+        <div ref="themeHost" class="contents" v-bind="{ 'data-brutx-portal': 'alert-dialog' }">
             <AlertDialogOverlayPrimitive :class="overlayClasses" :style="modalLayer.overlayStyle.value">
                 <ModalBackdropTarget />
             </AlertDialogOverlayPrimitive>
             <AlertDialogContentPrimitive
-                v-bind="$attrs"
+                v-bind="mergeProps($attrs, modalFocusListeners)"
                 :ref="modalLayer.ref"
                 :class="contentClasses"
                 :style="[modalLayer.style.value, $attrs.style]"
                 @open-auto-focus="focusOnOpen"
-                @focusin="revealModalFocus"
-                @keydown.capture.tab="revealModalTab"
             >
                 <slot />
             </AlertDialogContentPrimitive>

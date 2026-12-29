@@ -13,7 +13,7 @@ const classes = computed(() => cn(sectionHeaderVariants(), props.class))
 </script>
 
 <template>
-    <div data-modal-header :class="classes">
+    <div v-bind="{ 'data-modal-header': '' }" :class="classes">
         <slot />
     </div>
 </template>

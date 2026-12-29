@@ -26,7 +26,7 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <AlertDialogCancelPrimitive :as="props.as" :as-child="props.asChild" data-alert-dialog-cancel :class="classes">
+    <AlertDialogCancelPrimitive :as="props.as" :as-child="props.asChild" v-bind="{ 'data-alert-dialog-cancel': '' }" :class="classes">
         <slot />
     </AlertDialogCancelPrimitive>
 </template>

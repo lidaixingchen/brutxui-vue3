@@ -22,7 +22,7 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <AlertDialogTitlePrimitive data-dialog-title :class="classes">
+    <AlertDialogTitlePrimitive v-bind="{ 'data-dialog-title': '' }" :class="classes">
         <TitleContent><slot /></TitleContent>
     </AlertDialogTitlePrimitive>
 </template>

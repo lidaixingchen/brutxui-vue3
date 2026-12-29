@@ -8,7 +8,7 @@ import { type VariantProps } from 'class-variance-authority'
 import { X } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import DialogOverlay from './DialogOverlay.vue'
-import { releaseDialogBackdrop } from './dialog-modal-owner'
+import { dialogBackdropAttrs } from './dialog-modal-owner'
 import DialogContentSurface from './DialogContentSurface.vue'
 import { dialogContentVariants, dialogCloseVariants, dialogViewportClasses } from './dialog-variants'
 import { modalCloseTextFlow } from '@/lib/modal-variants'
@@ -58,7 +58,7 @@ const closeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
 <template>
     <DialogPortalPrimitive ref="themePortal">
         <div ref="themeHost" class="contents">
-            <DialogOverlay data-dialog-backdrop @after-leave="releaseDialogBackdrop" />
+            <DialogOverlay v-bind="dialogBackdropAttrs()" />
             <DialogContentSurface
                 :invoking-element="modalLayer.invokingElement"
                 v-bind="$attrs"

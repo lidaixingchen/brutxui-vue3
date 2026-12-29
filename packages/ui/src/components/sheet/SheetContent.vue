@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, mergeProps } from 'vue'
 import {
     DialogPortal as DialogPortalPrimitive,
     DialogOverlay as DialogOverlayPrimitive,
@@ -14,7 +14,7 @@ import { sheetVariants } from './sheet-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { modalCloseButtonVariants, modalCloseTextFlow, overlayVariants } from '@/lib/modal-variants'
 import { useLocale } from '@/composables/useLocale'
-import { revealModalFocus, revealModalTab } from '@/lib/focus-visibility'
+import { modalFocusListeners } from '@/lib/focus-visibility'
 import { useDialogPortal, type DialogPanelAttributes } from '@/lib/dialog-portal'
 
 defineOptions({
@@ -59,18 +59,16 @@ const closeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
 
 <template>
     <DialogPortalPrimitive ref="themePortal">
-        <div ref="themeHost" class="contents" data-brutx-portal="sheet">
+        <div ref="themeHost" class="contents" v-bind="{ 'data-brutx-portal': 'sheet' }">
             <DialogOverlayPrimitive :class="overlayClasses" :style="modalLayer.overlayStyle.value">
                 <ModalBackdropTarget />
             </DialogOverlayPrimitive>
             <DialogContentPrimitive
-                v-bind="$attrs"
+                v-bind="mergeProps($attrs, modalFocusListeners)"
                 :ref="modalLayer.ref"
                 :class="contentClasses"
                 :style="[modalLayer.style.value, $attrs.style]"
                 @open-auto-focus="modalLayer.openAutoFocus"
-                @focusin="revealModalFocus"
-                @keydown.capture.tab="revealModalTab"
             >
                 <slot />
                 <DialogClosePrimitive :class="closeClasses">
