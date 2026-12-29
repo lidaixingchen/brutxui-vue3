@@ -14497,11 +14497,131 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/alert-dialog/AlertDialogDescription.vue",
-            "line": 9
+            "line": 10
           },
           "origin": "declared",
           "required": false,
           "nullable": true,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aalert_2Ddialog_2FAlertDialogDescription-props-dir",
+          "name": "dir",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Sets the text direction of the root element, such as ltr, rtl, or auto.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/alert-dialog/AlertDialogDescription.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aalert_2Ddialog_2FAlertDialogDescription-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "The root element’s DOM ID, used by label references, selectors, and fragment links.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/alert-dialog/AlertDialogDescription.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aalert_2Ddialog_2FAlertDialogDescription-props-lang",
+          "name": "lang",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Identifies the language of the root content for screen-reader pronunciation and browser text processing.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/alert-dialog/AlertDialogDescription.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aalert_2Ddialog_2FAlertDialogDescription-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that provide a supplementary description for the root.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/alert-dialog/AlertDialogDescription.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aalert_2Ddialog_2FAlertDialogDescription-props-aria_2Dhidden",
+          "name": "aria-hidden",
+          "kind": "props",
+          "type": {
+            "text": "Booleanish | undefined",
+            "literals": [
+              "\"false\"",
+              "\"true\"",
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Controls whether the element and descendants are hidden from the accessibility tree, without changing visual display or keyboard focus.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/alert-dialog/AlertDialogDescription.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
           "default": {
             "declaration": {
               "kind": "absent"
@@ -14659,11 +14779,131 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/alert-dialog/AlertDialogTitle.vue",
-            "line": 11
+            "line": 12
           },
           "origin": "declared",
           "required": false,
           "nullable": true,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aalert_2Ddialog_2FAlertDialogTitle-props-dir",
+          "name": "dir",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Sets the text direction of the root element, such as ltr, rtl, or auto.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/alert-dialog/AlertDialogTitle.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aalert_2Ddialog_2FAlertDialogTitle-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "The root element’s DOM ID, used by label references, selectors, and fragment links.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/alert-dialog/AlertDialogTitle.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aalert_2Ddialog_2FAlertDialogTitle-props-lang",
+          "name": "lang",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Identifies the language of the root content for screen-reader pronunciation and browser text processing.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/alert-dialog/AlertDialogTitle.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aalert_2Ddialog_2FAlertDialogTitle-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that provide a supplementary description for the root.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/alert-dialog/AlertDialogTitle.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aalert_2Ddialog_2FAlertDialogTitle-props-aria_2Dhidden",
+          "name": "aria-hidden",
+          "kind": "props",
+          "type": {
+            "text": "Booleanish | undefined",
+            "literals": [
+              "\"false\"",
+              "\"true\"",
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Controls whether the element and descendants are hidden from the accessibility tree, without changing visual display or keyboard focus.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/alert-dialog/AlertDialogTitle.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
           "default": {
             "declaration": {
               "kind": "absent"

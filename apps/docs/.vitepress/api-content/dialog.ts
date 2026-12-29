@@ -1,3 +1,4 @@
+import { textElementAttributes } from '../api-native-attributes'
 import { panelAttributes } from '../api-panel-attributes'
 import type { ApiContent } from '../api-types'
 
@@ -16,7 +17,7 @@ const content = {
             slots: { default: { zh: '渲染对话框的主体内容；内置关闭按钮会放在插槽内容之后。', en: 'Renders the dialog body; the built-in close button is placed after the slot content.' } },
         },
         DialogDescription: {
-            props: { class: { zh: '追加到描述元素的自定义 CSS 类；其余属性（例如 id）通过属性透传交给 Reka UI 原语。', en: 'Custom CSS classes added to the description element; other attributes such as id fall through to the Reka UI primitive.' } },
+            props: { ...textElementAttributes, class: { zh: '追加到描述元素的自定义 CSS 类；其余属性（例如 id）通过属性透传交给 Reka UI 原语。', en: 'Custom CSS classes added to the description element; other attributes such as id fall through to the Reka UI primitive.' } },
             slots: { default: { zh: '对话框的辅助说明内容。', en: 'The supporting description content for the dialog.' } },
         },
         DialogEnhanced: {
@@ -66,7 +67,7 @@ const content = {
             slots: { default: { zh: '为 asChild 模式提供要渲染的遮罩子元素。', en: 'Provides the overlay child element when using asChild.' } },
         },
         DialogTitle: {
-            props: { class: { zh: '追加到对话框标题原语的自定义 CSS 类。', en: 'Custom CSS classes added to the dialog title primitive.' } },
+            props: { ...textElementAttributes, class: { zh: '追加到对话框标题原语的自定义 CSS 类。', en: 'Custom CSS classes added to the dialog title primitive.' } },
             slots: { default: { zh: '对话框的标题文本或内容。', en: 'The dialog title text or content.' } },
         },
     },

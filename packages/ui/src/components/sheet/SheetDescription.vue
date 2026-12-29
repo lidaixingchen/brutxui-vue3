@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { DialogDescription as DialogDescriptionPrimitive } from 'reka-ui'
+import type { TextElementAttributes } from '@/lib/native-element-attributes'
 import { cn } from '@/lib/utils'
 import { modalHeadingTextClasses } from '@/lib/modal-variants'
 import { optionalSlotElement } from '@/lib/slot-utils'
 
-interface SheetDescriptionProps {
+interface SheetDescriptionProps extends /* @vue-ignore */ TextElementAttributes {
     class?: string
 }
 

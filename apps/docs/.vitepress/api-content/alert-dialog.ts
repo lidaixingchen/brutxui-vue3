@@ -1,4 +1,4 @@
-import { buttonAttributes } from '../api-native-attributes'
+import { buttonAttributes, textElementAttributes } from '../api-native-attributes'
 import { panelAttributes } from '../api-panel-attributes'
 import type { ApiContent } from '../api-types'
 
@@ -71,7 +71,7 @@ const content = {
             slots: { default: { zh: '取消按钮内容。打开时优先聚焦此按钮，激活后请求关闭对话框。', en: 'Content of the cancel button. It receives initial focus when available and requests closure when activated.' } },
         },
         AlertDialogDescription: {
-            props: { class: { zh: '合并到对话框描述元素的补充 CSS 类名。', en: 'Additional CSS classes merged into the dialog description element.' } },
+            props: { ...textElementAttributes, class: { zh: '合并到对话框描述元素的补充 CSS 类名。', en: 'Additional CSS classes merged into the dialog description element.' } },
             slots: { default: { zh: '解释待确认操作及其后果的描述内容，由 Reka 关联为对话框的无障碍描述。', en: 'Content explaining the operation and its consequences, associated by Reka with the dialog’s accessible description.' } },
         },
         AlertDialogFooter: {
@@ -83,7 +83,7 @@ const content = {
             slots: { default: { zh: '头部内容，通常组合 AlertDialogTitle 和 AlertDialogDescription。', en: 'Header content, usually combining AlertDialogTitle and AlertDialogDescription.' } },
         },
         AlertDialogTitle: {
-            props: { class: { zh: '合并到对话框标题元素的补充 CSS 类名。', en: 'Additional CSS classes merged into the dialog title element.' } },
+            props: { ...textElementAttributes, class: { zh: '合并到对话框标题元素的补充 CSS 类名。', en: 'Additional CSS classes merged into the dialog title element.' } },
             slots: {
                 default: {
                     zh: '对话框标题，由 Reka 关联为无障碍名称；应提供说明待确认操作的标题。',

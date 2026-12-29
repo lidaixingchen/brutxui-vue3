@@ -2,10 +2,11 @@
 import { computed } from 'vue'
 import type { ClassValue } from 'clsx'
 import { AlertDialogDescription as AlertDialogDescriptionPrimitive } from 'reka-ui'
+import type { TextElementAttributes } from '@/lib/native-element-attributes'
 import { cn } from '@/lib/utils'
 import { alertDialogDescriptionVariants } from './alert-dialog-variants'
 
-interface AlertDialogDescriptionProps {
+interface AlertDialogDescriptionProps extends /* @vue-ignore */ TextElementAttributes {
     class?: ClassValue
 }
 

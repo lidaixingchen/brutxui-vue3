@@ -1,3 +1,4 @@
+import { textElementAttributes } from '../api-native-attributes'
 import { panelAttributes } from '../api-panel-attributes'
 import type { ApiContent } from '../api-types'
 
@@ -13,7 +14,7 @@ const content = {
             slots: { default: { zh: '面板主体，可组合 SheetHeader、内容区域与 SheetFooter；本地化的内置关闭按钮位于内容之后。', en: 'The panel body, typically composing SheetHeader, content, and SheetFooter. A localized built-in close button follows the content.' } },
         },
         SheetDescription: {
-            props: { class: { zh: '合并到 Reka UI 描述原语的 CSS 类，默认使用辅助说明文字样式。', en: 'CSS classes merged onto the Reka UI description primitive, styled as supporting text by default.' } },
+            props: { ...textElementAttributes, class: { zh: '合并到 Reka UI 描述原语的 CSS 类，默认使用辅助说明文字样式。', en: 'CSS classes merged onto the Reka UI description primitive, styled as supporting text by default.' } },
             slots: { default: { zh: '面板的辅助说明，用于无障碍描述关联；插槽没有有效内容时不渲染描述元素。', en: 'Supporting panel text used for its accessible description. The description element is omitted when the slot has no meaningful content.' } },
         },
         SheetFooter: {
@@ -25,7 +26,7 @@ const content = {
             slots: { default: { zh: '面板标题、描述与其他头部内容。', en: 'The panel title, description, and other header content.' } },
         },
         SheetTitle: {
-            props: { class: { zh: '合并到 Reka UI 标题原语的 CSS 类，默认使用粗体标题样式。', en: 'CSS classes merged onto the Reka UI title primitive, styled as a bold heading by default.' } },
+            props: { ...textElementAttributes, class: { zh: '合并到 Reka UI 标题原语的 CSS 类，默认使用粗体标题样式。', en: 'CSS classes merged onto the Reka UI title primitive, styled as a bold heading by default.' } },
             slots: { default: { zh: '面板标题，用于无障碍名称关联；插槽没有有效内容时不渲染标题元素。', en: 'The panel title used for its accessible name. The title element is omitted when the slot has no meaningful content.' } },
         },
     },
