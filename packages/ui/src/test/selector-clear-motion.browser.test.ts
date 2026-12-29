@@ -169,6 +169,8 @@ describe('选择器清除按钮位置', () => {
             host.style.width = '144px'
             const text = trigger.querySelector('span')!
             expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth)
+            Object.assign(text.style, { fontFamily: 'monospace', letterSpacing: '0.12em' })
+            expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth)
             expect(clear.getBoundingClientRect().width).toBeGreaterThanOrEqual(MIN_CLEAR_SIZE)
         } finally {
             document.documentElement.style.fontSize = previousSize

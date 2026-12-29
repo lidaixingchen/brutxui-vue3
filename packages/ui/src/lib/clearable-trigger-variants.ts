@@ -5,7 +5,7 @@ import { FOCUS_RING_CLASSES } from './utils'
 export const clearableTriggerTransition = 'transition-[translate,box-shadow,background-color,border-color,color,opacity] duration-150 motion-reduce:transition-none'
 
 // 为选中值、清除动作与展开图标留出空间，窄栏优先压缩两侧内边距。
-export const selectionTriggerInsets = 'px-[clamp(--spacing(1),50%_-_--spacing(12),var(--selection-padding,--spacing(4)))]'
+export const selectionTriggerInsets = 'px-[clamp(--spacing(0.5),50%_-_--spacing(12),var(--selection-padding,--spacing(4)))]'
 export const selectionClearSlotAttrs = {
     'data-clear-slot': '',
     class: 'ms-auto size-6 shrink-0',

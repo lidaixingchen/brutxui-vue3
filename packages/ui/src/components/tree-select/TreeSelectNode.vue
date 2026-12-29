@@ -8,11 +8,9 @@ import { collectionItemAttrs } from '@/lib/collection-item-attributes'
 import { getOwnedTreeItem, getTreeNavigationKey, getVisibleTreeItems, isEnabledTreeItem, treeItemAttrs, useTreeNodeRtl } from '@/lib/tree-focus'
 import { treeSelectNodeVariants } from './tree-select-variants'
 import { canNavigateTreeSelectNode, treeSelectVisibleChildrenKey } from './tree-select-search'
-import { BASE_INDENT_TREE_SELECT, treeChevronBaseClass, treeChevronRtlClass, treeChevronExpandedClass, treeIndentStyle, treeLabelBaseClass, treeDecorationClasses, treeLabelAttrs } from '@/lib/tree-variants'
-import { iconSizeVariants } from '@/lib/icon-size-variants'
+import { BASE_INDENT_TREE_SELECT, treeIconSlotClasses, treeCheckClasses, treeChevronBaseClass, treeChevronRtlClass, treeChevronExpandedClass, treeIndentStyle, treeLabelBaseClass, treeDecorationClasses, treeLabelAttrs } from '@/lib/tree-variants'
 import type { TreeNode } from './tree-select-types'
 
-const ICON_SIZE_CLASSES = iconSizeVariants({ size: 'md' })
 const treeItemRef = ref<HTMLDivElement | null>(null)
 const rtl = useTreeNodeRtl(treeItemRef)
 
@@ -66,15 +64,12 @@ const indentStyle = computed(() => treeIndentStyle(props.depth, BASE_INDENT_TREE
 const labelClasses = computed(() => cn(treeLabelBaseClass, 'flex-1'))
 
 const chevronClasses = computed(() =>
-    cn(ICON_SIZE_CLASSES, treeChevronBaseClass, isExpanded.value ? treeChevronExpandedClass : rtl.value && treeChevronRtlClass)
+    cn(treeIconSlotClasses, treeChevronBaseClass, isExpanded.value ? treeChevronExpandedClass : rtl.value && treeChevronRtlClass)
 )
 const checkSlotClasses = computed(() => cn(
-    ICON_SIZE_CLASSES,
-    'flex-shrink-0',
+    treeIconSlotClasses,
     !isLeaf.value && !isSelected.value && '@max-3xs/tree:hidden',
 ))
-const checkClasses = computed(() => cn(ICON_SIZE_CLASSES, 'stroke-[3]'))
-const spacerClasses = cn(ICON_SIZE_CLASSES, 'flex-shrink-0')
 
 function handleClick() {
     if (!enabled.value) return
@@ -242,8 +237,8 @@ function handleBlur() {
                 :class="chevronClasses"
                 aria-hidden="true"
             />
-            <Folder v-else-if="!isLeaf" :class="spacerClasses" aria-hidden="true" />
-            <span v-else :class="spacerClasses" />
+            <Folder v-else-if="!isLeaf" :class="treeIconSlotClasses" aria-hidden="true" />
+            <span v-else :class="treeIconSlotClasses" />
 
             <FolderOpen v-if="isExpanded" :class="treeDecorationClasses" aria-hidden="true" />
             <Folder v-else-if="hasVisibleChildren" :class="treeDecorationClasses" aria-hidden="true" />
@@ -251,7 +246,7 @@ function handleBlur() {
 
             <span :class="labelClasses" v-bind="treeLabelAttrs">{{ node.label }}</span>
             <span :class="checkSlotClasses" aria-hidden="true">
-                <Check v-if="isSelected" :class="checkClasses" />
+                <Check v-if="isSelected" :class="treeCheckClasses" />
             </span>
         </div>
 

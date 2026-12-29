@@ -47,10 +47,14 @@ it.each(['select', 'single', 'checkbox'] as const)('%s 在大字窄栏内保持�
         const label = row('leaf').querySelector<HTMLElement>('[data-tree-label]')!
         const mark = row('leaf').querySelector(mode === 'checkbox' ? '[role="checkbox"]' : '[aria-hidden="true"] > svg')!
         expect(mark.getBoundingClientRect().width).toBeGreaterThan(0)
-        expect(label.clientHeight).toBeLessThanOrEqual(Math.ceil(parseFloat(getComputedStyle(label).lineHeight)))
+        const lineHeight = Math.ceil(parseFloat(getComputedStyle(label).lineHeight))
+        expect(label.clientHeight).toBeLessThanOrEqual(lineHeight)
         for (const element of [tree, ...tree.querySelectorAll('[data-tree-label]')]) {
             expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth)
         }
+        Object.assign(label.style, { fontFamily: 'monospace', letterSpacing: '0.12em' })
+        expect(label.clientHeight).toBeLessThanOrEqual(lineHeight)
+        expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth)
     } finally {
         wrapper.unmount()
         document.documentElement.style.fontSize = originalSize

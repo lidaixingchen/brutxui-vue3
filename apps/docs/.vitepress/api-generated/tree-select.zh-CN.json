@@ -896,7 +896,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelectNode.vue",
-            "line": 22
+            "line": 20
           },
           "origin": "declared",
           "required": true,
@@ -920,7 +920,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelectNode.vue",
-            "line": 23
+            "line": 21
           },
           "origin": "declared",
           "required": true,
@@ -944,7 +944,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelectNode.vue",
-            "line": 24
+            "line": 22
           },
           "origin": "declared",
           "required": true,
@@ -968,7 +968,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelectNode.vue",
-            "line": 25
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -1003,7 +1003,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelectNode.vue",
-            "line": 26
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -1035,7 +1035,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelectNode.vue",
-            "line": 27
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -1067,7 +1067,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelectNode.vue",
-            "line": 28
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -1103,7 +1103,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelectNode.vue",
-            "line": 29
+            "line": 27
           },
           "origin": "declared",
           "required": false,

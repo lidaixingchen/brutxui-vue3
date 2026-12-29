@@ -1662,7 +1662,6 @@
       "element-direction.ts",
       "env.ts",
       "field-attributes.ts",
-      "icon-size-variants.ts",
       "selection-keyboard.ts",
       "tree-focus.ts",
       "tree-variants.ts"

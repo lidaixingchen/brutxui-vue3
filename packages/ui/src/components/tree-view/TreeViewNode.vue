@@ -4,12 +4,11 @@ import { Check, ChevronRight, File, Folder, FolderOpen, Loader2, RotateCw } from
 import { cn } from '@/lib/utils';
 import { canHandleSelectionKey } from '@/lib/selection-keyboard';
 import { useLocale } from '@/composables/useLocale';
-import { iconSizeVariants } from '@/lib/icon-size-variants';
 import { treeItemVariants } from './tree-view-variants';
 import { getCheckStateMap, isTreeViewLeaf, TREE_CHECK_STATES_KEY, TREE_FILTER_VISIBLE_IDS_KEY, TREE_TAB_STOP_ID_KEY } from './tree-view-utils';
 import { collectionItemAttrs } from '@/lib/collection-item-attributes';
 import { getTreeNavigationKey, treeItemAttrs, useTreeNodeRtl } from '@/lib/tree-focus';
-import { BASE_INDENT_TREE_VIEW, treeChevronBaseClass, treeChevronRtlClass, treeChevronExpandedClass, treeIndentStyle, treeLabelBaseClass, treeDecorationClasses, treeLabelAttrs } from '@/lib/tree-variants';
+import { BASE_INDENT_TREE_VIEW, treeIconSlotClasses, treeCheckClasses, treeChevronBaseClass, treeChevronRtlClass, treeChevronExpandedClass, treeIndentStyle, treeLabelBaseClass, treeDecorationClasses, treeLabelAttrs } from '@/lib/tree-variants';
 import Button from '../button/Button.vue';
 import Checkbox from '../checkbox/Checkbox.vue';
 import type { CheckState, SelectionMode, TreeNode, TreeViewContext } from './types';
@@ -63,7 +62,6 @@ const treeItemRef = ref<HTMLDivElement | null>(null);
 const rtl = useTreeNodeRtl(treeItemRef);
 const isFocused = ref(false);
 const isFocusVisible = ref(false);
-const selectionMarkSizeClasses = iconSizeVariants({ size: 'md' });
 const isHighlighted = computed(() => props.highlightedId === undefined
     ? isFocused.value
     : props.highlightedId === props.node.id)
@@ -172,9 +170,8 @@ const labelClasses = computed(() => cn(
     'flex-1',
     isCheckboxMode.value && isSelected.value && 'underline underline-offset-4 decoration-2',
 ))
-const selectionMarkSlotClasses = computed(() => cn(selectionMarkSizeClasses, 'shrink-0 @max-3xs/tree:size-3'));
 
-const arrowSlotClass = computed(() => cn('size-4 shrink-0 @max-3xs/tree:size-3', isLoading.value && '@max-3xs/tree:hidden'));
+const arrowSlotClass = computed(() => cn(treeIconSlotClasses, isLoading.value && '@max-3xs/tree:hidden'));
 const chevronClass = computed(() =>
     cn(arrowSlotClass.value, treeChevronBaseClass, isExpanded.value ? treeChevronExpandedClass : rtl.value && treeChevronRtlClass)
 )
@@ -357,10 +354,10 @@ defineExpose({ focus, nodeId: props.node.id });
 
             <span
                 v-if="!isCheckboxMode"
-                :class="selectionMarkSlotClasses"
+                :class="treeIconSlotClasses"
                 aria-hidden="true"
             >
-                <Check v-if="isSelected" class="size-full stroke-3" />
+                <Check v-if="isSelected" :class="treeCheckClasses" />
             </span>
 
             <Button
