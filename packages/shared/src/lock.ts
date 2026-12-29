@@ -447,6 +447,17 @@ function fileErrorIs(error: unknown, ...codes: string[]): boolean {
     return error instanceof Error && codes.some(code => 'code' in error ? error.code === code : error.message.startsWith(`${code}:`))
 }
 
+async function isClaimParentRace(adapter: FileSystemAdapter, directory: string, error: unknown): Promise<boolean> {
+    if (fileErrorIs(error, 'ENOENT')) return true
+    // 递归 mkdir 在检查已存在的父目录前遇到并发释放，也会以该父目录为路径报告 ENOTDIR。
+    if (!fileErrorIs(error, 'ENOTDIR') || !(error instanceof Error && 'path' in error && error.path === directory)) return false
+    try {
+        return (await adapter.lstat(directory)).isDirectory()
+    } catch (statError) {
+        return fileErrorIs(statError, 'ENOENT')
+    }
+}
+
 async function removeEmptyAdapterDirectory(adapter: FileSystemAdapter, directory: string): Promise<void> {
     try {
         await adapter.remove(directory, { recursive: false, force: true })
@@ -495,19 +506,18 @@ export async function acquireAdapterFileLock(
             }
         }
     }
-    try {
-        while (true) {
-            signal?.throwIfAborted()
-            try {
-                await adapter.ensureDir(prepared)
-                break
-            } catch (error) {
-                // 上一持有者释放时可能恰好移除了空的占用父目录。
-                const remaining = deadline - Date.now()
-                if (!fileErrorIs(error, 'ENOENT') || remaining <= 0 || !await adapter.pathExists(options.cacheDir)) throw error
-                await delay(Math.min(options.pollIntervalMs, remaining), undefined, { signal })
-            }
+    while (true) {
+        signal?.throwIfAborted()
+        try {
+            await adapter.ensureDir(prepared)
+            break
+        } catch (error) {
+            const remaining = deadline - Date.now()
+            if (remaining <= 0 || !await isClaimParentRace(adapter, directory, error) || !await adapter.pathExists(options.cacheDir)) throw error
+            await delay(Math.min(options.pollIntervalMs, remaining), undefined, { signal })
         }
+    }
+    try {
         await adapter.writeFile(path.join(prepared, owner), '')
         while (true) {
             signal?.throwIfAborted()

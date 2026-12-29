@@ -5,6 +5,7 @@ import path from 'node:path'
 import os from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { acquireAdapterFileLock, acquireFileLock, acquireGenerateLock, withGenerateLock } from '../src/lock.js'
+import { DiskFileSystemAdapter } from '../src/fs/disk-fs.js'
 import { MemoryFileSystemAdapter } from '../src/fs/memory-fs.js'
 
 const REPOSITORY_ROOT = path.resolve(__dirname, '../../..')
@@ -48,7 +49,11 @@ describe('adapter lock claims', () => {
         }
     })
 
-    it('recreates a claim parent released while a competing writer prepares its directory', async () => {
+    it.each([
+        { code: 'ENOENT', recreated: false },
+        { code: 'ENOTDIR', recreated: false },
+        { code: 'ENOTDIR', recreated: true },
+    ])('retries claim preparation after parent removal ($code, recreated: $recreated)', async ({ code, recreated }) => {
         const adapter = new MemoryFileSystemAdapter()
         const lockPath = path.resolve('workspace.lock')
         const directory = path.join(path.dirname(lockPath), '.brutx-lock-claims')
@@ -58,7 +63,8 @@ describe('adapter lock claims', () => {
             expect(path.dirname(prepared)).toBe(directory)
             await release()
             expect(await adapter.pathExists(directory)).toBe(false)
-            throw Object.assign(new Error('claim parent released'), { code: 'ENOENT' })
+            if (recreated) await ensureDir(directory)
+            throw Object.assign(new Error('claim parent released'), { code, path: code === 'ENOENT' ? prepared : directory })
         }).mockImplementation(ensureDir)
         try {
             const next = await acquireAdapterFileLock(adapter, lockPath, 'second', AbortSignal.timeout(ADAPTER_LOCK_TIMEOUT_MS))
@@ -67,6 +73,34 @@ describe('adapter lock claims', () => {
         } finally {
             contention.mockRestore()
         }
+    })
+
+    it.each(['project', 'file'])('propagates directory errors without cleanup for an invalid %s path', async target => {
+        const adapter = new MemoryFileSystemAdapter()
+        const lockPath = path.resolve('workspace.lock')
+        const root = path.dirname(lockPath)
+        const directory = path.join(root, '.brutx-lock-claims')
+        if (target === 'file') await adapter.writeFile(directory, 'project data')
+        else await adapter.ensureDir(root)
+        const error = Object.assign(new Error('invalid path'), { code: 'ENOTDIR', path: target === 'file' ? directory : root })
+        const prepare = vi.spyOn(adapter, 'ensureDir').mockRejectedValue(error)
+        const remove = vi.spyOn(adapter, 'remove')
+        await expect(acquireAdapterFileLock(adapter, lockPath, 'workspace', AbortSignal.timeout(ADAPTER_LOCK_TIMEOUT_MS))).rejects.toBe(error)
+        expect(prepare).toHaveBeenCalledOnce()
+        expect(remove).not.toHaveBeenCalled()
+    })
+
+    it('cancels preparation when the shared claim parent disappears', async () => {
+        const adapter = new MemoryFileSystemAdapter()
+        const lockPath = path.resolve('workspace.lock')
+        await adapter.ensureDir(path.dirname(lockPath))
+        const controller = new AbortController()
+        const prepare = vi.spyOn(adapter, 'ensureDir').mockImplementation(async prepared => {
+            controller.abort()
+            throw Object.assign(new Error('claim parent released'), { code: 'ENOTDIR', path: path.dirname(prepared) })
+        })
+        await expect(acquireAdapterFileLock(adapter, lockPath, 'workspace', controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+        expect(prepare).toHaveBeenCalledOnce()
     })
 
     it('recovers an empty claim on an adapter that rejects replacement directories', async () => {
@@ -168,6 +202,18 @@ describe('Generation Lock Contract', () => {
         } catch {
             // ignore cleanup errors
         }
+    })
+
+    it('preserves a file occupying the adapter claim parent and reports the original mkdir error', async () => {
+        const adapter = new DiskFileSystemAdapter()
+        const lockPath = path.join(tempDir, 'project.lock')
+        const directory = path.join(tempDir, '.brutx-lock-claims')
+        fs.writeFileSync(directory, 'project data')
+        const prepare = vi.spyOn(adapter, 'ensureDir')
+        await expect(acquireAdapterFileLock(adapter, lockPath, 'project', AbortSignal.timeout(ADAPTER_LOCK_TIMEOUT_MS)))
+            .rejects.toMatchObject({ code: expect.stringMatching(/^(?:ENOTDIR|EEXIST)$/), syscall: 'mkdir' })
+        expect(prepare).toHaveBeenCalledOnce()
+        expect(fs.readFileSync(directory, 'utf8')).toBe('project data')
     })
 
     it('keeps the parent directory lifecycle with the file lock caller', async () => {
