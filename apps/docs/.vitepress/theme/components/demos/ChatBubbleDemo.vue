@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
-import { Button, ChatBubble, ChatContainer, Label, RadioGroup, RadioGroupItem, Toggle, type ChatMessage } from 'brutx-ui-vue'
+import { computed, ref } from 'vue'
+import { Button, ChatBubble, ChatContainer, Toggle, type ChatMessage } from 'brutx-ui-vue'
+import DemoChoices from '@/theme/components/DemoChoices.vue'
 import { useI18n } from '@/theme/lib/i18n'
 
 const { text } = useI18n()
@@ -20,8 +21,6 @@ const messages = computed<ChatMessage[]>(() => [
     },
 ])
 
-const colorId = useId()
-const sizeId = useId()
 const colors = computed(() => [
     { value: 'default', label: text('默认', 'Default') },
     { value: 'primary', label: text('主色', 'Primary') },
@@ -64,24 +63,8 @@ const size = ref<(typeof sizes.value)[number]['value']>('default')
         <div class="space-y-3">
             <h3 class="text-base font-black">{{ text('发出消息的样式', 'Outgoing message style') }}</h3>
             <div class="space-y-4 rounded-brutal border-3 border-brutal bg-brutal-bg p-3 text-brutal-fg shadow-brutal @sm:p-4">
-                <div class="space-y-1">
-                    <p :id="colorId" class="text-sm font-bold">{{ text('配色', 'Color') }}</p>
-                    <RadioGroup v-model="color" :aria-labelledby="colorId" orientation="horizontal" class="flex flex-wrap gap-x-3 gap-y-2">
-                        <div v-for="item in colors" :key="item.value" class="flex items-center gap-1">
-                            <RadioGroupItem :id="`${colorId}-${item.value}`" :value="item.value" />
-                            <Label :for="`${colorId}-${item.value}`">{{ item.label }}</Label>
-                        </div>
-                    </RadioGroup>
-                </div>
-                <div class="space-y-1">
-                    <p :id="sizeId" class="text-sm font-bold">{{ text('尺寸', 'Size') }}</p>
-                    <RadioGroup v-model="size" :aria-labelledby="sizeId" orientation="horizontal" class="flex flex-wrap gap-x-3 gap-y-2">
-                        <div v-for="item in sizes" :key="item.value" class="flex items-center gap-1">
-                            <RadioGroupItem :id="`${sizeId}-${item.value}`" :value="item.value" />
-                            <Label :for="`${sizeId}-${item.value}`">{{ item.label }}</Label>
-                        </div>
-                    </RadioGroup>
-                </div>
+                <DemoChoices v-model="color" :label="text('配色', 'Color')" :options="colors" label-placement="above" />
+                <DemoChoices v-model="size" :label="text('尺寸', 'Size')" :options="sizes" label-placement="above" />
                 <ChatBubble
                     :message="{ id: 'sample', variant: 'sent', name: text('我', 'Me'), content: text('可以开印了。', 'Ready to print.'), status: 'read' }"
                     :color="color"

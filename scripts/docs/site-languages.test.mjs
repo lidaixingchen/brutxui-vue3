@@ -310,6 +310,39 @@ test('标签示例关联必填控件，邮箱格式提示跟随输入修正', as
     }
 })
 
+test('演示单选组按页面语言命名，切换选项后更新对应内容', async t => {
+    const browser = await launchSiteBrowser()
+    t.after(() => browser.close())
+    const narrowScreen = { width: 320, height: 824 }
+    const page = await createSitePage(browser, narrowScreen)
+    for (const locale of ['', 'en/']) {
+        const text = (zh, en) => locale === 'en/' ? en : zh
+        const preview = page.locator('[data-brutx-preview]')
+        async function openDemo(name) {
+            assert.equal((await page.goto(url(component(locale, name)).href)).status(), 200)
+            await page.waitForFunction(() => Boolean(document.querySelector('#app')?.__vue_app__))
+        }
+        async function select(groupName, option) {
+            const group = preview.getByRole('radiogroup', { name: groupName, exact: true })
+            await group.getByRole('radio', { name: option, exact: true }).click()
+            await group.getByRole('radio', { name: option, exact: true, checked: true }).waitFor()
+            assert.ok(await group.evaluate(node => node.scrollWidth <= node.clientWidth), groupName)
+        }
+        await openDemo('chat-bubble')
+        await select(text('配色', 'Color'), text('主色', 'Primary'))
+        await select(text('尺寸', 'Size'), text('大号', 'Large'))
+        await openDemo('code-block')
+        await select(text('编程语言', 'Language'), 'Python')
+        await preview.getByText('print.py', { exact: true }).waitFor()
+        await openDemo('statistic')
+        await select(text('印刷周报', 'Weekly print report'), text('上周', 'Last week'))
+        await preview.getByText(text('上周的数据用作比较基准。', 'Last week is the baseline for comparison.'), { exact: true }).waitFor()
+        await openDemo('timeline')
+        await select(text('排列方式', 'Layout'), text('横排', 'Horizontal'))
+        await preview.getByText(text('横向滑动', 'Swipe sideways')).waitFor()
+    }
+})
+
 test('级联示例按语言显示路径，单选、多选和任意层级可独立操作', async t => {
     const browser = await launchSiteBrowser()
     t.after(() => browser.close())

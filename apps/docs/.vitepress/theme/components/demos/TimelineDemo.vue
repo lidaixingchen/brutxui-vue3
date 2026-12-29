@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
-import { Label, RadioGroup, RadioGroupItem, Timeline, TimelineConnector, TimelineContent, TimelineDot, TimelineItem, TimelineSeparator } from 'brutx-ui-vue'
+import { Timeline, TimelineConnector, TimelineContent, TimelineDot, TimelineItem, TimelineSeparator } from 'brutx-ui-vue'
+import DemoChoices from '@/theme/components/DemoChoices.vue'
+import { demoChoices } from '@/theme/lib/demo-choices'
 import { useI18n } from '@/theme/lib/i18n'
 
 const { text } = useI18n()
@@ -11,6 +13,7 @@ const layouts = computed(() => ({
     alternate: text('交替', 'Alternate'),
     horizontal: text('横排', 'Horizontal'),
 }))
+const layoutOptions = computed(() => demoChoices(layouts.value))
 const layout = ref<keyof typeof layouts.value>('alternate')
 const horizontal = computed(() => layout.value === 'horizontal')
 const events = computed(() => [
@@ -28,17 +31,7 @@ const current = computed(() => events.value.at(-1))
     <div class="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-4 wrap-anywhere">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b-3 border-brutal pb-3">
             <h3 :id="heading" class="text-lg font-black">{{ text('海报印刷日志', 'Poster print log') }}</h3>
-            <RadioGroup
-                v-model="layout"
-                orientation="horizontal"
-                :aria-label="text('排列方式', 'Layout')"
-                class="flex flex-wrap gap-x-4 gap-y-2"
-            >
-                <div v-for="(label, value) in layouts" :key="value" class="flex min-w-0 items-center gap-1">
-                    <RadioGroupItem :id="`${heading}-${value}`" :value="value" />
-                    <Label :for="`${heading}-${value}`">{{ label }}</Label>
-                </div>
-            </RadioGroup>
+            <DemoChoices v-model="layout" :options="layoutOptions" :label="text('排列方式', 'Layout')" label-placement="hidden" />
         </div>
         <p :id="hint" class="text-sm font-bold" aria-live="polite">
             <template v-if="horizontal">{{ text('横向滑动，或按 Tab 进入列表后使用左右方向键。', 'Swipe sideways, or Tab to the list and use the left and right arrow keys.') }}</template>
