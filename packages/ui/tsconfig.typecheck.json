@@ -1,11 +1,4 @@
 {
     "extends": "./tsconfig.json",
-    "compilerOptions": {
-        "noEmit": true,
-        "rootDir": "../..",
-        "paths": {
-            "@/*": ["./src/*"],
-            "brutx-ui-vue": ["./src/index.ts"]
-        }
-    }
+    "include": ["src", "scripts/api-docs/**/*.fixture.vue"]
 }

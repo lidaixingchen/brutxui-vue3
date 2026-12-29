@@ -12,17 +12,16 @@
         "skipLibCheck": true,
         "forceConsistentCasingInFileNames": true,
         "resolveJsonModule": true,
-        "declaration": true,
-        "declarationMap": true,
+        "noEmit": true,
         "isolatedModules": true,
         "noUnusedLocals": true,
         "noUnusedParameters": true,
         "noImplicitReturns": true,
         "noFallthroughCasesInSwitch": true,
-        "outDir": "./dist",
-        "rootDir": "./src",
+        "rootDir": "../..",
         "paths": {
-            "@/*": ["./src/*"]
+            "@/*": ["./src/*"],
+            "brutx-ui-vue": ["./src/index.ts"]
         },
         "types": ["vitest/globals", "node"]
     },

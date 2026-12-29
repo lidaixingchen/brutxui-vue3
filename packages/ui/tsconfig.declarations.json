@@ -2,6 +2,11 @@
     "extends": "./tsconfig.json",
     "compilerOptions": {
         "types": ["node", "vite/client"],
+        "rootDir": "./src",
+        "outDir": "./dist",
+        "noEmit": false,
+        "declaration": true,
+        "declarationMap": true,
         "emitDeclarationOnly": true,
         "noEmitOnError": true
     },
