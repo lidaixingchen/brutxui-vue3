@@ -192,13 +192,13 @@ const open = ref(false)
 > 注意：仅当内部过滤启用时（即未设置 `disable-filter`）写入 `filterSearch` 才会触发过滤逻辑；`disable-filter` 为 `true` 时内部过滤被禁用，写入不会影响项目显示。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Button, Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from 'brutx-ui-vue'
 
-const commandRef = ref()
+const commandRef = ref<InstanceType<typeof Command> | null>(null)
 
-function setSearch(query) {
+function setSearch(query: string) {
     if (commandRef.value) commandRef.value.filterSearch = query
 }
 </script>

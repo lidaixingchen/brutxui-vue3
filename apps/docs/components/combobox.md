@@ -26,11 +26,11 @@ description: 组合框（下拉搜索选择）组件，支持多选、单选，�
 ### 单选模式
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { Combobox } from 'brutx-ui-vue'
+import { Combobox, type ComponentProps } from 'brutx-ui-vue'
 
-const selected = ref(undefined)
+const selected = ref<ComponentProps<typeof Combobox>['modelValue']>()
 
 const options = [
     { value: 'vue', label: 'Vue' },
@@ -55,11 +55,11 @@ const options = [
 多选选项的勾选标记和 `aria-selected` 以父组件确认的 `modelValue` 为准。父组件可以接收 `update:modelValue` 后决定是否更新选择。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { Combobox } from 'brutx-ui-vue'
+import { Combobox, type ComponentProps } from 'brutx-ui-vue'
 
-const selected = ref([])
+const selected = ref<ComponentProps<typeof Combobox>['modelValue']>([])
 
 const options = [
     { value: 'vue', label: 'Vue' },
@@ -130,17 +130,17 @@ async function handleOpen(open: boolean) {
 - `Combobox`（`multiple`）：创建后**不关闭**下拉，便于继续选择或创建多项。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { Combobox } from 'brutx-ui-vue'
+import { Combobox, type ComponentProps } from 'brutx-ui-vue'
 
-const selected = ref(undefined)
+const selected = ref<ComponentProps<typeof Combobox>['modelValue']>()
 const options = ref([
     { value: 'vue', label: 'Vue' },
     { value: 'react', label: 'React' },
 ])
 
-function handleCreate(value) {
+function handleCreate(value: string) {
     options.value.push({ value: value.toLowerCase(), label: value })
     selected.value = value.toLowerCase()
 }
@@ -192,23 +192,24 @@ interface ComboboxOption {
 
 ## 程序化控制
 
-通过 ref 获取组件实例后，可读取 API 参考中列出的状态，并调用焦点方法。
+用 `v-model:open` 绑定面板状态。外部按钮可以展开选项，用户选择选项或按下 Escape 时父组件也会收到状态更新。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { Combobox } from 'brutx-ui-vue'
+import { Button, Combobox, type ComponentProps } from 'brutx-ui-vue'
 
-const comboboxRef = ref(null)
-
-function openDropdown() {
-    comboboxRef.value?.open = true
-}
+const open = ref(false)
+const selected = ref<ComponentProps<typeof Combobox>['modelValue']>()
+const options = [
+    { value: 'vue', label: 'Vue' },
+    { value: 'svelte', label: 'Svelte' },
+]
 </script>
 
 <template>
-    <Combobox ref="comboboxRef" v-model="selected" :options="options" />
-    <button @click="openDropdown">Open</button>
+    <Combobox v-model="selected" v-model:open="open" :options="options" aria-label="框架" />
+    <Button type="button" @click="open = true">选择框架</Button>
 </template>
 ```
 

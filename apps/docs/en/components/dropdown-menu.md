@@ -99,16 +99,17 @@ const showActivityBar = ref(false)
 ### Radio Items
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { DropdownMenuRoot as DropdownMenu, DropdownMenuTrigger, DropdownMenuRadioGroup } from 'reka-ui'
 import {
+    type ComponentProps,
     Button,
     DropdownMenuContent,
     DropdownMenuRadioItem,
 } from 'brutx-ui-vue'
 
-const position = ref('bottom')
+const position = ref<ComponentProps<typeof DropdownMenuRadioGroup>['modelValue']>('bottom')
 </script>
 
 <template>

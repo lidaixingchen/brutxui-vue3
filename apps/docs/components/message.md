@@ -79,25 +79,27 @@ function showPersistent() {
 每个方法均返回一个 `close` 函数，调用即可手动关闭对应消息。
 
 ```vue
-<script setup>
-import { useMessage } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Button, useMessage } from 'brutx-ui-vue'
 import { ref } from 'vue'
 
 const { info } = useMessage()
-const closeFn = ref(null)
+const closeFn = ref<ReturnType<typeof info> | null>(null)
 
 function open() {
+    closeFn.value?.()
     closeFn.value = info('加载中', '正在处理请求，请稍候...')
 }
 
 function close() {
     closeFn.value?.()
+    closeFn.value = null
 }
 </script>
 
 <template>
-    <button @click="open">打开消息</button>
-    <button @click="close">手动关闭</button>
+    <Button type="button" @click="open">打开消息</Button>
+    <Button type="button" @click="close">手动关闭</Button>
 </template>
 ```
 

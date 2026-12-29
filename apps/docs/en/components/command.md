@@ -193,13 +193,13 @@ const open = ref(false)
 > Note: Writing to `filterSearch` only triggers filtering logic when internal filtering is enabled (i.e., `disable-filter` is not set); when `disableFilter` is `true`, internal filtering is disabled and writes will not affect item display.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Button, Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from 'brutx-ui-vue'
 
-const commandRef = ref()
+const commandRef = ref<InstanceType<typeof Command> | null>(null)
 
-function setSearch(query) {
+function setSearch(query: string) {
     if (commandRef.value) commandRef.value.filterSearch = query
 }
 </script>

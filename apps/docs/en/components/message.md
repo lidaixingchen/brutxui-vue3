@@ -80,25 +80,27 @@ function showPersistent() {
 Every method returns a `close` function. Call it to manually dismiss the corresponding message.
 
 ```vue
-<script setup>
-import { useMessage } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Button, useMessage } from 'brutx-ui-vue'
 import { ref } from 'vue'
 
 const { info } = useMessage()
-const closeFn = ref(null)
+const closeFn = ref<ReturnType<typeof info> | null>(null)
 
 function open() {
+    closeFn.value?.()
     closeFn.value = info('Loading', 'Processing your request, please wait...')
 }
 
 function close() {
     closeFn.value?.()
+    closeFn.value = null
 }
 </script>
 
 <template>
-    <button @click="open">Open Message</button>
-    <button @click="close">Close Manually</button>
+    <Button type="button" @click="open">Open Message</Button>
+    <Button type="button" @click="close">Close Manually</Button>
 </template>
 ```
 

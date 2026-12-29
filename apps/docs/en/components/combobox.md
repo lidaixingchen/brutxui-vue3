@@ -27,11 +27,11 @@ Hover or use the arrow keys to highlight an option. Keyboard navigation adds an 
 ### Single-select Mode
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { Combobox } from 'brutx-ui-vue'
+import { Combobox, type ComponentProps } from 'brutx-ui-vue'
 
-const selected = ref(undefined)
+const selected = ref<ComponentProps<typeof Combobox>['modelValue']>()
 
 const options = [
     { value: 'vue', label: 'Vue' },
@@ -56,11 +56,11 @@ const options = [
 Checkmarks and `aria-selected` reflect the `modelValue` supplied by the parent. The parent can decide whether to update the selection after receiving `update:modelValue`.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { Combobox } from 'brutx-ui-vue'
+import { Combobox, type ComponentProps } from 'brutx-ui-vue'
 
-const selected = ref([])
+const selected = ref<ComponentProps<typeof Combobox>['modelValue']>([])
 
 const options = [
     { value: 'vue', label: 'Vue' },
@@ -131,17 +131,17 @@ When `creative` is set to `true`, if no search matches are found and the input i
 - `Combobox` (`multiple`): Does **not** close the dropdown after creation, allowing continued selection or creation of multiple items.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { Combobox } from 'brutx-ui-vue'
+import { Combobox, type ComponentProps } from 'brutx-ui-vue'
 
-const selected = ref(undefined)
+const selected = ref<ComponentProps<typeof Combobox>['modelValue']>()
 const options = ref([
     { value: 'vue', label: 'Vue' },
     { value: 'react', label: 'React' },
 ])
 
-function handleCreate(value) {
+function handleCreate(value: string) {
     options.value.push({ value: value.toLowerCase(), label: value })
     selected.value = value.toLowerCase()
 }
@@ -186,6 +186,28 @@ interface ComboboxOption {
 <Combobox id="framework-select" :options="options" />
 ```
 
+## Programmatic control
+
+Bind the panel with `v-model:open` to open it from another button. The parent also receives updates when the user selects an option or presses Escape.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, Combobox, type ComponentProps } from 'brutx-ui-vue'
+
+const open = ref(false)
+const selected = ref<ComponentProps<typeof Combobox>['modelValue']>()
+const options = [
+    { value: 'vue', label: 'Vue' },
+    { value: 'svelte', label: 'Svelte' },
+]
+</script>
+
+<template>
+    <Combobox v-model="selected" v-model:open="open" :options="options" aria-label="Framework" />
+    <Button type="button" @click="open = true">Choose a framework</Button>
+</template>
+```
 
 ## FAQ
 
