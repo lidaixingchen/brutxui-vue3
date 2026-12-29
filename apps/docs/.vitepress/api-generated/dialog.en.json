@@ -4819,7 +4819,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dialog/DialogDescription.vue",
-            "line": 9
+            "line": 10
           },
           "origin": "declared",
           "required": false,
@@ -10494,7 +10494,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dialog/DialogTitle.vue",
-            "line": 9
+            "line": 10
           },
           "origin": "declared",
           "required": false,

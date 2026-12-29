@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { DialogDescription as DialogDescriptionPrimitive } from 'reka-ui'
+import { useDialogTextElement } from '@/lib/dialog-text'
 import type { TextElementAttributes } from '@/lib/native-element-attributes'
 import { cn } from '@/lib/utils'
 import { modalHeadingTextClasses } from '@/lib/modal-variants'
@@ -9,17 +10,19 @@ interface DialogDescriptionProps extends /* @vue-ignore */ TextElementAttributes
     class?: string
 }
 
+defineOptions({ inheritAttrs: false })
+
 const props = defineProps<DialogDescriptionProps>()
+
+const DescriptionElement = useDialogTextElement(DialogDescriptionPrimitive, 'description')
 
 const classes = computed(() =>
     cn(modalHeadingTextClasses, 'text-sm text-brutal-muted-foreground font-medium', props.class)
 )
-
-defineOptions({ inheritAttrs: false })
 </script>
 
 <template>
-    <DialogDescriptionPrimitive :class="classes" v-bind="{ 'data-dialog-description': '', ...$attrs }">
+    <DescriptionElement v-bind="$attrs" :class="classes">
         <slot />
-    </DialogDescriptionPrimitive>
+    </DescriptionElement>
 </template>

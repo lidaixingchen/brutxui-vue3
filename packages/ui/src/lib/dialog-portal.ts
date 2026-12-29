@@ -1,5 +1,6 @@
 import { injectDialogRootContext, type DialogContentEmits } from 'reka-ui'
 import { shallowRef, toRef, useTemplateRef, watch, type HTMLAttributes, type Ref } from 'vue'
+import { dialogTextId } from './dialog-text'
 import { getMutationObserverCtor } from './env'
 import { beginModalFocus } from './focus-visibility'
 import { useModalOverlayLayer } from './overlay-layer'
@@ -28,13 +29,6 @@ function bindReference(element: HTMLElement, name: string, generated: string, re
             if (element.getAttribute(name) === assigned) element.setAttribute(name, generated)
         },
     }
-}
-
-function memberId(panel: HTMLElement, selector: string, generated: string) {
-    const member = panel.querySelector<HTMLElement>(selector)
-    if (member) return member.id || null
-    // 插槽也可直接使用 Reka 的标题与说明原语。
-    return panel.contains(panel.ownerDocument.getElementById(generated)) ? generated : null
 }
 
 // 对话框原语会把打开时的焦点元素登记为本次的回焦目标。
@@ -73,9 +67,9 @@ export function useDialogPortal(zIndex?: Readonly<Ref<number | undefined>>) {
             if (!open || !panel) return
             const links = [
                 bindReference(panel, 'aria-labelledby', dialog.titleId,
-                    () => memberId(panel, '[data-dialog-title]', dialog.titleId)),
+                    () => dialogTextId(panel, 'title', dialog.titleId)),
                 bindReference(panel, 'aria-describedby', dialog.descriptionId,
-                    () => memberId(panel, '[data-dialog-description]', dialog.descriptionId)),
+                    () => dialogTextId(panel, 'description', dialog.descriptionId)),
             ]
             if (trigger) links.push(bindPanelTrigger({ triggerElement, open: dialog.open, contentId: dialog.contentId }, trigger, () => panel.id))
 

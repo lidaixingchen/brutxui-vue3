@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { defineComponent, h, ref } from 'vue'
-import { AlertDialogRoot, AlertDialogTrigger, DialogRoot, DialogTrigger } from 'reka-ui'
+import { AlertDialogRoot, AlertDialogTrigger, DialogRoot, DialogTrigger, injectDialogRootContext } from 'reka-ui'
 import { mount } from '@/test/browser-mount'
 import Button from '../button/Button.vue'
 import SheetContent from '../sheet/SheetContent.vue'
@@ -34,17 +34,25 @@ afterEach(() => {
 function renderPanel({ Root, Trigger, Title, Description, Content }: typeof variants[number], manual = false) {
     const suffix = ref('profile')
     const details = ref(true)
+    const custom = ref(true)
     const owner = 'editor'
     const name = 'editor-name'
     const info = 'editor-info'
+    const title = '个人设置'
+    const description = '选择可见范围'
+    let context: NonNullable<ReturnType<typeof injectDialogRootContext>>
+    const Heading = defineComponent(() => {
+        context = injectDialogRootContext()
+        return () => h('strong', title)
+    })
     mounted = mount(defineComponent(() => () => h(Root, null, () => [
         h(Trigger, manual ? { 'aria-controls': owner } : {}, () => '打开'),
         h(Content, {
             id: `panel-${suffix.value}`,
             ...(manual && { 'aria-labelledby': name, 'aria-describedby': info }),
         }, () => [
-            h(Title, { id: `heading-${suffix.value}` }, () => '个人设置'),
-            details.value ? h(Description, { id: `details-${suffix.value}` }, () => '选择可见范围') : null,
+            h(Title, custom.value ? { id: `heading-${suffix.value}` } : {}, () => h(Heading)),
+            details.value ? h(Description, custom.value ? { id: `details-${suffix.value}` } : {}, () => description) : null,
             manual ? h('section', { id: owner }, [
                 h('span', { id: name }, '编辑'),
                 h('span', { id: info }, '选择一项'),
@@ -55,6 +63,8 @@ function renderPanel({ Root, Trigger, Title, Description, Content }: typeof vari
     const trigger = mounted.element.querySelector<HTMLElement>('[aria-haspopup="dialog"]')!
 
     async function check() {
+        const titleId = custom.value ? `heading-${suffix.value}` : context.titleId
+        const descriptionId = custom.value ? `details-${suffix.value}` : context.descriptionId
         await expect.poll(() => {
             const panel = document.getElementById(`panel-${suffix.value}`)
             return [
@@ -64,13 +74,44 @@ function renderPanel({ Root, Trigger, Title, Description, Content }: typeof vari
             ]
         }).toEqual(manual
             ? [owner, name, info]
-            : [`panel-${suffix.value}`, `heading-${suffix.value}`, details.value ? `details-${suffix.value}` : null])
+            : [`panel-${suffix.value}`, titleId, details.value ? descriptionId : null])
+        const panel = document.getElementById(`panel-${suffix.value}`)!
+        const heading = panel.querySelector('h2')!
+        const label = document.getElementById(context.titleId)
+        const detail = document.getElementById(context.descriptionId)
+        const ids = Array.from(panel.querySelectorAll('[id]'), element => element.id)
+        expect(new Set(ids).size).toBe(ids.length)
+        expect(heading.id).toBe(titleId)
+        expect(heading.contains(label)).toBe(true)
+        expect(label?.textContent).toBe(title)
+        if (details.value) {
+            const paragraph = panel.querySelector('p')!
+            expect(paragraph.id).toBe(descriptionId)
+            expect(paragraph.contains(detail)).toBe(true)
+            expect(detail?.textContent).toBe(description)
+        } else {
+            expect(detail).toBeNull()
+        }
+        await expect.element(panel).toHaveAccessibleName(manual ? '编辑' : title)
+        await expect.element(panel).toHaveAccessibleDescription(manual ? '选择一项' : details.value ? description : '')
+        return heading.querySelector('strong')
     }
 
-    return { trigger, suffix, details, check }
+    return { trigger, suffix, details, custom, check }
 }
 
 describe.each(variants)('$name 面板关联', variant => {
+    it('移除和恢复自定义 ID 时复用原来的标题内容', async () => {
+        const { trigger, custom, check } = renderPanel(variant)
+        await userEvent.click(trigger)
+        const original = await check()
+        expect(original).not.toBeNull()
+        custom.value = false
+        expect(await check()).toBe(original)
+        custom.value = true
+        expect(await check()).toBe(original)
+    })
+
     it('触发器、标题和说明引用当前元素，重新打开后仍同步', async () => {
         const { trigger, suffix, details, check } = renderPanel(variant)
         await userEvent.click(trigger)

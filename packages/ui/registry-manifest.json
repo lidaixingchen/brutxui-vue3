@@ -50,12 +50,12 @@
     "directives": [],
     "lib": [
       "dialog-portal.ts",
+      "dialog-text.ts",
       "floating-animation-classes.ts",
       "focus-visibility.ts",
       "modal-backdrop.ts",
       "modal-variants.ts",
-      "native-element-attributes.ts",
-      "slot-utils.ts"
+      "native-element-attributes.ts"
     ]
   },
   "auth-card": {
@@ -684,6 +684,7 @@
     "lib": [
       "defaults.ts",
       "dialog-portal.ts",
+      "dialog-text.ts",
       "env.ts",
       "floating-animation-classes.ts",
       "focus-visibility.ts",
@@ -1270,12 +1271,12 @@
     "directives": [],
     "lib": [
       "dialog-portal.ts",
+      "dialog-text.ts",
       "focus-visibility.ts",
       "icon-size-variants.ts",
       "modal-backdrop.ts",
       "modal-variants.ts",
-      "native-element-attributes.ts",
-      "slot-utils.ts"
+      "native-element-attributes.ts"
     ]
   },
   "skeleton": {
