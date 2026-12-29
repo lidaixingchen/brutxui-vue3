@@ -5055,7 +5055,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/breadcrumb/BreadcrumbList.vue",
-            "line": 12
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -5090,7 +5090,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/breadcrumb/BreadcrumbList.vue",
-            "line": 14
+            "line": 13
           },
           "origin": "declared",
           "required": false,

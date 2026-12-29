@@ -26,6 +26,16 @@ describe('面包屑在窄栏内排版', () => {
             const list = wrapper.element as HTMLElement
             const separators = list.querySelectorAll('[data-brutx-breadcrumb-separator]')
             expect(separators).toHaveLength(2)
+            const paths = list.querySelectorAll(':scope > li')
+            expect(paths).toHaveLength(separators.length + 1)
+            expect(list.querySelector('li li')).toBeNull()
+            expect(paths[0]?.textContent).toBe('首页')
+            for (const [index, separator] of separators.entries()) {
+                const path = paths[index + 1]
+                expect(separator.parentElement).toBe(path)
+                expect(separator.getAttribute('aria-hidden')).toBe('true')
+                expect(path?.querySelector('a, [aria-current="page"]')).not.toBeNull()
+            }
             for (const width of COLUMN_WIDTHS) {
                 list.style.width = `${width}px`
                 expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth)
