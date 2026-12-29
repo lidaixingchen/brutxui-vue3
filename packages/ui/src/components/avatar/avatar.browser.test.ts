@@ -40,8 +40,12 @@ it('移除已加载的图片、换图失败和清空地址后均能显示回退�
 })
 
 const AVATAR_SIZES = ['sm', 'default', 'lg', 'xl'] as const
-const INITIALS = [NAME, 'WW']
 const TEXT_SPACING = { letterSpacing: '0.12em', wordSpacing: '0.16em', lineHeight: '1.5' }
+const INITIALS = [
+    { label: NAME, style: TEXT_SPACING },
+    { label: 'WW', style: TEXT_SPACING },
+    { label: NAME, style: { ...TEXT_SPACING, letterSpacing: '0.2em' } },
+]
 const SUBPIXEL_TOLERANCE = 1
 
 function expectSeparate(text: DOMRect, badge: DOMRect) {
@@ -52,9 +56,9 @@ function expectSeparate(text: DOMRect, badge: DOMRect) {
 
 it.each(['ltr', 'rtl'])('所有尺寸的双字姓名在 %s 和放宽字距下避开挂孔和状态图标', (dir) => {
     const fixture = mount(defineComponent({
-        setup: () => () => h('section', { dir }, AVATAR_SIZES.flatMap(size => INITIALS.map(label =>
+        setup: () => () => h('section', { dir }, AVATAR_SIZES.flatMap(size => INITIALS.map(({ label, style }) =>
             h(Avatar, { size, status: 'busy', lanyard: true }, () =>
-                h(AvatarFallback, { class: 'initials', style: TEXT_SPACING }, () => label)),
+                h(AvatarFallback, { class: 'initials', style }, () => label)),
         ))),
     }))
     onTestFinished(fixture.unmount)
