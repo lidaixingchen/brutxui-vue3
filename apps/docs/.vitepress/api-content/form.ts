@@ -1,3 +1,4 @@
+import { elementAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,6 +6,10 @@ const content = {
     members: {
         Form: {
             props: {
+                autocomplete: { zh: '指定表单字段默认使用的浏览器自动填充策略。', en: 'Sets the default browser autocomplete policy for the fields in this form.' },
+                novalidate: { zh: '跳过浏览器提交前的原生约束验证，表单配置的校验规则仍然生效。', en: 'Skips browser constraint validation on submit. Configured form validation rules still apply.' },
+                onInput: { zh: '监听表单内字段冒泡的原生输入事件。', en: 'Handles native input events bubbling from fields in this form.' },
+                onReset: elementAttributes.onReset,
                 inline: { zh: '让表单项在可换行的横向布局中排列。', en: 'Arranges form items in a wrapping horizontal layout.' },
                 labelPosition: { zh: 'left 与 right 将标签放在控件左侧并分别左对齐或右对齐；top 将标签放在控件上方。', en: 'left and right place labels to the left of controls with the corresponding alignment; top places labels above controls.' },
                 labelWidth: { zh: '横向标签布局的标签列宽度；数值按像素处理，字符串按 CSS 宽度处理，top 布局不使用此值。', en: 'The label-column width in horizontal label layouts. Numbers are pixels and strings are CSS widths; top layouts do not use this value.' },

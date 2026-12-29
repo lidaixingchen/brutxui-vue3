@@ -1,4 +1,4 @@
-import { cardActionAttributes } from '../api-native-attributes'
+import { cardActionAttributes, textElementAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -21,7 +21,7 @@ const content = {
             slots: { default: { zh: '卡片主体内容，通常组合 `CardHeader`、`CardContent` 和 `CardFooter`。', en: 'Card body content, commonly composed with `CardHeader`, `CardContent`, and `CardFooter`.' } },
         },
         CardContent: {
-            props: { class: { zh: '追加到卡片主内容区域的 CSS 类。', en: 'CSS classes added to the card main-content region.' } },
+            props: { ...textElementAttributes, class: { zh: '追加到卡片主内容区域的 CSS 类。', en: 'CSS classes added to the card main-content region.' } },
             slots: { default: { zh: '渲染在主内容区域中的卡片正文。', en: 'Card body content rendered in the main-content region.' } },
         },
         CardDescription: {

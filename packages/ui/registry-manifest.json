@@ -83,7 +83,8 @@
     ],
     "directives": [],
     "lib": [
-      "avatar-initials-variants.ts"
+      "avatar-initials-variants.ts",
+      "native-element-attributes.ts"
     ]
   },
   "backtop": {
@@ -237,7 +238,8 @@
     "lib": [
       "brutal-interaction-variants.ts",
       "card-activation.ts",
-      "env.ts"
+      "env.ts",
+      "native-element-attributes.ts"
     ]
   },
   "card-3d": {
@@ -1061,6 +1063,7 @@
       "action-handler.ts",
       "defaults.ts",
       "element-direction.ts",
+      "field-attributes.ts",
       "icon-size-variants.ts",
       "pagination-focus.ts"
     ]

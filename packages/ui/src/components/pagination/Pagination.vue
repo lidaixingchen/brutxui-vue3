@@ -2,6 +2,7 @@
 import { computed, ref, useId, watch } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from '@lucide/vue'
+import type { FieldNameAttributes } from '@/lib/field-attributes'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { paginationVariants, paginationButtonVariants } from './pagination-variants'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
@@ -25,7 +26,7 @@ const MIN_PAGE_THRESHOLD = 2
 const FIRST_PAGES_COUNT = 3
 const ELLIPSIS_COUNT = 1
 
-interface PaginationProps {
+interface PaginationProps extends /* @vue-ignore */ FieldNameAttributes {
     modelValue: number
     /** 总页数（与 total + pageSize 二选一） */
     totalPages?: number

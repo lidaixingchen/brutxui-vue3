@@ -26,7 +26,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 12
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -62,7 +62,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 14
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -94,7 +94,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 16
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -129,7 +129,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 18
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -165,7 +165,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 20
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -197,7 +197,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 21
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -229,7 +229,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 22
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -261,7 +261,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 23
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -277,6 +277,103 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aform_2FForm-props-onInput",
+          "name": "onInput",
+          "kind": "props",
+          "type": {
+            "text": "((payload: InputEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "监听表单内字段冒泡的原生输入事件。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/form/Form.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aform_2FForm-props-onReset",
+          "name": "onReset",
+          "kind": "props",
+          "type": {
+            "text": "((payload: Event) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "监听表单重置事件，适用于表单根元素；事件发生在 form 上。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/form/Form.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aform_2FForm-props-autocomplete",
+          "name": "autocomplete",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "指定表单字段默认使用的浏览器自动填充策略。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/form/Form.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aform_2FForm-props-novalidate",
+          "name": "novalidate",
+          "kind": "props",
+          "type": {
+            "text": "Booleanish | undefined",
+            "literals": [
+              "\"false\"",
+              "\"true\"",
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "跳过浏览器提交前的原生约束验证，表单配置的校验规则仍然生效。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/form/Form.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },
@@ -327,7 +424,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 218
+            "line": 220
           },
           "origin": "declared",
           "nullable": false,
@@ -346,7 +443,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 219
+            "line": 221
           },
           "origin": "declared",
           "nullable": false,
@@ -365,7 +462,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 220
+            "line": 222
           },
           "origin": "declared",
           "nullable": false,
@@ -384,7 +481,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 221
+            "line": 223
           },
           "origin": "declared",
           "nullable": false,
@@ -403,7 +500,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 222
+            "line": 224
           },
           "origin": "declared",
           "nullable": false,

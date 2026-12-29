@@ -75,6 +75,7 @@ describe('CopyToClipboard', () => {
             props: { text: 'pnpm add brutx-ui-vue' },
             attrs: {
                 id: 'copy-command',
+                title: '复制命令',
                 'aria-label': '复制命令',
                 'aria-describedby': 'command',
                 onClick: click,
@@ -84,12 +85,14 @@ describe('CopyToClipboard', () => {
         await nextTick()
         const button = wrapper.get('button')
         expect(button.attributes('id')).toBe('copy-command')
+        expect(button.attributes('title')).toBe('复制命令')
         expect(button.attributes('aria-label')).toBe('复制命令')
         expect(button.attributes('aria-describedby')).toBe('command')
         await button.trigger('click')
         expect(click).toHaveBeenCalledTimes(1)
         expect(writeText).toHaveBeenCalledTimes(1)
         const status = wrapper.get('[role="status"]')
+        expect(status.attributes('title')).toBeUndefined()
         expect(status.attributes('aria-label')).toBeUndefined()
         expect(status.text()).toBe('已复制')
         wrapper.unmount()

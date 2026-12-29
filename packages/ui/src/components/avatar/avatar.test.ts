@@ -250,6 +250,13 @@ describe('AvatarImage', () => {
 })
 
 describe('AvatarFallback', () => {
+    it('keeps decorative initials hidden from the accessible name', () => {
+        const wrapper = mount(Avatar, {
+            slots: { default: () => h(AvatarFallback, { 'aria-hidden': true }, () => 'JD') },
+        })
+        expect(wrapper.get('[aria-hidden="true"]').text()).toBe('JD')
+    })
+
     it('零延迟与移除延迟时立即显示，切换为正延迟时重新计时', async () => {
         const delayMs = ref<number | undefined>(0)
         const wrapper = mount(Avatar, {

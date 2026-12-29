@@ -123,16 +123,19 @@ it.each(layouts)('在$layout布局中保留网格的行列关系和双语操作�
 it('使用传入的标题关联命名网格', async () => {
     mounted = mount(defineComponent(() => () => [
         h('h2', { id: 'inventory-heading' }, 'Inventory'),
+        h('p', { id: 'inventory-help' }, 'Stock by product'),
         h(DataTable<(typeof rows)[number]>, {
             data: rows,
             columns: [{ id: 'name', accessorKey: 'name', header: 'Product' }],
             rowKey: 'id',
             'aria-label': 'Products',
             'aria-labelledby': 'inventory-heading',
+            'aria-describedby': 'inventory-help',
         }),
     ]))
 
     await expect.element(page.getByRole('grid')).toHaveAccessibleName('Inventory')
+    await expect.element(page.getByRole('grid')).toHaveAccessibleDescription('Stock by product')
 })
 
 it('无分页时，全选控件说明当前筛选范围并保留范围外的勾选', async () => {

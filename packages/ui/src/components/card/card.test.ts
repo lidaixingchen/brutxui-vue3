@@ -312,8 +312,10 @@ describe('CardDescription', () => {
 describe('CardContent', () => {
     it('renders slot content', () => {
         const wrapper = mount(CardContent, {
+            props: { id: 'details' },
             slots: { default: '<p>Body</p>' },
         })
+        expect(wrapper.attributes('id')).toBe('details')
         expect(wrapper.text()).toBe('Body')
     })
 

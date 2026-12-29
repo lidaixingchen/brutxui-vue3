@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
 import { AvatarFallback as AvatarFallbackPrimitive, type PrimitiveProps } from 'reka-ui'
+import type { TextElementAttributes } from '@/lib/native-element-attributes'
 import { cn } from '@/lib/utils'
 import { avatarFallbackVariants } from './avatar-variants'
 import { avatarKey } from './avatar-key'
 
-interface AvatarFallbackProps extends PrimitiveProps {
+interface AvatarFallbackProps extends PrimitiveProps, /* @vue-ignore */ TextElementAttributes {
     /** 回退内容延迟显示的毫秒数，省略或设为零时立即显示。 */
     delayMs?: number
     class?: string

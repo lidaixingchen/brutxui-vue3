@@ -1,3 +1,4 @@
+import { textElementAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const describe = (items: Record<string, [string, string]>) => Object.fromEntries(
@@ -19,12 +20,15 @@ const content = {
             slots: describe({ default: ['组合 AvatarImage 与 AvatarFallback 子组件。', 'Composes the AvatarImage and AvatarFallback subcomponents.'] }),
         },
         AvatarFallback: {
-            props: describe({
-                delayMs: ['回退内容出现前的等待毫秒数。省略或设为零时立即显示，更改延迟会重新计时。', 'Milliseconds to wait before showing the fallback. Omit it or set it to zero for immediate display. Changing the delay restarts the timer.'],
-                class: ['追加到回退内容根元素的 CSS 类。', 'CSS classes added to the fallback content root.'],
-                asChild: ['将根元素语义和属性合并到唯一的默认插槽子元素上；启用时 as 不生效。', 'Merges the root element’s semantics and attributes into the single default-slot child; when enabled, as is ignored.'],
-                as: ['指定根节点渲染成的 HTML 标签或 Vue 组件；asChild 优先。', 'Specifies the HTML tag or Vue component rendered as the root; asChild takes precedence.'],
-            }),
+            props: {
+                ...textElementAttributes,
+                ...describe({
+                    delayMs: ['回退内容出现前的等待毫秒数。省略或设为零时立即显示，更改延迟会重新计时。', 'Milliseconds to wait before showing the fallback. Omit it or set it to zero for immediate display. Changing the delay restarts the timer.'],
+                    class: ['追加到回退内容根元素的 CSS 类。', 'CSS classes added to the fallback content root.'],
+                    asChild: ['将根元素语义和属性合并到唯一的默认插槽子元素上；启用时 as 不生效。', 'Merges the root element’s semantics and attributes into the single default-slot child; when enabled, as is ignored.'],
+                    as: ['指定根节点渲染成的 HTML 标签或 Vue 组件；asChild 优先。', 'Specifies the HTML tag or Vue component rendered as the root; asChild takes precedence.'],
+                }),
+            },
             slots: describe({ default: ['图片不可用时显示的文字、图标或其他回退内容。', 'Text, an icon, or other fallback content shown when the image is unavailable.'] }),
         },
         AvatarImage: {

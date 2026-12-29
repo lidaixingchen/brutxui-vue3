@@ -1,3 +1,4 @@
+import { fieldNameAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,6 +6,7 @@ const content = {
     members: {
         Pagination: {
             props: {
+                ...fieldNameAttributes,
                 modelValue: { zh: '当前页码，从 1 开始并通过 v-model 同步；显示时会约束在可用页码范围内。', en: 'The current page number, starting at 1 and synchronized through v-model. Displayed values are clamped to the available page range.' },
                 totalPages: { zh: '显式总页数；提供时优先于 total 与 pageSize 的计算结果。', en: 'The explicit total page count, taking precedence over the total and pageSize calculation.' },
                 total: { zh: '数据总条数，用于计算总页数及显示 total 区域。', en: 'The total item count, used to calculate pages and display the total section.' },

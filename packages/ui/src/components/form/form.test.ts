@@ -193,6 +193,22 @@ function mountFormLayout(formProps: Record<string, unknown> = {}) {
 // Form component tests
 // ==============================
 describe('Form', () => {
+    it('保留原生自动填充设置并传递字段输入与重置事件', async () => {
+        const onInput = vi.fn()
+        const onReset = vi.fn()
+        const wrapper = mount(Form, {
+            props: { autocomplete: 'off', novalidate: true, onInput, onReset },
+            slots: { default: () => h('input') },
+        })
+        const form = wrapper.get('form')
+        expect(form.attributes('autocomplete')).toBe('off')
+        expect(form.element.noValidate).toBe(true)
+        await wrapper.get('input').trigger('input')
+        await form.trigger('reset')
+        expect(onInput).toHaveBeenCalledTimes(1)
+        expect(onReset).toHaveBeenCalledTimes(1)
+    })
+
     it('renders with default props', () => {
         const wrapper = mount(Form)
         expect(wrapper.find('form').exists()).toBe(true)

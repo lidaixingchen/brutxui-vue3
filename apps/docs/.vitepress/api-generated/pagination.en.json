@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue",
-            "line": 29
+            "line": 30
           },
           "origin": "declared",
           "required": true,
@@ -47,7 +47,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue",
-            "line": 31
+            "line": 32
           },
           "origin": "declared",
           "required": false,
@@ -79,7 +79,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue",
-            "line": 33
+            "line": 34
           },
           "origin": "declared",
           "required": false,
@@ -111,7 +111,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue",
-            "line": 35
+            "line": 36
           },
           "origin": "declared",
           "required": false,
@@ -143,7 +143,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue",
-            "line": 37
+            "line": 38
           },
           "origin": "declared",
           "required": false,
@@ -175,7 +175,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue",
-            "line": 39
+            "line": 40
           },
           "origin": "declared",
           "required": false,
@@ -210,7 +210,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue",
-            "line": 41
+            "line": 42
           },
           "origin": "declared",
           "required": false,
@@ -245,7 +245,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue",
-            "line": 43
+            "line": 44
           },
           "origin": "declared",
           "required": false,
@@ -280,7 +280,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue",
-            "line": 45
+            "line": 46
           },
           "origin": "declared",
           "required": false,
@@ -312,7 +312,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue",
-            "line": 46
+            "line": 47
           },
           "origin": "declared",
           "required": false,
@@ -347,7 +347,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue",
-            "line": 47
+            "line": 48
           },
           "origin": "declared",
           "required": false,
@@ -382,7 +382,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue",
-            "line": 48
+            "line": 49
           },
           "origin": "declared",
           "required": false,
@@ -419,7 +419,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue",
-            "line": 49
+            "line": 50
           },
           "origin": "declared",
           "required": false,
@@ -456,7 +456,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue",
-            "line": 50
+            "line": 51
           },
           "origin": "declared",
           "required": false,
@@ -488,7 +488,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue",
-            "line": 51
+            "line": 52
           },
           "origin": "declared",
           "required": false,
@@ -504,6 +504,52 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Apagination_2FPagination-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Supplies the accessible name of the root, such as the action of an icon-only button.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/pagination/Pagination.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Apagination_2FPagination-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that supply the root’s accessible name.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/pagination/Pagination.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },

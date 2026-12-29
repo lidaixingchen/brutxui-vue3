@@ -1,4 +1,5 @@
 import type { VNode } from 'vue'
+import type { ElementLabelAttributes } from '@/lib/field-attributes'
 
 /**
  * header 回调的上下文类型（不含 T，打破递归逆变）
@@ -51,7 +52,7 @@ export interface DataTableSpanMethodParams<T extends object = Record<string, unk
     columnIndex: number
 }
 
-export interface DataTableProps<T extends object> {
+export interface DataTableProps<T extends object> extends /* @vue-ignore */ ElementLabelAttributes {
     data: T[]
     columns: DataTableColumn<T>[]
     sortable?: boolean

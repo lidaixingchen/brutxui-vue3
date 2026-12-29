@@ -1,3 +1,4 @@
+import { elementLabelAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,6 +6,7 @@ const content = {
     members: {
         DataTable: {
             props: {
+                ...elementLabelAttributes,
                 class: { zh: '追加到表格根容器的自定义 CSS 类。', en: 'Custom CSS classes added to the table root container.' },
                 data: { zh: '要显示的行数据；泛型 T 会传递到列定义、行事件及编程接口。', en: 'The rows to display. Generic type T is carried through column definitions, row events, and the programmatic API.' },
                 columns: { zh: '表格列定义，控制列头、取值、排序、筛选、渲染及列布局。', en: 'The column definitions that control headers, value access, sorting, filtering, rendering, and column layout.' },

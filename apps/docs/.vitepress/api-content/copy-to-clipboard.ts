@@ -7,6 +7,7 @@ const content = {
         CopyToClipboard: {
             props: {
                 ...elementLabelAttributes,
+                title: elementAttributes.title,
                 onClick: elementAttributes.onClick,
                 text: { zh: '激活按钮时写入剪贴板的文本。更换文本会清空当前反馈，旧写入的结果也会被忽略。', en: 'The text to copy. Changing it clears the current feedback and ignores results from earlier writes.' },
                 duration: { zh: '成功或失败反馈的显示时长，单位为毫秒，最短为 100 毫秒。', en: 'How long success or failure feedback remains visible, in milliseconds, with a minimum of 100 ms.' },

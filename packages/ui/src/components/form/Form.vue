@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { provide, computed, ref, watch, onBeforeUnmount } from 'vue'
+import { provide, computed, ref, watch, onBeforeUnmount, type FormHTMLAttributes } from 'vue'
 import { prepareNativeFormReset, useAfterNativeFormReset } from '@/lib/native-form-reset'
 import { matchMedia } from '@/lib/env'
 import { cn } from '@/lib/utils'
@@ -7,7 +7,9 @@ import { formContextKey, formControlTargetKey, formSchemaValidationKey, type For
 import { getFieldValue, normalizedPath } from './form-schema'
 import { useFormValidation } from './form-validation'
 
-interface FormProps {
+type NativeFormAttributes = Pick<FormHTMLAttributes, 'autocomplete' | 'novalidate' | 'onInput' | 'onReset'>
+
+interface FormProps extends /* @vue-ignore */ NativeFormAttributes {
     /** 行内表单布局 */
     inline?: boolean
     /** 标签位置 */

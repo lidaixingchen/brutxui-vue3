@@ -15,7 +15,7 @@ type CopyToClipboardVariantProps = VariantProps<typeof copyToClipboardVariants>
 
 defineOptions({ inheritAttrs: false })
 
-type CopyAttributes = ElementLabelAttributes & Pick<ButtonHTMLAttributes, 'onClick'>
+type CopyAttributes = ElementLabelAttributes & Pick<ButtonHTMLAttributes, 'title' | 'onClick'>
 
 interface CopyToClipboardProps extends /* @vue-ignore */ CopyAttributes {
     text: string

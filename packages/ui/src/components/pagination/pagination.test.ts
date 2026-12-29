@@ -23,6 +23,14 @@ function getNavigationIcons(wrapper: ReturnType<typeof mount>) {
 }
 
 describe('Pagination', () => {
+    it('uses the supplied navigation label when several pagers share a page', () => {
+        const wrapper = mount(Pagination, {
+            props: { totalPages: 5, modelValue: FIRST_PAGE, 'aria-label': 'Orders' },
+            ...globalProvide,
+        })
+        expect(wrapper.get('nav').attributes('aria-label')).toBe('Orders')
+    })
+
     it('renders with default props', () => {
         const wrapper = mount(Pagination, {
             props: { totalPages: 5, modelValue: 1 },

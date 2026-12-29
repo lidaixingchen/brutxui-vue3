@@ -71,6 +71,8 @@ function handleSubmit(values: Record<string, unknown>) {
             :data="users"
             :columns="columns"
             row-key="id"
+            aria-labelledby="directory"
+            aria-describedby="directory-help"
             selectable
             @select="handleSelect"
         >
@@ -83,12 +85,13 @@ function handleSubmit(values: Record<string, unknown>) {
             :data="users"
             :columns="columns"
             row-key="id"
+            aria-label="Directory"
         />
 
-        <Form @submit="handleSubmit">
+        <Form autocomplete="off" novalidate @input="lastSubmittedValue = undefined" @submit="handleSubmit">
             <FormField name="username" />
         </Form>
-        <SubForm @submit="handleSubmit" />
+        <SubForm @reset="lastSubmittedValue = undefined" @submit="handleSubmit" />
 
         <Select
             v-model="selectedValue"
