@@ -40,7 +40,7 @@ const submenuOpen = ref(false)
             :style="scopeLayout"
             v-bind="testIdAttrs(`${scope.id}-scope`)"
         >
-            <TooltipRoot :default-open="true">
+            <TooltipRoot :open="true">
                 <TooltipTrigger as-child>
                     <Button v-bind="testIdAttrs(`${scope.id}-tooltip-trigger`)">{{ scope.id }} tooltip</Button>
                 </TooltipTrigger>

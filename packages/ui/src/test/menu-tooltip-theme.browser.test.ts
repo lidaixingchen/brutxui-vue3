@@ -155,6 +155,7 @@ describe('Tooltip 与 DropdownMenu 浮层的局部主题继承', () => {
         await userEvent.keyboard('{ArrowRight}')
         const submenu = await waitForPanel('pastel-dark-submenu-content')
 
+        expect(tooltip.dataset.state).toBe('instant-open')
         scope.className = 'theme-mono'
         for (const [property, value] of Object.entries(MUTATED_SCOPE_STYLE)) {
             scope.style.setProperty(property, value)
