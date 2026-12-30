@@ -1,6 +1,6 @@
 ---
 title: Form
-description: A complete form field wrapper with integrated Vee-Validate and Zod schema validation support.
+description: Organize fields, display errors, and submit forms with vee-validate. Use Zod 4 to write field rules.
 translated: true
 ---
 
@@ -18,10 +18,10 @@ A neo-brutalist style form system built on vee-validate, providing composable su
 
 <InstallationTabs componentName="form" />
 
-Form requires `vee-validate@^4.15.1`. The examples below also use the Zod adapter.
+Form requires `vee-validate@^4.15.1`. The username and email example also uses Zod 4. If you write your own field rules, you only need vee-validate.
 
 ```bash
-pnpm add 'vee-validate@^4.15.1' '@vee-validate/zod@^4.15.1' 'zod@^3.24.0'
+pnpm add 'vee-validate@^4.15.1' 'zod@^4.6.7'
 ```
 
 ## Usage
@@ -32,10 +32,11 @@ Changing field values or starting a new form validation invalidates a submission
 
 The instance method `validateField(path)` and vee-validate's form-context field validation use the same rules. The schema can validate paths without a separately registered field, such as `users[0].email` managed by `useFieldArray('users')`. The vee-validate context method returns `{ valid, errors }`, and the Form instance returns `valid`.
 
+The example uses `safeParse()` to return `true` or error messages for each field. Field rules preserve the input value, so `trim()` only affects the length check. To submit a trimmed username, use the value parsed by Zod in your submit handler.
+
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import { toTypedSchema } from '@vee-validate/zod'
 import { z } from 'zod'
 import { Form, FormField, FormItem, FormLabel, FormControl, FormDescription, FormMessage } from 'brutx-ui-vue/form'
 import { Input, Button } from 'brutx-ui-vue'
@@ -44,10 +45,18 @@ const submitted = ref(false)
 const initialValues = { username: '', email: '' }
 const minLength = 2
 const maxLength = 50
-const schema = toTypedSchema(z.object({
-    username: z.string().trim().min(minLength).max(maxLength),
-    email: z.string().email(),
-}))
+
+function fieldRule(field: z.ZodType) {
+    return (value: unknown) => {
+        const result = field.safeParse(value)
+        return result.success || result.error.issues.map(issue => issue.message)
+    }
+}
+
+const schema = {
+    username: fieldRule(z.string().trim().min(minLength, 'Username is too short').max(maxLength, 'Username is too long')),
+    email: fieldRule(z.email('Enter a valid email address')),
+}
 </script>
 
 <template>
@@ -440,7 +449,7 @@ Call `validate()`, `validateField()`, or submit the form as soon as `reset()` re
 
 **Q: Form validation is not triggered on submit. What's wrong?**
 
-A: Make sure you have correctly installed and configured the `vee-validate` and `@vee-validate/zod` dependencies, and that `validationSchema` is passed to the `Form` component. Additionally, each field that needs validation must be wrapped in a `FormField`, and the `FormField`'s `name` attribute must match the field name in the schema.
+A: Check that `vee-validate` is installed, that you passed `:validation-schema="schema"` to `Form`, and that the submit button uses `type="submit"`. To display errors next to a control, wrap it in `FormField`, include a `FormMessage`, and match the field's `name` to its path in the schema.
 
 **Q: How do I skip validation for certain steps in FormWizard?**
 

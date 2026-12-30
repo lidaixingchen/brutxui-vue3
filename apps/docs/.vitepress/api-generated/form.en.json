@@ -257,7 +257,7 @@
             "literals": [],
             "references": []
           },
-          "description": "A vee-validate schema, such as a field rule map or a converted Zod schema. Set, replace, or remove the schema after mounting while preserving field values. When present, the schema determines validation rules. Removing it restores rules registered on individual fields.",
+          "description": "A vee-validate schema, such as a field rule map or a TypedSchema. Set, replace, or remove the schema after mounting while preserving field values. When present, the schema determines validation rules. Removing it restores rules registered on individual fields.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",

@@ -257,7 +257,7 @@
             "literals": [],
             "references": []
           },
-          "description": "vee-validate 校验模式，支持字段规则映射或转换后的 Zod schema。表单挂载后可设置、替换或移除校验模式，字段值保持不变。提供校验模式时使用其中的规则，移除后使用字段自身注册的规则。",
+          "description": "vee-validate 校验模式，支持字段规则映射或 TypedSchema。表单挂载后可设置、替换或移除校验模式，字段值保持不变。提供校验模式时使用其中的规则，移除后使用字段自身注册的规则。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",

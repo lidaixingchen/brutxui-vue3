@@ -599,7 +599,7 @@ TreeNode: `{ id: string; label: string; children?: TreeNode[]; disabled?: boolea
 
 ## Form
 
-用 `Form` 配合 `vee-validate` 校验字段并提交。已有 Zod 校验规则时，可通过 `@vee-validate/zod` 的 `toTypedSchema()` 生成 `validation-schema`。
+用 `Form` 配合 `vee-validate@^4.15.1` 校验字段并提交。使用 `zod@^4.6.7` 时，可在 `validation-schema` 的字段规则中调用 `safeParse(value)`，成功时返回 `true`，失败时返回 `result.error.issues.map(issue => issue.message)`。需要转换后的数据时，在提交处理函数中使用 Zod 解析后的值。
 
 ### 基本用法
 

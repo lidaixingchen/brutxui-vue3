@@ -39,7 +39,7 @@ description: {一句话描述组件功能和特点，20-50 字}
 **需要额外安装依赖：**
 
 ```bash
-pnpm add 'vee-validate@^4.15.1' '@vee-validate/zod@^4.15.1' 'zod@^3.24.0'
+pnpm add 'vee-validate@^4.15.1' 'zod@^4.6.7'
 ```
 -->
 

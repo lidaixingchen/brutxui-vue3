@@ -1,6 +1,6 @@
 ---
 title: Form 表单
-description: 完整的表单字段包装器，集成了 Vee-Validate 与 Zod 模式校验支持。
+description: 使用 vee-validate 组织表单字段、显示错误并提交数据，支持用 Zod 4 编写字段规则。
 ---
 
 # Form 表单
@@ -17,10 +17,10 @@ description: 完整的表单字段包装器，集成了 Vee-Validate 与 Zod 模
 
 <InstallationTabs componentName="form" />
 
-Form 依赖 `vee-validate@^4.15.1`。下方示例同时使用 Zod 适配器。
+Form 依赖 `vee-validate@^4.15.1`。下面的用户名和邮箱示例还使用了 Zod 4。直接编写字段规则时只需安装 vee-validate。
 
 ```bash
-pnpm add 'vee-validate@^4.15.1' '@vee-validate/zod@^4.15.1' 'zod@^3.24.0'
+pnpm add 'vee-validate@^4.15.1' 'zod@^4.6.7'
 ```
 
 ## 用法
@@ -31,10 +31,11 @@ pnpm add 'vee-validate@^4.15.1' '@vee-validate/zod@^4.15.1' 'zod@^3.24.0'
 
 实例的 `validateField(path)` 与 vee-validate 表单上下文的字段校验使用同一套规则。校验模式可覆盖未单独注册的路径，例如由 `useFieldArray('users')` 管理的 `users[0].email`。vee-validate 的上下文方法返回 `{ valid, errors }`，Form 实例返回 `valid`。
 
+示例用 `safeParse()` 将每个字段的校验结果转换为 `true` 或错误消息。字段规则保留输入原值，`trim()` 只影响长度校验。如果提交时需要去掉首尾空格，请在提交处理函数中使用 Zod 解析后的值。
+
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import { toTypedSchema } from '@vee-validate/zod'
 import { z } from 'zod'
 import { Form, FormField, FormItem, FormLabel, FormControl, FormDescription, FormMessage } from 'brutx-ui-vue/form'
 import { Input, Button } from 'brutx-ui-vue'
@@ -43,10 +44,18 @@ const submitted = ref(false)
 const initialValues = { username: '', email: '' }
 const minLength = 2
 const maxLength = 50
-const schema = toTypedSchema(z.object({
-    username: z.string().trim().min(minLength, '用户名太短').max(maxLength, '用户名太长'),
-    email: z.string().email('请输入有效的邮箱地址'),
-}))
+
+function fieldRule(field: z.ZodType) {
+    return (value: unknown) => {
+        const result = field.safeParse(value)
+        return result.success || result.error.issues.map(issue => issue.message)
+    }
+}
+
+const schema = {
+    username: fieldRule(z.string().trim().min(minLength, '用户名太短').max(maxLength, '用户名太长')),
+    email: fieldRule(z.email('请输入有效的邮箱地址')),
+}
 </script>
 
 <template>
@@ -440,7 +449,7 @@ function reset() {
 
 **Q: 提交时没有触发表单验证是怎么回事？**
 
-A: 请确认已正确安装并配置了 `vee-validate` 和 `@vee-validate/zod` 依赖，并且将 `validationSchema` 传递给了 `Form` 组件。同时，每个需要验证的字段必须用 `FormField` 包裹，并确保 `FormField` 的 `name` 属性与 schema 中的字段名一致。
+A: 确认已安装 `vee-validate`，向 `Form` 传入了 `:validation-schema="schema"`，并且提交按钮使用 `type="submit"`。要在控件旁显示错误，用 `FormField` 包裹控件并放入 `FormMessage`，使 `name` 与规则中的字段路径一致。
 
 **Q: FormWizard 中如何跳过某些步骤的验证？**
 

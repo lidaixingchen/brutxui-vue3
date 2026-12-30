@@ -18,8 +18,8 @@ const content = {
                 class: { zh: '合并到原生 form 根元素的自定义 CSS 类。', en: 'Custom CSS classes merged onto the native form root.' },
                 initialValues: { zh: '传给 vee-validate 的表单初始字段值；属性引用改变且表单尚未被用户修改时，使用新值重置表单。', en: 'Initial field values passed to vee-validate. A changed prop reference resets the form with the new values while the form is pristine.' },
                 validationSchema: {
-                    zh: 'vee-validate 校验模式，支持字段规则映射或转换后的 Zod schema。表单挂载后可设置、替换或移除校验模式，字段值保持不变。提供校验模式时使用其中的规则，移除后使用字段自身注册的规则。',
-                    en: 'A vee-validate schema, such as a field rule map or a converted Zod schema. Set, replace, or remove the schema after mounting while preserving field values. When present, the schema determines validation rules. Removing it restores rules registered on individual fields.',
+                    zh: 'vee-validate 校验模式，支持字段规则映射或 TypedSchema。表单挂载后可设置、替换或移除校验模式，字段值保持不变。提供校验模式时使用其中的规则，移除后使用字段自身注册的规则。',
+                    en: 'A vee-validate schema, such as a field rule map or a TypedSchema. Set, replace, or remove the schema after mounting while preserving field values. When present, the schema determines validation rules. Removing it restores rules registered on individual fields.',
                 },
             },
             events: {

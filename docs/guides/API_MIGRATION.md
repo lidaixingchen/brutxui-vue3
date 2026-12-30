@@ -334,7 +334,9 @@ const result: Result = await overlay.promise
 
 Node.js 直接加载 npm ESM 根入口时，确保能够解析 `@lucide/vue`、`vee-validate` 和 `embla-carousel-vue`。根入口静态加载包含图标、Form 和 Carousel 的模块。仅使用主题组合式函数时可导入 `brutx-ui-vue/useTheme` 以缩小加载范围。打包项目应按实际使用的功能和构建保留的导入链配置依赖。
 
-**自动迁移可行性**  可批量替换已知导入、类型和参数。核对应用级 Toast 队列、自定义插槽、模态配置及业务结果类型。使用 Zod 适配器的应用同时更新 `@vee-validate/zod` 到 `^4.15.1`。
+**自动迁移可行性**  可批量替换已知导入、类型和参数。核对应用级 Toast 队列、自定义插槽、模态配置及业务结果类型。
+
+使用 Zod 4 校验独立字段时，安装 `zod@^4.6.7`，按 [Form 示例](../../apps/docs/components/form.md#用法) 将 `safeParse()` 的结果映射为字段规则。迁移 `@vee-validate/zod` 的 `toTypedSchema()` 调用时，保留对象级的跨字段校验，并核对默认值和提交时的数据转换。字段规则只返回校验结果。完成全部调用迁移后，运行 `pnpm remove @vee-validate/zod`。
 
 ## 应用运行上下文中的浮层挂载时机
 
